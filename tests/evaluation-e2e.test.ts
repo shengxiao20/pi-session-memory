@@ -1,4 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { loadReportScenario } from "../evaluation/e2e/report-data.ts";
+import { renderHtmlReport } from "../evaluation/e2e/report.ts";
 import { checkStep, parseJudge, stepVerdict, type ToolTrace } from "../evaluation/e2e/checks.ts";
 import { historyReview } from "../evaluation/e2e/scenario.ts";
 
@@ -41,4 +46,39 @@ assert.equal(stepVerdict(hardPass, semanticPass), "PASS");
 assert.equal(stepVerdict([{ ...hardPass[0]!, passed: false }], semanticPass), "FAIL");
 assert.equal(stepVerdict(hardPass, [{ ...semanticPass[0]!, passed: false }]), "FAIL");
 assert.equal(stepVerdict(hardPass, []), "FAIL");
+// Required: read saved Q&A, tool checks and review responses faithfully, and
+// keep interrupted grading pending. Executes loadReportScenario against files;
+// catches swapped answers, boolean coercion, hidden errors and invented passes.
+const reportRoot = mkdtempSync(join(tmpdir(), "pi-e2e-report-"));
+try {
+  const save = (name: string, value: unknown) => writeFileSync(join(reportRoot, name), JSON.stringify(value));
+  mkdirSync(join(reportRoot, "steps/review"), { recursive: true });
+  mkdirSync(join(reportRoot, "judge/review"), { recursive: true });
+  save("scenario.json", historyReview);
+  save("summary.json", { status: "ERROR", agent: "test/agent", judge: "test/reviewer", error: "Review interrupted" });
+  save("steps/review/input.json", { prompt: "The actual submitted question" });
+  const answer = "The actual Agent answer\n";
+  writeFileSync(join(reportRoot, "steps/review/answer.md"), answer);
+  save("steps/review/checks.json", [
+    { id: "tool:recall_memory", passed: true, evidence: "Actual successful execution" },
+    { id: "final-is-saved-document", passed: false, evidence: "Saved file differs" },
+  ]);
+  save("judge/review/response.json", { response: { content: [{ type: "text", text: "Partial review answer" }], errorMessage: "Provider rejected the request" } });
+  const report = loadReportScenario(reportRoot);
+  assert.equal(report.steps[0]!.question, "The actual submitted question");
+  assert.equal(report.steps[0]!.answer, answer);
+  assert.equal(report.steps[0]!.checks.find(check => check.id === "tool:recall_memory")?.status, "PASS");
+  assert.equal(report.steps[0]!.checks.find(check => check.id === "final-is-saved-document")?.status, "FAIL");
+  assert(report.steps[0]!.reviews.every(review => review.status === "PENDING"));
+  assert.equal(report.steps[0]!.reviewAnswer, "Partial review answer\nProvider rejected the request");
+  // Required: the same data always uses the same template. Executes the real
+  // renderer twice; catches random identifiers, timestamps or layout generation.
+  assert.equal(renderHtmlReport([report]), renderHtmlReport([report]));
+  save("steps/review/checks.json", [{ id: "tool:recall_memory", passed: "false", evidence: "Invalid result" }]);
+  assert.throws(() => loadReportScenario(reportRoot));
+  writeFileSync(join(reportRoot, "steps/review/checks.json"), "Malformed JSON");
+  assert.throws(() => loadReportScenario(reportRoot));
+} finally {
+  rmSync(reportRoot, { recursive: true });
+}
 console.log("evaluation E2E behavioral checks passed");
