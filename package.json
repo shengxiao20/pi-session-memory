@@ -44,6 +44,8 @@
     "eval:download": "tsx evaluation/locomo/cli.ts download",
     "eval:test": "tsx tests/evaluation.test.ts && tsx tests/evaluation-ollama.test.ts && tsx tests/evaluation-full-context.test.ts",
     "eval:test:locomo": "tsx tests/evaluation-locomo.test.ts",
+    "eval:e2e": "tsx evaluation/e2e/cli.ts",
+    "eval:test:e2e": "tsx tests/evaluation-e2e.test.ts",
     "eval:recallbench": "tsx evaluation/recallbench/cli.ts",
     "eval:test:recallbench": "tsx evaluation/recallbench/test.ts",
     "test:e2e": "tsx tests/e2e.test.ts",

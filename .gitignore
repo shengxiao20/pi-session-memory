@@ -6,6 +6,9 @@ evaluation/data/
 evaluation/*
 !evaluation/locomo/
 !evaluation/recallbench/
+!evaluation/e2e/
+evaluation/e2e/*
+!evaluation/e2e/*.ts
 evaluation/locomo/*
 !evaluation/locomo/*.ts
 !evaluation/locomo/.env.example
