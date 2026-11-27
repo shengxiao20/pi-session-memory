@@ -1,13 +1,28 @@
 import assert from "node:assert/strict";
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
-import { readFrontmatter, type SavedArtifact } from "./checks.ts";
+import { listMeetingLocations } from "../../src/knowledge/knowledge-layout.ts";
+import { readFrontmatter, type KnowledgeSnapshot, type SavedArtifact } from "./checks.ts";
 
 function inside(root: string, path: string): string {
   const resolved = realpathSync(path);
   const rel = relative(realpathSync(root), resolved);
   if (rel.startsWith("..") || isAbsolute(rel)) throw new Error(`Artifact escaped sandbox: ${path}`);
   return resolved;
+}
+
+/** Capture file bytes before later steps can change documents or directory indexes. */
+export function snapshotKnowledge(root: string): KnowledgeSnapshot {
+  const files: KnowledgeSnapshot["files"] = [];
+  const visit = (directory: string): void => {
+    for (const item of readdirSync(directory, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const path = resolve(directory, item.name);
+      if (item.isDirectory()) visit(path);
+      else files.push({ path: relative(root, path), content: readFileSync(inside(root, path), "utf8") });
+    }
+  };
+  if (existsSync(root)) visit(root);
+  return { files, meetings: listMeetingLocations(root) };
 }
 
 /** Read real persisted files and require equality with the actual writer result. */

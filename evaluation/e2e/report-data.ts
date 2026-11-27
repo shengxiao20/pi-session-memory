@@ -3,11 +3,15 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { expectedCheckIds, parseJudge, type Check, type JudgeCriterion, type ToolTrace } from "./checks.ts";
 import type { Scenario, ScenarioStep } from "./scenario.ts";
+import type { ConversationTurn } from "./steps.ts";
 
 export type ReportStatus = "PASS" | "FAIL" | "ERROR" | "PENDING";
 export interface ReportRule { id: string; rule: string; status: ReportStatus; evidence: string; }
 export interface ReportStep {
   id: string;
+  status: ReportStatus;
+  sessionId?: string;
+  dialogue?: ConversationTurn[];
   question: string;
   submitted: boolean;
   answer?: string;
@@ -29,10 +33,12 @@ export interface ReportScenario {
 }
 type StepDefinition = ScenarioStep;
 type ScenarioDefinition = Pick<Scenario, "id" | "description" | "steps">;
-interface Summary { status: ReportStatus; agent: string; judge: unknown; durationMs?: number; error?: string; }
+interface Summary { status: ReportStatus; agent: string; judge: unknown; durationMs?: number; error?: string; errorStep?: string; }
 
 const rules = {
   "executions-completed": "Every tool call completes with a successful execution result.",
+  "conversation-continuity": "The same Pi session retains the exact evaluated questions and final answers through this step.",
+  "knowledge-unchanged": "Knowledge documents, evidence, and directory indexes remain byte-for-byte unchanged before save authorization.",
   "tool-order": "Required tools run in the specified order. Each tool completes before the next tool starts.",
   "inspect-root-first": "The first knowledge inspection starts at the bundle root.",
   "literal-search-inputs": "Recall uses the complete topic phrase verbatim and submits the full user question.",
@@ -77,10 +83,10 @@ export function loadReportScenario(directory: string): ReportScenario {
   const metadata = optionalJson<{ agent: string; judge: string }>(join(directory, "metadata.json"));
   const judge = metadata?.judge ?? (typeof summary.judge === "string" ? summary.judge : undefined);
   assert(typeof summary.agent === "string" && typeof judge === "string", "Missing model identities");
-  const steps = definition.steps.map(step => {
+  const steps = definition.steps.map((step: StepDefinition) => {
     assert(typeof step.id === "string" && /^[a-z0-9-]+$/.test(step.id) && typeof step.prompt === "string", "Invalid step definition");
     const stepDir = join(directory, "steps", step.id);
-    const input = optionalJson<{ prompt: string }>(join(stepDir, "input.json"));
+    const input = optionalJson<{ prompt: string; sessionId?: string }>(join(stepDir, "input.json"));
     const checks = optionalJson<Check[]>(join(stepDir, "checks.json"));
     const review = optionalJson<{ criteria: JudgeCriterion[] }>(join(stepDir, "judge.json"));
     const answerPath = join(stepDir, "answer.md");
@@ -90,6 +96,7 @@ export function loadReportScenario(directory: string): ReportScenario {
       assert(Array.isArray(checks), "Invalid saved checks");
       assert(new Set(checks.map(check => check.id)).size === checks.length, "Duplicate saved checks");
       for (const check of checks) assert(expectedIds.includes(check.id) && typeof check.passed === "boolean", "Invalid saved check result");
+      if (summary.status !== "ERROR") assert.deepEqual(checks.map(check => check.id).sort(), [...expectedIds].sort(), "Completed step requires every deterministic verdict");
     }
     const checkRows = expectedIds.map(id => {
       const check = checks?.find(item => item.id === id);
@@ -102,7 +109,12 @@ export function loadReportScenario(directory: string): ReportScenario {
     });
     const rawReview = optionalJson<{ response: { content: { type: string; text?: string }[]; errorMessage?: string } }>(join(directory, "judge", step.id, "response.json"));
     const reviewAnswer = rawReview ? rawReview.response.content.filter(part => part.type === "text").map(part => part.text ?? "").join("\n") + (rawReview.response.errorMessage ? `\n${rawReview.response.errorMessage}` : "") : undefined;
-    return { id: step.id, question: input?.prompt ?? step.prompt, submitted: !!input, answer: existsSync(answerPath) ? readFileSync(answerPath, "utf8") : undefined, checks: checkRows, reviews: reviewRows, reviewAnswer, traces: optionalJson<ToolTrace[]>(join(stepDir, "traces.json")) ?? [] };
+    const rows = [...checkRows, ...reviewRows];
+    const status: ReportStatus = summary.errorStep === step.id ? "ERROR" : rows.some(row => row.status === "FAIL") ? "FAIL" : rows.every(row => row.status === "PASS") && input && existsSync(answerPath) ? "PASS" : "PENDING";
+    const traces = optionalJson<ToolTrace[]>(join(stepDir, "traces.json")) ?? [];
+    assert(traces.every(trace => trace.stepId === step.id), "Step traces must belong to the evaluated step");
+    return { id: step.id, status, sessionId: input?.sessionId, dialogue: optionalJson<ConversationTurn[]>(join(stepDir, "dialogue.json")), question: input?.prompt ?? step.prompt, submitted: !!input, answer: existsSync(answerPath) ? readFileSync(answerPath, "utf8") : undefined, checks: checkRows, reviews: reviewRows, reviewAnswer, traces };
   });
+  if (summary.status === "PASS") assert(steps.length > 0 && steps.every(step => step.status === "PASS"), "Passing scenario requires every step to pass");
   return { id: definition.id, description: definition.description, run: basename(directory), status: summary.status, agent: metadata?.agent ?? summary.agent, judge, durationMs: summary.durationMs, error: summary.error, steps };
 }

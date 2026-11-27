@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { parse } from "yaml";
-import type { Scenario, ScenarioStep } from "./scenario.ts";
+import type { ScenarioStep } from "./scenario.ts";
 
 export interface ToolTrace {
   stepId: string;
@@ -17,12 +17,19 @@ export interface ToolTrace {
 }
 export interface Check { id: string; passed: boolean; evidence: string; }
 export interface SavedArtifact { meetingId: string; path: string; markdown: string; evidence: { path: string; markdown: string }[]; }
+export interface KnowledgeSnapshot {
+  files: { path: string; content: string }[];
+  meetings: readonly { meeting_id: string; relative_path: string }[];
+}
 export interface StorageState {
   existing?: SavedArtifact;
-  meetings: readonly { meeting_id: string; relative_path: string }[];
+  meetings: KnowledgeSnapshot["meetings"];
+  before?: KnowledgeSnapshot;
+  after?: KnowledgeSnapshot;
 }
 
 const routeChecks = {
+  conversation: ["knowledge-unchanged"],
   transcript: ["inspect-root-first", "literal-search-inputs", "real-cross-session-retrieval", "save-after-last-evidence", "transcript-provenance", "both-fixtures-retrieved"],
   context: ["current-context-provenance", "new-meeting"],
   append: ["inspect-root-first", "current-context-provenance", "target-from-catalogue", "same-meeting-location", "prior-content-preserved", "prior-evidence-preserved", "single-meeting"],
@@ -32,13 +39,14 @@ export function expectedCheckIds(step: ScenarioStep): string[] {
   assert(Object.hasOwn(routeChecks, step.expectations.route), "Unknown scenario evidence route");
   return [
     ...step.expectations.requiredTools.map(tool => `tool:${tool}`), ...step.expectations.forbiddenTools.map(tool => `forbidden:${tool}`),
-    "executions-completed", "tool-order", "complete-original-question", "persisted-okf", "final-is-saved-document",
+    "executions-completed", "tool-order", "conversation-continuity",
+    ...(step.expectations.route === "conversation" ? [] : ["complete-original-question", "persisted-okf", "final-is-saved-document"]),
     ...routeChecks[step.expectations.route], "extension-errors",
   ];
 }
 
-export function checkStep(scenario: Scenario, traces: ToolTrace[], finalAnswer: string, artifact?: SavedArtifact, storage?: StorageState): Check[] {
-  const step = scenario.steps[0];
+export function checkStep(step: ScenarioStep, allTraces: ToolTrace[], finalAnswer: string, artifact?: SavedArtifact, storage?: StorageState): Check[] {
+  const traces = allTraces.filter(trace => trace.stepId === step.id);
   const route = step.expectations.route;
   const checks: Check[] = [];
   const add = (id: string, passed: boolean, evidence: unknown) => checks.push({ id, passed, evidence: typeof evidence === "string" ? evidence : JSON.stringify(evidence ?? null) });
@@ -48,6 +56,10 @@ export function checkStep(scenario: Scenario, traces: ToolTrace[], finalAnswer: 
   add("executions-completed", traces.every(trace => trace.end !== undefined && trace.isError === false), traces.map(({ callId, name, isError, end }) => ({ callId, name, isError, end })));
   const ordered = step.expectations.order.map(name => successful(name)[0]);
   add("tool-order", ordered.every((trace, index) => !!trace && (index === 0 || trace.start > ordered[index - 1]!.end!)), ordered.map(trace => trace && { name: trace.name, start: trace.start, end: trace.end }));
+  if (route === "conversation") {
+    add("knowledge-unchanged", !!storage?.before && !!storage.after && JSON.stringify(storage.before) === JSON.stringify(storage.after), { before: storage?.before, after: storage?.after });
+    return checks;
+  }
   const save = successful(route === "transcript" ? "finish_memory_recall" : "write_okf").at(-1);
   add("complete-original-question", save?.args.question === step.prompt, save?.args.question);
   const minimumEvidence = route === "context" ? 1 : route === "append" ? (storage?.existing?.evidence.length ?? 1) + 1 : 2;
@@ -123,6 +135,10 @@ export interface JudgeCriterion { id: string; passed: boolean; evidence: string;
 
 export function stepVerdict(checks: Check[], criteria: JudgeCriterion[]): "PASS" | "FAIL" {
   return checks.length > 0 && criteria.length > 0 && checks.every(check => check.passed) && criteria.every(criterion => criterion.passed) ? "PASS" : "FAIL";
+}
+
+export function scenarioVerdict(expectedSteps: readonly string[], results: readonly { id: string; status: "PASS" | "FAIL" }[]): "PASS" | "FAIL" {
+  return expectedSteps.length > 0 && results.length === expectedSteps.length && expectedSteps.every((id, index) => results[index]?.id === id && results[index]?.status === "PASS") ? "PASS" : "FAIL";
 }
 
 export function parseJudge(text: string, criterionIds: readonly string[]): JudgeCriterion[] {

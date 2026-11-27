@@ -48,9 +48,12 @@ Select a scenario with `--scenario`. The default is `history-review`.
 
 - `history-review`: retrieve two synthetic Pi histories and distinguish the provisional 14-day retention proposal from the final 7-day decision.
   Expected tools: `inspect_memory_knowledge` → `recall_memory` → `finish_memory_recall`.
-- `current-context-save`: save the supplied Borealis rollout decision with `write_okf`, without retrieving history.
-  Checks cover the current-context evidence, new meeting, and exact saved answer.
-- `okf-update`: discover existing Borealis minutes through `inspect_memory_knowledge`, then append the current decision with `write_okf`.
+- `current-context-save`: discuss the canary, add its owner and abort threshold, then authorize `write_okf` in a third exchange.
+  Later prompts omit earlier facts, so the Agent must retain the conversation.
+  The first two steps prohibit writing and require unchanged knowledge files.
+  The save step checks current-context evidence, a new meeting, and the exact saved answer.
+- `okf-update`: the Agent creates Borealis minutes, confirms a revised duration without writing, then appends after explicit authorization.
+  The update step discovers the original meeting through `inspect_memory_knowledge` and uses `write_okf`.
   Checks require the same `meeting_id` and path, unchanged earlier content and evidence, and exactly one meeting.
   The production writer appends an update; it preserves the earlier record rather than replacing it.
 
@@ -66,10 +69,13 @@ npm run eval:e2e -- run --scenario okf-update \
   --judge hai-proxy-openai/gpt-6.1-sol
 ```
 
-Each scenario has an explicit prompt, deterministic checks, and four independent Judge criteria.
-The runner observes tool calls. It does not choose tools for the Agent.
-Both new scenarios start without historical sessions and prohibit history tools and direct file-tool bypasses.
-The update fixture uses the production writer and a random meeting ID, which the Agent must obtain from the catalogue.
+Each step has an explicit prompt, deterministic checks, and independent semantic Judge criteria.
+Steps run sequentially in one real Pi session. The runner observes tool calls; the Agent selects them.
+Before advancing, the runner captures the answer, local executions, dialogue, and immutable before/after knowledge snapshots.
+Each Judge receives only dialogue and evidence available through its evaluated step.
+All planned steps must pass. An earlier failure remains a scenario failure even if later steps pass.
+Both storage scenarios start without historical sessions or knowledge fixtures and prohibit history tools and direct file-tool bypasses.
+The update workflow uses the Agent-created original document and its actual meeting ID, discovered through the catalogue.
 The runner uses normal recall mode with Jev relevance filtering disabled. Historical review executes real retrieval and SQLite indexing.
 All scenarios execute real OKF persistence. This suite excludes TUI selection and Discussion participants.
 
@@ -151,7 +157,12 @@ Generated run directories are excluded from Git. They contain:
 │  ├─ answer.md
 │  ├─ checks.json
 │  ├─ judge.json
-│  └─ traces.json
+│  ├─ traces.json
+│  ├─ dialogue.json
+│  ├─ storage-before.json
+│  ├─ storage.json
+│  ├─ artifact.json       # Present when a tool saves a document
+│  └─ knowledge/          # Present when knowledge files exist
 ├─ judge/<step-id>/
 │  ├─ request.json
 │  └─ response.json
@@ -160,5 +171,7 @@ Generated run directories are excluded from Git. They contain:
    └─ knowledge/
 ```
 
-Step IDs are `review`, `save`, and `update`, respectively. Update runs retain the initial OKF fixture under `fixtures/knowledge/`.
-Interrupted runs can contain fewer artifacts. Their HTML reports show recorded errors and pending results.
+Step IDs are `review` for history review, `discuss` → `controls` → `save` for context saving, and `create` → `confirm` → `update` for updates.
+The `create` step retains the original Agent-created document before the later update changes the working files.
+`storage.json` records knowledge files only. Ordinary conversation turns can legitimately enter the SQLite index.
+Interrupted runs can contain fewer artifacts. Their reports preserve completed steps and show errors or pending results for unfinished steps.
