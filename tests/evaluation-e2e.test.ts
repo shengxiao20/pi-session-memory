@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadReportScenario } from "../evaluation/e2e/report-data.ts";
 import { renderHtmlReport } from "../evaluation/e2e/report.ts";
+import { checkEvidence, judgeEvidence } from "../evaluation/e2e/report-evidence.ts";
+import { compareKnowledge, diffText } from "../evaluation/e2e/report-diff.ts";
 import { checkStep, expectedCheckIds, parseJudge, scenarioVerdict, stepVerdict, type ToolTrace } from "../evaluation/e2e/checks.ts";
 import { currentContextSave, historyReview } from "../evaluation/e2e/scenario.ts";
 
@@ -80,6 +82,45 @@ try {
   assert.equal(report.steps[0]!.checks.find(check => check.id === "final-is-saved-document")?.status, "FAIL");
   assert(report.steps[0]!.reviews.every(review => review.status === "PENDING"));
   assert.equal(report.steps[0]!.reviewAnswer, "Partial review answer\nProvider rejected the request");
+  assert.equal(report.steps[0]!.tracesRecorded, false);
+  save("steps/review/traces.json", []);
+  assert.equal(loadReportScenario(reportRoot).steps[0]!.tracesRecorded, true);
+  // Required: expose all captured calls to forbidden tools, including failed
+  // calls; isolate each step. Executes checkStep and checkEvidence; catches
+  // tool-name-only evidence, successful-only filtering, and cross-step leakage.
+  const discussion = currentContextSave.steps[0]!;
+  const violation: ToolTrace = { stepId: discussion.id, callId: "unauthorized", name: "write_okf", args: { context: "Attempted save" }, start: 1, end: 2, isError: true, result: { rejected: true } };
+  const allowed: ToolTrace = { ...violation, callId: "allowed", name: "ordinary", isError: false };
+  const foreign: ToolTrace = { ...violation, stepId: "another-step", callId: "foreign" };
+  const result = checkStep(discussion, [violation, allowed, foreign], "").find(check => check.id === "forbidden:write_okf")!;
+  const recorded = JSON.parse(result.evidence);
+  assert.equal(result.passed, false);
+  assert.equal(recorded.inspectedCallCount, 2);
+  assert.deepEqual(recorded.calls.map((call: ToolTrace) => ({ callId: call.callId, args: call.args, result: call.result })), [{ callId: violation.callId, args: violation.args, result: violation.result }]);
+  const row = { id: result.id, rule: "", status: "FAIL" as const, evidence: result.evidence };
+  const step = { ...report.steps[0]!, id: discussion.id, requiredOrder: [], tracesRecorded: true, traces: [violation, allowed] };
+  const view = checkEvidence(row, step);
+  assert.deepEqual(view.callCounts, { inspected: 2, matching: 1, successful: 0 });
+  assert.deepEqual(view.callIds, [violation.callId]);
+  assert.deepEqual(JSON.parse(view.details![0]!.text), [violation]);
+  assert(checkEvidence({ ...row, status: "PASS" }, step).conflict);
+  assert.equal(checkEvidence(row, { ...step, tracesRecorded: false, traces: [] }).callCounts, undefined);
+  assert.deepEqual(checkEvidence({ ...row, status: "PASS" }, { ...step, traces: [] }).callCounts, { inspected: 0, matching: 0, successful: 0 });
+  assert.throws(() => checkEvidence(row, { ...step, traces: [foreign] }));
+  // Required: the body-preservation view compares body changes separately
+  // from metadata. Executes checkEvidence with parsed OKF documents; catches
+  // metadata-only noise obscuring or substituting for appended decisions.
+  const original = { meetingId: "meeting", path: "minutes.md", markdown: "---\nsources: []\nat: earlier\n---\n30 minutes\n", evidence: [] };
+  const updated = { ...original, markdown: "---\nsources: []\nat: later\n---\n30 minutes\n45 minutes\n" };
+  const bodyView = checkEvidence({ id: "prior-content-preserved", rule: "", status: "PASS", evidence: "" }, { ...step, artifact: updated, storage: { existing: original, meetings: [] } });
+  assert.deepEqual(bodyView.differences!.flatMap(file => file.hunks.flatMap(hunk => hunk.lines.filter(line => line.kind !== "context"))), [{ kind: "added", text: "45 minutes" }]);
+  // Required: Judge citations link to the corresponding captured source only.
+  // Executes judgeEvidence; catches wrong relative paths and partial-ID matches.
+  const citedArtifact = { ...original, path: "meetings/plan/minutes.md", markdown: "---\nsources:\n  - id: context-1\n    resource: ./evidence-1.md\n  - id: context-2\n    resource: ./evidence-2.md\n---\nDecision\n" };
+  const citedStep = { ...step, artifact: citedArtifact };
+  const criterion = { id: "decision", rule: "", status: "PASS" as const, evidence: "The revised decision cites [context-2]." };
+  assert.deepEqual(judgeEvidence(criterion, citedStep).filePaths, [citedArtifact.path, "meetings/plan/evidence-2.md"]);
+  assert.deepEqual(judgeEvidence({ ...criterion, evidence: "Source context-20 is mentioned." }, citedStep).filePaths, [citedArtifact.path]);
   // Required: the same data always uses the same template. Executes the real
   // renderer twice; catches random identifiers, timestamps or layout generation.
   assert.equal(renderHtmlReport([report]), renderHtmlReport([report]));
@@ -108,4 +149,26 @@ try {
 } finally {
   rmSync(reportRoot, { recursive: true });
 }
+// Required: compare captured contents, preserve unchanged lines, detect new,
+// removed, empty, and newline-only changes. Exercises diffText/compareKnowledge;
+// catches path-only comparison and omission of actual changes or byte counts.
+const durationDiff = diffText("Owner: Priya\nCanary: 30 minutes\nAbort: 2%", "Owner: Priya\nCanary: 45 minutes\nAbort: 2%");
+assert.deepEqual(durationDiff.flatMap(hunk => hunk.lines.filter(line => line.kind !== "context")), [
+  { kind: "removed", text: "Canary: 30 minutes" }, { kind: "added", text: "Canary: 45 minutes" },
+]);
+assert.equal(diffText("unchanged\n", "unchanged\n").length, 0);
+assert(diffText("unchanged", "unchanged\n").length);
+const separated = Array.from({ length: 24 }, (_, i) => `Fact ${i}`);
+const revised = [...separated]; revised[1] = "Revised first fact"; revised[22] = "Revised last fact";
+assert.equal(diffText(separated.join("\n"), revised.join("\n")).length, 2);
+const changes = compareKnowledge(
+  { meetings: [], files: [{ path: "same", content: "keep" }, { path: "removed", content: "旧" }, { path: "updated", content: "30" }] },
+  { meetings: [], files: [{ path: "same", content: "keep" }, { path: "updated", content: "45" }, { path: "added", content: "new" }, { path: "empty", content: "" }] },
+);
+assert.deepEqual(changes.map(({ path, change }) => ({ path, change })), [
+  { path: "added", change: "added" }, { path: "empty", change: "added" }, { path: "removed", change: "removed" }, { path: "updated", change: "changed" },
+]);
+assert.equal(changes.find(file => file.path === "removed")?.beforeBytes, 3);
+assert.equal(changes.find(file => file.path === "empty")?.afterBytes, 0);
+assert.deepEqual(changes.find(file => file.path === "updated")?.hunks.flatMap(hunk => hunk.lines.map(line => line.text)), ["30", "45"]);
 console.log("evaluation E2E behavioral checks passed");

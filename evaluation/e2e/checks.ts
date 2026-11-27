@@ -52,7 +52,10 @@ export function checkStep(step: ScenarioStep, allTraces: ToolTrace[], finalAnswe
   const add = (id: string, passed: boolean, evidence: unknown) => checks.push({ id, passed, evidence: typeof evidence === "string" ? evidence : JSON.stringify(evidence ?? null) });
   const successful = (name: string) => traces.filter(trace => trace.name === name && trace.end !== undefined && trace.isError === false);
   for (const tool of step.expectations.requiredTools) add(`tool:${tool}`, successful(tool).length > 0, traces.filter(trace => trace.name === tool));
-  for (const tool of step.expectations.forbiddenTools) add(`forbidden:${tool}`, !traces.some(trace => trace.name === tool), tool);
+  for (const tool of step.expectations.forbiddenTools) {
+    const calls = traces.filter(trace => trace.name === tool);
+    add(`forbidden:${tool}`, calls.length === 0, { tool, inspectedCallCount: traces.length, calls });
+  }
   add("executions-completed", traces.every(trace => trace.end !== undefined && trace.isError === false), traces.map(({ callId, name, isError, end }) => ({ callId, name, isError, end })));
   const ordered = step.expectations.order.map(name => successful(name)[0]);
   add("tool-order", ordered.every((trace, index) => !!trace && (index === 0 || trace.start > ordered[index - 1]!.end!)), ordered.map(trace => trace && { name: trace.name, start: trace.start, end: trace.end }));
