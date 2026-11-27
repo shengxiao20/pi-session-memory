@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>Pi session memory · E2E 测试报告</title>
+  <title>Pi session memory · E2E test report</title>
   <style>
     :root { color-scheme: light; --ink: #152536; --muted: #566779; --border: #dce5ed; --accent: #0f766e; }
     * { box-sizing: border-box; }
@@ -105,14 +105,14 @@
 <body>
   <header class="hero">
     <p class="eyebrow">PI SESSION MEMORY · E2E</p>
-    <div class="hero-title"><h1>Scenario 测试报告</h1>{{status}}</div>
-    <p class="hero-description">按场景查看逐步问答、真实工具执行、检查规则和 review Agent 回答。</p>
+    <div class="hero-title"><h1>Scenario test report</h1>{{status}}</div>
+    <p class="hero-description">Review each scenario's questions, answers, real tool execution, check rules, and review Agent responses.</p>
     <div class="counts">{{counts}}</div>
   </header>
   <div class="layout">
-    <nav class="navigation" aria-label="Scenario 导航"><h2>Scenarios</h2><ul>{{navigation}}</ul></nav>
+    <nav class="navigation" aria-label="Scenario navigation"><h2>Scenarios</h2><ul>{{navigation}}</ul></nav>
     <main>{{scenarios}}</main>
   </div>
-  <footer>固定模板 v1 · 报告使用已保存的运行数据 · 所有判定以执行证据为依据 · 页面可离线打开</footer>
+  <footer>Fixed template v1 · Saved run data · Evidence-based verdicts · Available offline</footer>
 </body>
 </html>

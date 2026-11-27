@@ -35,27 +35,27 @@ interface ScenarioDefinition { id: string; description: string; steps: StepDefin
 interface Summary { status: ReportStatus; agent: string; judge: unknown; durationMs?: number; error?: string; }
 
 const rules = {
-  "executions-completed": "每次工具调用均完成，且执行结果为成功。",
-  "tool-order": "按预设顺序执行必需工具，前一个工具完成后才开始下一个。",
-  "inspect-root-first": "首次知识检查从 bundle 根目录开始。",
-  "literal-search-inputs": "检索使用问题中的完整主题原文，并提交完整用户问题。",
-  "real-cross-session-retrieval": "以 normal 模式真实检索，返回至少两个历史会话的 transcript。",
-  "save-after-last-evidence": "最后一次证据读取完成后，成功保存结论。",
-  "complete-original-question": "保存时提交完整原始用户问题。",
-  "persisted-okf": "OKF 已写入文件，并保存至少两份证据文档。",
-  "final-is-saved-document": "Agent 的最终回答与保存的 OKF 文件逐字一致。",
-  "transcript-provenance": "保存的 transcript 来源和证据均对应实际检索或读取的历史记录。",
-  "both-fixtures-retrieved": "实际检索结果包含场景预置的两个历史会话。",
-  "extension-errors": "扩展执行期间没有报告错误。",
+  "executions-completed": "Every tool call completes with a successful execution result.",
+  "tool-order": "Required tools run in the specified order. Each tool completes before the next tool starts.",
+  "inspect-root-first": "The first knowledge inspection starts at the bundle root.",
+  "literal-search-inputs": "Recall uses the complete topic phrase verbatim and submits the full user question.",
+  "real-cross-session-retrieval": "Real retrieval uses normal mode and returns transcripts from at least two historical sessions.",
+  "save-after-last-evidence": "The conclusion is saved successfully after the last evidence read completes.",
+  "complete-original-question": "The save request includes the complete original user question.",
+  "persisted-okf": "The OKF file is persisted with at least two evidence documents.",
+  "final-is-saved-document": "The Agent's final answer matches the saved OKF file exactly.",
+  "transcript-provenance": "Saved transcript sources and evidence correspond to history that was actually retrieved or read.",
+  "both-fixtures-retrieved": "The retrieval results include both historical sessions prepared for this scenario.",
+  "extension-errors": "The extension reports zero execution errors.",
 } as const;
 
 function ruleDescription(id: string, definition: StepDefinition): string {
-  if (id.startsWith("tool:")) return `必须真实执行并成功完成 ${id.slice(5)}。`;
-  if (id.startsWith("forbidden:")) return `此步骤禁止调用 ${id.slice(10)}。`;
+  if (id.startsWith("tool:")) return `The Agent must execute ${id.slice(5)} for real and complete it successfully.`;
+  if (id.startsWith("forbidden:")) return `The Agent must avoid calling ${id.slice(10)} in this step.`;
   assert(Object.hasOwn(rules, id), `Unknown report check ID: ${id}`);
   const rule = rules[id as keyof typeof rules];
   if (id === "tool-order") return `${rule}\n${definition.expectations.order.join(" → ")}`;
-  if (id === "literal-search-inputs") return `${rule}\n主题：${definition.expectations.primaryEntity}`;
+  if (id === "literal-search-inputs") return `${rule}\nTopic: ${definition.expectations.primaryEntity}`;
   return rule;
 }
 
@@ -87,12 +87,12 @@ export function loadReportScenario(directory: string): ReportScenario {
     }
     const checkRows = expectedIds.map(id => {
       const check = checks?.find(item => item.id === id);
-      return { id, rule: ruleDescription(id, step), status: check ? check.passed ? "PASS" : "FAIL" : "PENDING", evidence: check?.evidence ?? "该检查尚未产生结果。" } as ReportRule;
+      return { id, rule: ruleDescription(id, step), status: check ? check.passed ? "PASS" : "FAIL" : "PENDING", evidence: check?.evidence ?? "This check has no recorded result yet." } as ReportRule;
     });
     const reviewCriteria = review ? parseJudge(JSON.stringify({ criteria: review.criteria }), step.expectations.semantics.map(criterion => criterion.id)) : undefined;
     const reviewRows = step.expectations.semantics.map(criterion => {
       const result = reviewCriteria?.find(item => item.id === criterion.id);
-      return { id: criterion.id, rule: criterion.requirement, status: result ? result.passed ? "PASS" : "FAIL" : "PENDING", evidence: result?.evidence ?? "Judge 尚未产生有效判定。" } as ReportRule;
+      return { id: criterion.id, rule: criterion.requirement, status: result ? result.passed ? "PASS" : "FAIL" : "PENDING", evidence: result?.evidence ?? "The Judge has no valid verdict yet." } as ReportRule;
     });
     const rawReview = optionalJson<{ response: { content: { type: string; text?: string }[]; errorMessage?: string } }>(join(directory, "judge", step.id, "response.json"));
     const reviewAnswer = rawReview ? rawReview.response.content.filter(part => part.type === "text").map(part => part.text ?? "").join("\n") + (rawReview.response.errorMessage ? `\n${rawReview.response.errorMessage}` : "") : undefined;

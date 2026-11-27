@@ -10,6 +10,7 @@ evaluation/*
 evaluation/e2e/*
 !evaluation/e2e/*.ts
 !evaluation/e2e/report-template.html
+!evaluation/e2e/README.md
 evaluation/locomo/*
 !evaluation/locomo/*.ts
 !evaluation/locomo/.env.example
