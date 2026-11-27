@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { loadReportScenario } from "../evaluation/e2e/report-data.ts";
 import { renderHtmlReport } from "../evaluation/e2e/report.ts";
 import { checkStep, parseJudge, stepVerdict, type ToolTrace } from "../evaluation/e2e/checks.ts";
-import { historyReview } from "../evaluation/e2e/scenario.ts";
+import { currentContextSave, historyReview } from "../evaluation/e2e/scenario.ts";
 
 // Required: count successful real executions only. Exercises checkStep; catches
 // a claimed, incomplete, or failed required tool being accepted as successful.
@@ -77,6 +77,14 @@ try {
   save("steps/review/checks.json", [{ id: "tool:recall_memory", passed: "false", evidence: "Invalid result" }]);
   assert.throws(() => loadReportScenario(reportRoot));
   writeFileSync(join(reportRoot, "steps/review/checks.json"), "Malformed JSON");
+  assert.throws(() => loadReportScenario(reportRoot));
+  // Required: apply the selected scenario's check rules. Exercises the loader;
+  // catches discarding a context-save failure or accepting a history-only rule.
+  save("scenario.json", currentContextSave);
+  mkdirSync(join(reportRoot, "steps/save"), { recursive: true });
+  save("steps/save/checks.json", [{ id: "new-meeting", passed: false, evidence: "Duplicate meetings were created" }]);
+  assert.equal(loadReportScenario(reportRoot).steps[0]!.checks.find(check => check.id === "new-meeting")?.status, "FAIL");
+  save("steps/save/checks.json", [{ id: "transcript-provenance", passed: true, evidence: "Wrong scenario result" }]);
   assert.throws(() => loadReportScenario(reportRoot));
 } finally {
   rmSync(reportRoot, { recursive: true });

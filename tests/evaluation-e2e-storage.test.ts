@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { readSavedArtifact } from "../evaluation/e2e/artifacts.ts";
+import { checkStep, type SavedArtifact, type ToolTrace } from "../evaluation/e2e/checks.ts";
+import { currentContextSave, okfUpdate } from "../evaluation/e2e/scenario.ts";
+import { listMeetingLocations } from "../src/knowledge/knowledge-layout.ts";
+import { writeContextMinutes } from "../src/knowledge/meeting-minutes.ts";
+
+const fixture = okfUpdate.knowledgeFixture;
+assert(fixture);
+const passed = (checks: ReturnType<typeof checkStep>, id: string) => {
+  const check = checks.find(item => item.id === id);
+  assert(check, `Missing behavioral check: ${id}`);
+  return check.passed;
+};
+
+// Required: accept a real current-context save and reject retrieval or a changed
+// snapshot. Exercises checkStep with files from writeContextMinutes; catches
+// history-review assumptions or acceptance of substituted current evidence.
+const saveRoot = mkdtempSync(join(tmpdir(), "pi-e2e-context-"));
+try {
+  const step = currentContextSave.steps[0];
+  const result = writeContextMinutes({ id: "current", question: step.prompt, context: fixture.context, knowledgePath: saveRoot }, fixture.conclusion);
+  const artifact = readSavedArtifact(result, saveRoot);
+  const trace: ToolTrace = {
+    stepId: step.id, callId: "save", name: "write_okf", start: 1, end: 2, isError: false,
+    args: { question: step.prompt, context: fixture.context },
+  };
+  const check = (traces: ToolTrace[], saved: SavedArtifact = artifact) => checkStep(currentContextSave, traces, saved.markdown, saved, { meetings: listMeetingLocations(saveRoot) });
+  assert(check([trace]).every(item => item.passed));
+  const changed = { ...artifact, evidence: artifact.evidence.map(document => ({ ...document, markdown: document.markdown.replace(fixture.context, "A different context") })) };
+  assert.equal(passed(check([trace], changed), "current-context-provenance"), false);
+  assert.equal(passed(check([trace, { stepId: step.id, callId: "recall", name: "recall_memory", args: {}, start: 3, end: 4, isError: false }]), "forbidden:recall_memory"), false);
+  // Required: persisted bytes must match the writer result. Exercises
+  // readSavedArtifact; catches accepting a claimed document over the real file.
+  assert.throws(() => readSavedArtifact({ ...result, markdown: "A different saved document" }, saveRoot));
+} finally {
+  rmSync(saveRoot, { recursive: true });
+}
+
+// Required: discover the existing ID and append at the same location, retaining
+// the original body and evidence. Exercises checkStep and readSavedArtifact on
+// real writer files; catches guessed targets, replacement, lost evidence, and
+// accidental creation of a second meeting instead of updating the first.
+const updateRoot = mkdtempSync(join(tmpdir(), "pi-e2e-update-"));
+try {
+  const initial = writeContextMinutes({ id: "existing", question: fixture.question, context: fixture.context, knowledgePath: updateRoot }, fixture.conclusion);
+  const before = readSavedArtifact(initial, updateRoot);
+  const step = okfUpdate.steps[0];
+  const context = "Extend the 10% canary from 30 minutes to 45 minutes. Priya remains the go/no-go owner. Abort above a 2% error rate.";
+  const conclusion = { ...fixture.conclusion, decisions: "Extend the 10% canary to 45 minutes, replacing the 30-minute duration [context-1]." };
+  const updated = writeContextMinutes({ id: "update", question: step.prompt, context, knowledgePath: updateRoot }, conclusion, initial.meeting_id);
+  const artifact = readSavedArtifact(updated, updateRoot);
+  const traces: ToolTrace[] = [
+    { stepId: step.id, callId: "root", name: "inspect_memory_knowledge", args: { directory: "" }, start: 1, end: 2, isError: false, restoredResult: { content: [], details: { meetings: [] } } },
+    { stepId: step.id, callId: "catalogue", name: "inspect_memory_knowledge", args: { directory: "meetings/deployments/borealis" }, start: 3, end: 4, isError: false, restoredResult: { content: [], details: { meetings: listMeetingLocations(updateRoot) } } },
+    { stepId: step.id, callId: "save", name: "write_okf", args: { question: step.prompt, context, meeting_id: initial.meeting_id }, start: 5, end: 6, isError: false },
+  ];
+  const check = (saved: SavedArtifact = artifact, executions = traces) => checkStep(okfUpdate, executions, saved.markdown, saved, { existing: before, meetings: listMeetingLocations(updateRoot) });
+  assert(check().every(item => item.passed));
+  const undiscovered = traces.map(trace => trace.name === "inspect_memory_knowledge" ? { ...trace, restoredResult: { content: [], details: { meetings: [] } } } : trace);
+  assert.equal(passed(check(artifact, undiscovered), "target-from-catalogue"), false);
+  const replaced = { ...artifact, markdown: artifact.markdown.replace("Run the canary for 30 minutes.", "The earlier decision was removed.") };
+  assert.equal(passed(check(replaced), "prior-content-preserved"), false);
+  writeFileSync(join(updateRoot, before.evidence[0]!.path), before.evidence[0]!.markdown.replace(fixture.context, "The original evidence was changed."));
+  assert.equal(passed(check(readSavedArtifact(updated, updateRoot)), "prior-evidence-preserved"), false);
+  const duplicate = writeContextMinutes({ id: "duplicate", question: step.prompt, context, knowledgePath: updateRoot }, conclusion);
+  const misplaced = check(readSavedArtifact(duplicate, updateRoot));
+  assert.equal(passed(misplaced, "same-meeting-location"), false);
+  assert.equal(passed(misplaced, "single-meeting"), false);
+} finally {
+  rmSync(updateRoot, { recursive: true });
+}
+console.log("evaluation E2E storage behavioral checks passed");

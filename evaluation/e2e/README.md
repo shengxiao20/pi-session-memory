@@ -26,9 +26,11 @@ Validate and display the scenario definition:
 
 ```bash
 npm run eval:e2e -- validate
+npm run eval:e2e -- validate --scenario current-context-save
+npm run eval:e2e -- validate --scenario okf-update
 ```
 
-## Run the scenario
+## Run a scenario
 
 Specify the Agent and Judge models as `provider/model`:
 
@@ -42,17 +44,34 @@ Replace these model identities with providers and models configured in your Pi i
 If you omit the model options, both roles use `PI_PROVIDER` and `PI_MODEL`.
 The Judge uses an independent context. It can use the same model as the Agent or a different model.
 
-The current `history-review` scenario uses two synthetic historical Pi sessions.
-The Agent must distinguish the provisional 14-day retention proposal from the final 7-day decision.
-Expected real tool execution follows this order:
+Select a scenario with `--scenario`. The default is `history-review`.
 
-```text
-inspect_memory_knowledge → recall_memory → finish_memory_recall
+- `history-review`: retrieve two synthetic Pi histories and distinguish the provisional 14-day retention proposal from the final 7-day decision.
+  Expected tools: `inspect_memory_knowledge` → `recall_memory` → `finish_memory_recall`.
+- `current-context-save`: save the supplied Borealis rollout decision with `write_okf`, without retrieving history.
+  Checks cover the current-context evidence, new meeting, and exact saved answer.
+- `okf-update`: discover existing Borealis minutes through `inspect_memory_knowledge`, then append the current decision with `write_okf`.
+  Checks require the same `meeting_id` and path, unchanged earlier content and evidence, and exactly one meeting.
+  The production writer appends an update; it preserves the earlier record rather than replacing it.
+
+Run the new scenarios:
+
+```bash
+npm run eval:e2e -- run --scenario current-context-save \
+  --agent hai-proxy-openai/gpt-6.1-sol \
+  --judge hai-proxy-openai/gpt-6.1-sol
+
+npm run eval:e2e -- run --scenario okf-update \
+  --agent hai-proxy-openai/gpt-6.1-sol \
+  --judge hai-proxy-openai/gpt-6.1-sol
 ```
 
+Each scenario has an explicit prompt, deterministic checks, and four independent Judge criteria.
 The runner observes tool calls. It does not choose tools for the Agent.
-The runner uses normal recall mode with Jev relevance filtering disabled. It tests real retrieval, SQLite indexing, and OKF persistence.
-This scenario excludes TUI selection and Discussion participants.
+Both new scenarios start without historical sessions and prohibit history tools and direct file-tool bypasses.
+The update fixture uses the production writer and a random meeting ID, which the Agent must obtain from the catalogue.
+The runner uses normal recall mode with Jev relevance filtering disabled. Historical review executes real retrieval and SQLite indexing.
+All scenarios execute real OKF persistence. This suite excludes TUI selection and Discussion participants.
 
 ### Set the output directory and timeout
 
@@ -124,14 +143,16 @@ Generated run directories are excluded from Git. They contain:
 ├─ metadata.json
 ├─ scenario.json
 ├─ events.jsonl
+├─ preparation.json
 ├─ database.json
-├─ steps/review/
+├─ fixtures/
+├─ steps/<step-id>/
 │  ├─ input.json
 │  ├─ answer.md
 │  ├─ checks.json
 │  ├─ judge.json
 │  └─ traces.json
-├─ judge/review/
+├─ judge/<step-id>/
 │  ├─ request.json
 │  └─ response.json
 └─ artifacts/
@@ -139,4 +160,5 @@ Generated run directories are excluded from Git. They contain:
    └─ knowledge/
 ```
 
+Step IDs are `review`, `save`, and `update`, respectively. Update runs retain the initial OKF fixture under `fixtures/knowledge/`.
 Interrupted runs can contain fewer artifacts. Their HTML reports show recorded errors and pending results.

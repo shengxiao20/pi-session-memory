@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { parseJudge, type Check, type JudgeCriterion, type ToolTrace } from "./checks.ts";
+import { expectedCheckIds, parseJudge, type Check, type JudgeCriterion, type ToolTrace } from "./checks.ts";
+import type { Scenario, ScenarioStep } from "./scenario.ts";
 
 export type ReportStatus = "PASS" | "FAIL" | "ERROR" | "PENDING";
 export interface ReportRule { id: string; rule: string; status: ReportStatus; evidence: string; }
@@ -26,12 +27,8 @@ export interface ReportScenario {
   error?: string;
   steps: ReportStep[];
 }
-interface StepDefinition {
-  id: string;
-  prompt: string;
-  expectations: { requiredTools: string[]; forbiddenTools: string[]; order: string[]; primaryEntity: string; semantics: { id: string; requirement: string }[] };
-}
-interface ScenarioDefinition { id: string; description: string; steps: StepDefinition[]; }
+type StepDefinition = ScenarioStep;
+type ScenarioDefinition = Pick<Scenario, "id" | "description" | "steps">;
 interface Summary { status: ReportStatus; agent: string; judge: unknown; durationMs?: number; error?: string; }
 
 const rules = {
@@ -47,6 +44,13 @@ const rules = {
   "transcript-provenance": "Saved transcript sources and evidence correspond to history that was actually retrieved or read.",
   "both-fixtures-retrieved": "The retrieval results include both historical sessions prepared for this scenario.",
   "extension-errors": "The extension reports zero execution errors.",
+  "current-context-provenance": "The new evidence document contains the submitted current-context snapshot and uses context sources.",
+  "new-meeting": "The save creates exactly one meeting with a new meeting ID.",
+  "target-from-catalogue": "The update uses a meeting ID returned by a completed knowledge catalogue inspection.",
+  "same-meeting-location": "The saved update retains the original meeting ID and file path.",
+  "prior-content-preserved": "The updated document retains the complete original body before the appended update.",
+  "prior-evidence-preserved": "The update retains the original source references and evidence files unchanged.",
+  "single-meeting": "The update leaves exactly one meeting and creates no duplicate meeting.",
 } as const;
 
 function ruleDescription(id: string, definition: StepDefinition): string {
@@ -54,6 +58,8 @@ function ruleDescription(id: string, definition: StepDefinition): string {
   if (id.startsWith("forbidden:")) return `The Agent must avoid calling ${id.slice(10)} in this step.`;
   assert(Object.hasOwn(rules, id), `Unknown report check ID: ${id}`);
   const rule = rules[id as keyof typeof rules];
+  if (id === "persisted-okf" && definition.expectations.route === "context") return "The OKF file and its current-context evidence document are persisted.";
+  if (id === "persisted-okf" && definition.expectations.route === "append") return "The updated OKF file, original evidence, and new evidence document are persisted.";
   if (id === "tool-order") return `${rule}\n${definition.expectations.order.join(" → ")}`;
   if (id === "literal-search-inputs") return `${rule}\nTopic: ${definition.expectations.primaryEntity}`;
   return rule;
@@ -79,7 +85,7 @@ export function loadReportScenario(directory: string): ReportScenario {
     const review = optionalJson<{ criteria: JudgeCriterion[] }>(join(stepDir, "judge.json"));
     const answerPath = join(stepDir, "answer.md");
     if (summary.status !== "ERROR") assert(input && checks && review && existsSync(answerPath), "Completed run requires Q&A and both check results");
-    const expectedIds = [...step.expectations.requiredTools.map(tool => `tool:${tool}`), ...step.expectations.forbiddenTools.map(tool => `forbidden:${tool}`), ...Object.keys(rules)];
+    const expectedIds = expectedCheckIds(step);
     if (checks) {
       assert(Array.isArray(checks), "Invalid saved checks");
       assert(new Set(checks.map(check => check.id)).size === checks.length, "Duplicate saved checks");

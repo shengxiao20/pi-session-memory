@@ -4,7 +4,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { historyReview, validateScenario } from "./scenario.ts";
+import { getScenario } from "./scenario.ts";
 import { writeHtmlReport } from "./report.ts";
 
 export interface RunOptions {
@@ -14,6 +14,7 @@ export interface RunOptions {
   agent: string;
   judge: string;
   timeoutMs: number;
+  scenario: string;
 }
 
 function modelIdentity(value: string | undefined): string {
@@ -29,6 +30,7 @@ function collectSecrets(value: unknown): string[] {
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({ options: {
     agent: { type: "string" }, judge: { type: "string" }, out: { type: "string" }, "timeout-ms": { type: "string", default: "300000" },
+    scenario: { type: "string", default: "history-review" },
   }, allowPositionals: true });
   const command = positionals[0];
   if (command === "report") {
@@ -37,10 +39,10 @@ async function main(): Promise<void> {
     console.log(`HTML: ${html}`);
     return;
   }
-  if (positionals.length !== 1 || !["validate", "run"].includes(command!)) throw new Error("Usage: tsx evaluation/e2e/cli.ts validate|run [--agent provider/model] [--judge provider/model] [--out directory] [--timeout-ms 300000]; or report <run-directory>... [--out report.html]");
-  validateScenario(historyReview);
+  if (positionals.length !== 1 || !["validate", "run"].includes(command!)) throw new Error("Usage: tsx evaluation/e2e/cli.ts validate|run [--scenario history-review|current-context-save|okf-update] [--agent provider/model] [--judge provider/model] [--out directory] [--timeout-ms 300000]; or report <run-directory>... [--out report.html]");
+  const scenario = getScenario(values.scenario!);
   if (command === "validate") {
-    console.log(JSON.stringify(historyReview, null, 2));
+    console.log(JSON.stringify(scenario, null, 2));
     return;
   }
   const defaultModel = process.env.PI_PROVIDER && process.env.PI_MODEL ? `${process.env.PI_PROVIDER}/${process.env.PI_MODEL}` : undefined;
@@ -50,10 +52,10 @@ async function main(): Promise<void> {
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) throw new Error("Timeout must be a positive integer");
   const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
   mkdirSync(join(repository, "evaluation/e2e/runs"), { recursive: true });
-  const output = values.out ? resolve(values.out) : mkdtempSync(join(repository, "evaluation/e2e/runs/history-review-"));
+  const output = values.out ? resolve(values.out) : mkdtempSync(join(repository, `evaluation/e2e/runs/${scenario.id}-`));
   if (values.out) mkdirSync(output, { mode: 0o700 });
   chmodSync(output, 0o700);
-  writeFileSync(join(output, "scenario.json"), JSON.stringify(historyReview, null, 2));
+  writeFileSync(join(output, "scenario.json"), JSON.stringify(scenario, null, 2));
   const home = mkdtempSync(join(tmpdir(), "pi-memory-e2e-"));
   chmodSync(home, 0o700);
   const sourceAgentDir = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi/agent");
@@ -69,7 +71,7 @@ async function main(): Promise<void> {
       copyFileSync(source, join(privateAgentDir, name));
       chmodSync(join(privateAgentDir, name), 0o600);
     }
-    const options: RunOptions = { repository, output, home, agent, judge, timeoutMs };
+    const options: RunOptions = { repository, output, home, agent, judge, timeoutMs, scenario: scenario.id };
     const optionsPath = join(home, "run-options.json");
     writeFileSync(optionsPath, JSON.stringify(options), { mode: 0o600 });
     const env = { ...process.env, HOME: home, USERPROFILE: home, PI_CODING_AGENT_DIR: privateAgentDir, MEMORY_DB_PATH: join(home, "memory.db") };
@@ -95,7 +97,7 @@ async function main(): Promise<void> {
     };
     redactTree(output);
     if (result.timedOut || !existsSync(join(output, "summary.json"))) {
-      writeFileSync(join(output, "summary.json"), JSON.stringify({ scenario: historyReview.id, status: "ERROR", error: result.timedOut ? "Scenario subprocess timed out" : "Scenario worker did not produce a report", agent, judge }, null, 2));
+      writeFileSync(join(output, "summary.json"), JSON.stringify({ scenario: scenario.id, status: "ERROR", error: result.timedOut ? "Scenario subprocess timed out" : "Scenario worker did not produce a report", agent, judge }, null, 2));
     }
     const summary = JSON.parse(readFileSync(join(output, "summary.json"), "utf8")) as { status: string };
     const html = writeHtmlReport([output]);
