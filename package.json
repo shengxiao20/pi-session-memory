@@ -48,8 +48,7 @@
     "eval:test:e2e": "tsx tests/evaluation-e2e.test.ts",
     "eval:recallbench": "tsx evaluation/recallbench/cli.ts",
     "eval:test:recallbench": "tsx evaluation/recallbench/test.ts",
-    "test:e2e": "tsx tests/e2e.test.ts",
-    "test:all": "npm test && npm run test:e2e",
+    "test:all": "npm test && npm run eval:test:e2e",
     "downloads:chart": "node scripts/generate-download-chart.mjs"
   },
   "devDependencies": {
