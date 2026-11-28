@@ -4,9 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readSavedArtifact, snapshotKnowledge } from "../evaluation/e2e/artifacts.ts";
 import { checkStep, type SavedArtifact, type ToolTrace } from "../evaluation/e2e/checks.ts";
-import { currentContextSave, okfUpdate } from "../evaluation/e2e/scenario.ts";
+import { currentContextSave, okfUpdate, validateScenario } from "../evaluation/e2e/scenario.ts";
 import { listMeetingLocations } from "../src/knowledge/knowledge-layout.ts";
 import { writeContextMinutes } from "../src/knowledge/meeting-minutes.ts";
+
+// Required: an append workflow must include an earlier Agent save step.
+// Executes validateScenario; catches accepting an update without that step
+// or rejecting the supported create → confirm → update workflow.
+assert.doesNotThrow(() => validateScenario(okfUpdate));
+assert.throws(() => validateScenario({ ...okfUpdate, steps: okfUpdate.steps.slice(1) }));
 
 const fixture = {
   question: "Save the initial Borealis rollout decision as OKF.",

@@ -25,7 +25,7 @@ async function run(options: RunOptions): Promise<void> {
   const agentDir = join(home, ".pi/agent");
   const knowledgeRoot = join(home, "knowledge");
   const fixtureDir = join(output, "fixtures");
-  for (const directory of [workdir, fixtureDir, join(output, "artifacts"), join(agentDir, "pi-session-memory")]) mkdirSync(directory, { recursive: true });
+  for (const directory of [workdir, join(output, "artifacts"), join(agentDir, "pi-session-memory")]) mkdirSync(directory, { recursive: true });
   writeFileSync(join(agentDir, "pi-session-memory/config.json"), JSON.stringify({ recallMode: "normal", recallLimit: 20, jevEnable: false, knowledgePath: knowledgeRoot }));
   const traces: ToolTrace[] = [];
   const extensionErrors: { stepId?: string; error: unknown }[] = [];
@@ -49,10 +49,10 @@ async function run(options: RunOptions): Promise<void> {
     return seq;
   };
   try {
-    const seeded = prepareScenario(scenario, home, fixtureDir, knowledgeRoot);
+    const seeded = prepareScenario(scenario, home, fixtureDir);
     saveJson(join(output, "preparation.json"), seeded);
     databaseBefore = seeded.databaseBefore;
-    let priorArtifact: SavedArtifact | undefined = seeded.existing;
+    let priorArtifact: SavedArtifact | undefined;
     const runtime = await ModelRuntime.create({ authPath: join(agentDir, "auth.json"), modelsPath: join(agentDir, "models.json"), modelsStorePath: join(home, "models-store.json"), refreshOnCreate: false });
     if (runtime.getError()) throw new Error(runtime.getError());
     const separator = agent.indexOf("/");
