@@ -29,8 +29,9 @@ export const SETUP_REQUEST =
   "wait for my save approval. After saving, ask separately about import.";
 
 export const KNOWLEDGE_NAVIGATION_NOTICE =
-  `Start ${tools.inspectMemoryKnowledge} at the bundle root in each ` +
-  "request. Each result lists only that directory's immediate entries. " +
+  "For a look-back request or an explicit append, start " +
+  `${tools.inspectMemoryKnowledge} at the bundle root. Each result ` +
+  "lists only that directory's immediate entries. " +
   "Follow relevant paths from directories until the target metadata is " +
   "found or all relevant branches are inspected. Empty meetings or " +
   "documents lists describe the current directory only. Check relevant " +
@@ -52,11 +53,15 @@ export const EVIDENCE_COMPARISON_NOTICE =
   "Distinguish proposals, recorded decisions and deployment evidence. " +
   "Limit each private answer to its historical session. An answer " +
   "reporting no final decision in that session describes that session's " +
-  "scope. Follow the recorded chronology and explicit replacement " +
-  "statements. Preserve the latest recorded decision and mark replaced " +
-  "proposals or decisions as superseded. An earlier session without a " +
-  "decision does not contradict a later decision. Keep missing " +
-  "deployment verification separate from the recorded decision. " +
+  "scope. Follow explicit replacement statements to order decisions. " +
+  "Preserve the latest supported recorded decision and mark replaced " +
+  "proposals or decisions as superseded. Describe one historical session " +
+  "as earlier or later only when cited evidence provides timestamps or " +
+  "an explicit relationship between those sessions. Otherwise describe " +
+  "each session's scope and the decision replacement, without assigning " +
+  "session order. A session reporting no final decision does not negate " +
+  "a final decision recorded elsewhere. Keep missing deployment " +
+  "verification separate from the recorded decision. " +
   "Agreement alone proves no fact. Report tool errors literally; " +
   "an invalid participant ID alone does not establish unreachability.";
 
@@ -97,9 +102,9 @@ export const SAVED_OKF_FINAL_NOTICE =
   "completed output.";
 
 export const CURRENT_CONTEXT_WORKFLOW_NOTICE =
-  `For an explicit current-context save, call ${tools.writeOkf} directly ` +
-  "with visible context only. For an explicit current-context append, " +
-  "first locate the target's saved metadata. " +
+  "For an explicit new current-context save, call " +
+  `${tools.writeOkf} directly with visible context only. For an explicit ` +
+  "current-context append, first locate the target's saved metadata. " +
   KNOWLEDGE_NAVIGATION_NOTICE +
   ` Then call ${tools.writeOkf} with the current dialogue only, without ` +
   "historical recall or saved-document reading. Each call supplies " +

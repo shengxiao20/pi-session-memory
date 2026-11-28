@@ -61,8 +61,9 @@ export const PARAMETER_HELP = {
       "Each call has one local source, [context-1], including appends. " +
       "All messages share it; the writer assigns saved source numbers.",
     directory:
-      "Start each request at the bundle root with an empty string or " +
-      "omitted directory. Then copy each returned directory path exactly, " +
+      "For a look-back request or an explicit append, start at the bundle " +
+      "root with an empty string or omitted directory. Then copy each " +
+      "returned directory path exactly, " +
       "such as meetings or meetings/operations, without a trailing slash. " +
       "Each result covers one level; follow relevant child directories.",
   },
