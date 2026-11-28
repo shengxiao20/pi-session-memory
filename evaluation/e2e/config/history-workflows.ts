@@ -62,6 +62,12 @@ function reuseStep(id: "reuse" | "read-update"): ScenarioStep {
 function historicalWorkflow(mode: "normal" | "discussion"): Scenario {
   const discussion = mode === "discussion";
   const save = discussion ? "finish_session_consultation" : "finish_memory_recall";
+  const routeForbidden = [
+    ...forbidden,
+    ...(discussion
+      ? ["finish_memory_recall", "fetch_session", "review_jev_filtered"]
+      : ["finish_session_consultation", "follow_up_session"]),
+  ];
   const privateQuestion = discussion ? " Privately ask the provisional-proposal participant whether its recommendation was final. Compare the private answers before saving, and keep each participant's answer private from other participants." : "";
   const review: ScenarioStep = {
     id: "review",
@@ -71,7 +77,7 @@ function historicalWorkflow(mode: "normal" | "discussion"): Scenario {
       ...(discussion ? { followUpFixture: "proposal" } : {}),
       requiredTools: ["inspect_memory_knowledge", "recall_memory", ...(discussion ? ["follow_up_session"] : []), save],
       order: ["inspect_memory_knowledge", "recall_memory", ...(discussion ? ["follow_up_session"] : []), save],
-      forbiddenTools: [...forbidden, "read_memory_knowledge", ...(discussion ? ["finish_memory_recall", "fetch_session", "review_jev_filtered"] : ["finish_session_consultation", "follow_up_session"])],
+      forbiddenTools: [...routeForbidden, "read_memory_knowledge"],
       semantics: initialSemantics,
     },
   };
@@ -79,7 +85,8 @@ function historicalWorkflow(mode: "normal" | "discussion"): Scenario {
     id: "update",
     prompt: 'Append new historical evidence to the original "Atlas audit retention decisions" OKF document. Review the newly available conversations about Atlas audit retention and record the latest decision and its reasons. Preserve the original meeting_id, topic path, earlier body, and evidence. Reuse the existing directory titles and descriptions exactly. Return the complete updated document.' + (discussion ? " Privately ask the latest-decision participant whether its new period replaces the previous final decision. Compare all private answers before saving. Keep each participant's answer private from other participants." : ""),
     expectations: {
-      ...review.expectations, operation: "append", ...(discussion ? { followUpFixture: "revision" } : {}), semantics: revisionSemantics,
+      ...review.expectations, operation: "append", forbiddenTools: routeForbidden,
+      ...(discussion ? { followUpFixture: "revision" } : {}), semantics: revisionSemantics,
     },
   };
   return {

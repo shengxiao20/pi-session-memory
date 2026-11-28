@@ -62,7 +62,8 @@ export const PARAMETER_HELP = {
       "All messages share it; the writer assigns saved source numbers.",
     directory:
       "Start each request at the bundle root with an empty string or " +
-      "omitted directory. Then copy paths from this request's catalogue, " +
-      "below meetings/ and without a trailing slash.",
+      "omitted directory. Then copy each returned directory path exactly, " +
+      "such as meetings or meetings/operations, without a trailing slash. " +
+      "Each result covers one level; follow relevant child directories.",
   },
 };

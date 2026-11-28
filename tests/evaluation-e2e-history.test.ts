@@ -85,9 +85,10 @@ try {
   assert.equal(input.dialogue[0]!.answer, "A saved decision");
 
   // Required: grade the real transcript writer, exact saved-knowledge reuse,
-  // then a historical append through its proper source route. Executes actual
-  // publication/read APIs and checkStep. Detects context-only append grading,
-  // duplicate meetings, discarded prior evidence, or an unnecessary recall.
+  // then a historical append with an optional target read before fresh recall.
+  // Executes publication/read APIs and checkStep. Detects rejection of that
+  // read, context-only append grading, duplicate meetings, lost prior evidence,
+  // or an unnecessary recall during saved-document reuse.
   const before = snapshotKnowledge(knowledgeRoot);
   const creation = traceList(review);
   creation.catalogue();
@@ -116,6 +117,10 @@ try {
   const update = normalWorkflow.steps[2]!;
   const updating = traceList(update);
   updating.catalogue();
+  const appendRead = readMemoryKnowledge(original.meetingId);
+  updating.add("read_memory_knowledge", {
+    meeting_id: original.meetingId,
+  }, appendRead);
   updating.add("recall_memory", { entities: ["Atlas audit retention"], primary_entity: "Atlas audit retention", question: update.prompt }, { mode: "transcript", recallMode: "normal", global: { results: revisedTurns }, project: { results: [] } });
   const updated = writeTranscriptMinutes({ id: "new-history", question: update.prompt, evidence: revisedTurns, knowledgePath: knowledgeRoot }, { ...conclusion, findings: "The storage budget increased [transcript-1].", decisions: "The latest final period is 10 days [transcript-1]." }, original.meetingId);
   updating.add("finish_memory_recall", { question: update.prompt, meeting_id: original.meetingId }, updated);
