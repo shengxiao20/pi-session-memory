@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
-import { backfillAll } from "../../src/history/backfill.ts";
-import { getHistoryStats } from "../../src/history/db.ts";
+import { backfillAll } from "../../../src/history/backfill.ts";
+import { getHistoryStats } from "../../../src/history/db.ts";
 import type { Scenario } from "./scenario.ts";
 
 /** Create and index native Pi histories before the Agent runs. */

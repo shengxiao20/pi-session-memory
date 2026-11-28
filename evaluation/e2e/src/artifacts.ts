@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
-import { listMeetingLocations } from "../../src/knowledge/knowledge-layout.ts";
+import { listMeetingLocations } from "../../../src/knowledge/knowledge-layout.ts";
 import { readFrontmatter, type KnowledgeSnapshot, type SavedArtifact } from "./checks.ts";
 
 function inside(root: string, path: string): string {

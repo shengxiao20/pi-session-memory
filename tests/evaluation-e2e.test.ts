@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadReportScenario } from "../evaluation/e2e/report-data.ts";
-import { renderHtmlReport } from "../evaluation/e2e/report.ts";
-import { checkEvidence, judgeEvidence } from "../evaluation/e2e/report-evidence.ts";
-import { compareKnowledge, diffText } from "../evaluation/e2e/report-diff.ts";
-import { checkStep, expectedCheckIds, parseJudge, scenarioVerdict, stepVerdict, type ToolTrace } from "../evaluation/e2e/checks.ts";
-import { currentContextSave, historyReview } from "../evaluation/e2e/scenario.ts";
+import { loadReportScenario } from "../evaluation/e2e/src/report/report-data.ts";
+import { renderHtmlReport } from "../evaluation/e2e/src/report/report.ts";
+import { checkEvidence, judgeEvidence } from "../evaluation/e2e/src/report/report-evidence.ts";
+import { compareKnowledge, diffText } from "../evaluation/e2e/src/report/report-diff.ts";
+import { checkStep, expectedCheckIds, parseJudge, scenarioVerdict, stepVerdict, type ToolTrace } from "../evaluation/e2e/src/checks.ts";
+import { currentContextSave, historyReview } from "../evaluation/e2e/config/scenarios.ts";
 
 const reviewStep = historyReview.steps[0]!;
 

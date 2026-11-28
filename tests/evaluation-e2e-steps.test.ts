@@ -3,9 +3,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager, type AgentSession } from "@earendil-works/pi-coding-agent";
-import { buildJudgeInput } from "../evaluation/e2e/judge.ts";
-import { executeSteps, type StepExecution } from "../evaluation/e2e/steps.ts";
-import { currentContextSave } from "../evaluation/e2e/scenario.ts";
+import { buildJudgeInput } from "../evaluation/e2e/src/judge.ts";
+import { executeSteps, type StepExecution } from "../evaluation/e2e/src/steps.ts";
+import { currentContextSave } from "../evaluation/e2e/config/scenarios.ts";
 
 // Required: retain one real SDK conversation, await each exchange, preserve
 // untrimmed answers and step-local dialogue, and propagate model failure.

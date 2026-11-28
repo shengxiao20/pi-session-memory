@@ -4,8 +4,9 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { getScenario, scenarios } from "./scenario.ts";
-import { writeHtmlReport } from "./report.ts";
+import { scenarios } from "../config/scenarios.ts";
+import { getScenario } from "./scenario.ts";
+import { writeHtmlReport } from "./report/report.ts";
 
 export interface RunOptions {
   repository: string;
@@ -34,12 +35,12 @@ export async function runEvaluation(args: string[]): Promise<void> {
   }, allowPositionals: true });
   const command = positionals[0];
   if (command === "report") {
-    if (positionals.length < 2) throw new Error("Usage: tsx evaluation/e2e/cli.ts report <run-directory>... [--out report.html]");
+    if (positionals.length < 2) throw new Error("Usage: tsx evaluation/e2e/src/cli.ts report <run-directory>... [--out report.html]");
     const html = writeHtmlReport(positionals.slice(1).map(directory => resolve(directory)), values.out ? resolve(values.out) : undefined);
     console.log(`HTML: ${html}`);
     return;
   }
-  if (positionals.length !== 1 || !["validate", "run"].includes(command!)) throw new Error("Usage: tsx evaluation/e2e/cli.ts validate|run [--scenario all|history-review|current-context-save|okf-update] [--agent provider/model] [--judge provider/model] [--out directory] [--timeout-ms 300000]; or report <run-directory>... [--out report.html]");
+  if (positionals.length !== 1 || !["validate", "run"].includes(command!)) throw new Error("Usage: tsx evaluation/e2e/src/cli.ts validate|run [--scenario all|history-review|current-context-save|okf-update] [--agent provider/model] [--judge provider/model] [--out directory] [--timeout-ms 300000]; or report <run-directory>... [--out report.html]");
   const batch = values.scenario === "all";
   const selected = batch ? scenarios.map(scenario => getScenario(scenario.id)) : [getScenario(values.scenario!)];
   if (command === "validate") {
@@ -51,7 +52,7 @@ export async function runEvaluation(args: string[]): Promise<void> {
   const judge = modelIdentity(values.judge ?? defaultModel);
   const timeoutMs = Number(values["timeout-ms"]);
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) throw new Error("Timeout must be a positive integer");
-  const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+  const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
   mkdirSync(join(repository, "evaluation/e2e/runs"), { recursive: true });
   const output = values.out ? resolve(values.out) : mkdtempSync(join(repository, `evaluation/e2e/runs/${values.scenario}-`));
   if (values.out) mkdirSync(output, { mode: 0o700 });
@@ -95,7 +96,7 @@ async function runScenario(options: Omit<RunOptions, "home">): Promise<boolean> 
     const env = { ...process.env, HOME: home, USERPROFILE: home, PI_CODING_AGENT_DIR: privateAgentDir, MEMORY_DB_PATH: join(home, "memory.db") };
     for (const name of ["PI_SESSION_FILE", "PI_SESSION_ID", "PI_SESSION_MEMORY_DISCUSSION_TURN_THRESHOLD"]) delete env[name as keyof typeof env];
     const result = await new Promise<{ code: number | null; stdout: string; stderr: string; timedOut: boolean }>((resolveChild, reject) => {
-      const child = spawn(process.execPath, ["--import", "tsx", join(repository, "evaluation/e2e/worker.ts"), optionsPath], { cwd: repository, env, stdio: ["ignore", "pipe", "pipe"] });
+      const child = spawn(process.execPath, ["--import", "tsx", join(repository, "evaluation/e2e/src/worker.ts"), optionsPath], { cwd: repository, env, stdio: ["ignore", "pipe", "pipe"] });
       let stdout = "", stderr = "", timedOut = false;
       child.stdout.on("data", chunk => { stdout += String(chunk); });
       child.stderr.on("data", chunk => { stderr += String(chunk); });

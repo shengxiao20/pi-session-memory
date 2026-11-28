@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readSavedArtifact, snapshotKnowledge } from "../evaluation/e2e/artifacts.ts";
-import { checkStep, type SavedArtifact, type ToolTrace } from "../evaluation/e2e/checks.ts";
-import { currentContextSave, okfUpdate, validateScenario } from "../evaluation/e2e/scenario.ts";
+import { readSavedArtifact, snapshotKnowledge } from "../evaluation/e2e/src/artifacts.ts";
+import { checkStep, type SavedArtifact, type ToolTrace } from "../evaluation/e2e/src/checks.ts";
+import { currentContextSave, okfUpdate } from "../evaluation/e2e/config/scenarios.ts";
+import { validateScenario } from "../evaluation/e2e/src/scenario.ts";
 import { listMeetingLocations } from "../src/knowledge/knowledge-layout.ts";
 import { writeContextMinutes } from "../src/knowledge/meeting-minutes.ts";
 

@@ -4,8 +4,8 @@ import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSy
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager, type AgentSession, type AgentSessionEvent } from "@earendil-works/pi-coding-agent";
-import memoryExtension from "../../extensions/index.ts";
-import { getDb, getHistoryStats } from "../../src/history/db.ts";
+import memoryExtension from "../../../extensions/index.ts";
+import { getDb, getHistoryStats } from "../../../src/history/db.ts";
 import { checkStep, scenarioVerdict, stepVerdict, type Check, type KnowledgeSnapshot, type SavedArtifact, type ToolTrace } from "./checks.ts";
 import { readSavedArtifact, snapshotKnowledge } from "./artifacts.ts";
 import { executeSteps } from "./steps.ts";

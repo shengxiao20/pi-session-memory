@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { expectedCheckIds, parseJudge, type Check, type JudgeCriterion, type SavedArtifact, type StorageState, type ToolTrace } from "./checks.ts";
-import type { Scenario, ScenarioStep } from "./scenario.ts";
-import type { ConversationTurn } from "./steps.ts";
+import { expectedCheckIds, parseJudge, type Check, type JudgeCriterion, type SavedArtifact, type StorageState, type ToolTrace } from "../checks.ts";
+import type { Scenario, ScenarioStep } from "../scenario.ts";
+import type { ConversationTurn } from "../steps.ts";
 
 export type ReportStatus = "PASS" | "FAIL" | "ERROR" | "PENDING";
 export interface ReportRule { id: string; rule: string; status: ReportStatus; evidence: string; }

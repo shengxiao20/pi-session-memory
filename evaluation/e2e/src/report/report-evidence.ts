@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { posix } from "node:path";
-import { readFrontmatter, type KnowledgeSnapshot, type SavedArtifact } from "./checks.ts";
+import { readFrontmatter, type KnowledgeSnapshot, type SavedArtifact } from "../checks.ts";
 import { compareKnowledge, diffText, type FileDifference } from "./report-diff.ts";
 import type { ReportRule, ReportStep } from "./report-data.ts";
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { KnowledgeSnapshot } from "./checks.ts";
+import type { KnowledgeSnapshot } from "../checks.ts";
 
 export interface DiffLine { kind: "context" | "removed" | "added"; text: string; }
 export interface DiffHunk { beforeStart: number; beforeCount: number; afterStart: number; afterCount: number; lines: DiffLine[]; }

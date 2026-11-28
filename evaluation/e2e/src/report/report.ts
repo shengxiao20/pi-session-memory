@@ -63,7 +63,7 @@ function scenarioSection(scenario: ReportScenario, index: number): string {
 /** Render a fixed, versioned template. No model call or runtime-generated styling. */
 export function renderHtmlReport(scenarios: ReportScenario[]): string {
   if (!scenarios.length) throw new Error("HTML report requires at least one scenario");
-  const template = readFileSync(new URL("./report-template.html", import.meta.url), "utf8");
+  const template = readFileSync(new URL("../../assets/report-template.html", import.meta.url), "utf8");
   const status = scenarios.some(scenario => scenario.status === "ERROR") ? "ERROR" : scenarios.some(scenario => scenario.status === "FAIL") ? "FAIL" : scenarios.every(scenario => scenario.status === "PASS") ? "PASS" : "PENDING";
   const replacements: Record<string, string> = {
     status: badge(status),
