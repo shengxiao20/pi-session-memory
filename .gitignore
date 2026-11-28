@@ -7,24 +7,13 @@ node_modules/
 quick-notes/
 
 # test results and datasets
-evaluation/data/
-evaluation/*
-!evaluation/locomo/
-!evaluation/recallbench/
-!evaluation/e2e/
-evaluation/e2e/*
-!evaluation/e2e/*.ts
-!evaluation/e2e/report-template.html
-!evaluation/e2e/README.md
-evaluation/e2e/runs/
-evaluation/e2e/example/
-evaluation/locomo/*
-!evaluation/locomo/*.ts
-!evaluation/locomo/.env.example
-!evaluation/locomo/config/
-evaluation/locomo/config/*
-!evaluation/locomo/config/*.json
-evaluation/recallbench/*
-!evaluation/recallbench/*.ts
-codegraph.json
 coverage/
+evaluation/data/
+evaluation/e2e/runs/
+
+# under development
+evaluation/locomo
+
+# local config
+codegraph.json
+.githooks

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { Value } from "typebox/value";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -187,6 +188,19 @@ try {
     question: "Append context", context: "Snapshot", meeting_id: "joule", conclusion,
   }));
   assert.equal(readFileSync(saved.path, "utf8"), appendedContext.details.markdown);
+
+  const finishRecall = tools.get("finish_memory_recall");
+  const writeOkf = tools.get("write_okf");
+  assert.ok(Value.Check(finishRecall.parameters, { question: "New review", conclusion, meeting_id: null }));
+  assert.ok(Value.Check(finishRecall.parameters, { question: "New review", conclusion }));
+  assert.ok(Value.Check(writeOkf.parameters, { question: "New context", context: "Snapshot", conclusion, meeting_id: null }));
+  assert.ok(!Value.Check(writeOkf.parameters, { question: "New context", context: "Snapshot", conclusion, meeting_id: 42 }));
+  output.reset();
+  const newDocument = await writeOkf.execute("new-context", {
+    question: "Save a new current-context record", context: "Visible context snapshot", conclusion, meeting_id: null,
+  });
+  assert.match(newDocument.details.meeting_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.equal(readMemoryKnowledge(newDocument.details.meeting_id).markdown, newDocument.details.markdown);
 
   const vault = join(home, "vault"); mkdirSync(vault);
   writeFileSync(join(vault, "index.md"), "User index");

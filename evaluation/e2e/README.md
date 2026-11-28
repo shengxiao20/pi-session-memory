@@ -12,8 +12,8 @@ npm run eval:e2e -- validate
 
 ```bash
 npm run eval:e2e -- run \
-  --agent openai/gpt-6.1-sol \
-  --judge openai/gpt-6.1-sol
+  --agent openai/gpt-6-luna \
+  --judge openai/gpt-6-luna
 ```
 
 ## Run one scenario

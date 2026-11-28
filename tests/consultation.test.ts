@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { Value } from "typebox/value";
 import { knowledgeFields } from "./helpers/knowledge-fixture.ts";
 import { readConceptMetadata } from "../src/knowledge/okf-frontmatter.ts";
 import { registerContextHandler, requestContextTool } from "./helpers/request-context-tool.ts";
@@ -410,6 +411,9 @@ extension({
   registerTool(tool: any) { extensionTools.set(tool.name, requestContextTool(tool, () => extensionEvents.get("context")!)); }, registerCommand() {},
   setActiveTools() { throw new Error("Consultation must not change main-agent tools"); },
 } as any);
+const finishConsultationParameters = extensionTools.get("finish_session_consultation").parameters;
+assert.ok(Value.Check(finishConsultationParameters, { consultation_id: "active-consultation", conclusion, meeting_id: null }));
+assert.ok(Value.Check(finishConsultationParameters, { consultation_id: "active-consultation", conclusion }));
 const discussionOptions = { entities: ["historical", "consultation"], primary_entity: "historical", question: "What does historical evidence say about consultation?" };
 const startDiscussion = async () => {
   const callsBefore = calls.length;

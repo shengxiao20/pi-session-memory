@@ -44,10 +44,14 @@ export function registerMemoryKnowledgeTools(registerTool: ExtensionAPI["registe
     promptGuidelines: TOOL_PROMPTS[TOOL_NAMES.finishMemoryRecall].promptGuidelines,
     parameters: Type.Object({
       question: Type.String({ minLength: 1, description: PARAMETER_HELP.knowledge.reviewQuestion }), conclusion: meetingConclusionSchema,
-      meeting_id: Type.Optional(Type.String({ minLength: 1, description: PARAMETER_HELP.knowledge.updateMeetingId })),
+      meeting_id: Type.Optional(Type.Union([
+        Type.String({ minLength: 1, description: PARAMETER_HELP.knowledge.updateMeetingId }),
+        Type.Null(),
+      ])),
     }),
     async execute(_id, params) {
-      return _saveDocument(output, params.meeting_id, root => output.save(params.question, params.conclusion, params.meeting_id, root));
+      const meetingId = params.meeting_id ?? undefined;
+      return _saveDocument(output, meetingId, root => output.save(params.question, params.conclusion, meetingId, root));
     },
   });
   registerTool({
@@ -59,10 +63,14 @@ export function registerMemoryKnowledgeTools(registerTool: ExtensionAPI["registe
       question: Type.String({ minLength: 1, description: PARAMETER_HELP.knowledge.writeQuestion }),
       context: Type.String({ minLength: 1, description: PARAMETER_HELP.knowledge.writeContext }),
       conclusion: meetingConclusionSchema,
-      meeting_id: Type.Optional(Type.String({ minLength: 1, description: PARAMETER_HELP.knowledge.updateMeetingId })),
+      meeting_id: Type.Optional(Type.Union([
+        Type.String({ minLength: 1, description: PARAMETER_HELP.knowledge.updateMeetingId }),
+        Type.Null(),
+      ])),
     }),
     async execute(_id, params) {
-      return _saveDocument(output, params.meeting_id, root => output.saveContext(params.question, params.context, params.conclusion, params.meeting_id, root));
+      const meetingId = params.meeting_id ?? undefined;
+      return _saveDocument(output, meetingId, root => output.saveContext(params.question, params.context, params.conclusion, meetingId, root));
     },
   });
 }

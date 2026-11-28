@@ -38,11 +38,14 @@ export function registerConsultationTools(registerTool: ExtensionAPI["registerTo
     promptGuidelines: TOOL_PROMPTS[TOOL_NAMES.finishSessionConsultation].promptGuidelines,
     parameters: Type.Object({
       consultation_id: Type.String({ minLength: 1 }), conclusion,
-      meeting_id: Type.Optional(Type.String({ minLength: 1, description: PARAMETER_HELP.knowledge.updateMeetingId })),
+      meeting_id: Type.Optional(Type.Union([
+        Type.String({ minLength: 1, description: PARAMETER_HELP.knowledge.updateMeetingId }),
+        Type.Null(),
+      ])),
     }),
     async execute(_id, params, _signal, _update, ctx) {
       output.invalidateSave();
-      const result = await runtime.finish(params.consultation_id, params.conclusion, ctx, params.meeting_id);
+      const result = await runtime.finish(params.consultation_id, params.conclusion, ctx, params.meeting_id ?? undefined);
       output.complete(result.markdown);
       return text(result, `${CONSULTATION_CLOSED_NOTICE} ${OKF_OUTPUT_NOTICE}`);
     },

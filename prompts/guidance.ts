@@ -94,7 +94,8 @@ export const OKF_APPEND_NOTICE =
   `${tools.inspectMemoryKnowledge}. Keep its topic_path and directory ` +
   "summaries. Supply the new question and conclusion with only this " +
   "run's evidence IDs. The writer retains earlier content and evidence " +
-  "and renumbers new sources. Omit meeting_id for a new document.";
+  "and renumbers new sources. For a new document, pass null or omit " +
+  "meeting_id; the writer generates it. Never invent an ID.";
 
 export const SAVED_OKF_FINAL_NOTICE =
   "Wait for tool success. Return only the exact saved OKF document, " +

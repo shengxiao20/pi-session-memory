@@ -53,8 +53,8 @@ export const PARAMETER_HELP = {
     reviewQuestion: COMPLETE_REQUEST_HELP,
     updateMeetingId:
       "For an explicit append, copy the existing meeting_id from " +
-      `${tools.inspectMemoryKnowledge}. Omit meeting_id for a new ` +
-      "document.",
+      `${tools.inspectMemoryKnowledge}. For a new document, pass null ` +
+      "or omit meeting_id; the writer generates it. Never invent an ID.",
     writeQuestion: COMPLETE_REQUEST_HELP,
     writeContext:
       "Faithful snapshot of visible context supporting the conclusion. " +
