@@ -76,18 +76,19 @@ export function checkEvidence(row: ReportRule, step: ReportStep): EvidenceView {
       filePaths: after.files.map(file => file.path), details: differences.length === 0 && after.files.length === 0 ? undefined : [{ title: "Inspected file inventory", text: JSON.stringify({ before: before.files.map(file => file.path), after: after.files.map(file => file.path), meetingsBefore: before.meetings, meetingsAfter: after.meetings }, null, 2) }] });
   }
   if (row.id === "complete-original-question") {
-    const save = traces.filter(trace => ["write_okf", "finish_memory_recall"].includes(trace.name) && trace.end !== undefined && trace.isError === false).at(-1);
-    if (!save || typeof save.args.question !== "string") return contextUnavailable(row, "Submitted save question");
-    const same = save.args.question === step.question;
-    return observed(row, same, { summary: same ? `Save question matches the submitted question (${Buffer.byteLength(step.question)} bytes).` : "Save question differs from the submitted question.", callIds: [save.callId], details: same ? [] : [{ title: "Submitted save question", text: save.args.question }], dialogue: !!step.dialogue });
+    const save = traces.filter(trace => ["write_okf", "finish_memory_recall", "finish_session_consultation"].includes(trace.name) && trace.end !== undefined && trace.isError === false).at(-1);
+    const request = save?.name === "finish_session_consultation" ? traces.filter(trace => trace.name === "recall_memory" && trace.isError === false && trace.end !== undefined).at(-1) : save;
+    if (!save || !request || typeof request.args.question !== "string") return contextUnavailable(row, "Submitted save question");
+    const same = request.args.question === step.question && (save.name !== "finish_session_consultation" || !!step.artifact?.markdown.includes(step.question));
+    return observed(row, same, { summary: same ? `Save question matches the submitted question (${Buffer.byteLength(step.question)} bytes).` : "Save question differs from the submitted question.", callIds: [...new Set([request.callId, save.callId])], details: same ? [] : [{ title: "Submitted save question", text: request.args.question }], dialogue: !!step.dialogue });
   }
   const recordedChecks: Record<string, { summary: string; tools: string[] }> = {
     "inspect-root-first": { summary: "First knowledge inspection arguments:", tools: ["inspect_memory_knowledge"] },
     "literal-search-inputs": { summary: "Submitted recall arguments:", tools: ["recall_memory"] },
     "real-cross-session-retrieval": { summary: "Captured retrieval results and historical session IDs:", tools: ["recall_memory"] },
-    "save-after-last-evidence": { summary: "Save start and last evidence completion (event sequence numbers):", tools: ["recall_memory", "fetch_session", "review_jev_filtered", "finish_memory_recall"] },
+    "save-after-last-evidence": { summary: "Save start and last evidence completion (event sequence numbers):", tools: ["recall_memory", "fetch_session", "review_jev_filtered", "follow_up_session", "finish_session_consultation", "finish_memory_recall"] },
     "both-fixtures-retrieved": { summary: "Prepared historical sessions checked against the retrieval result:", tools: ["recall_memory"] },
-    "target-from-catalogue": { summary: "Submitted target and catalogue meeting IDs:", tools: ["inspect_memory_knowledge", "write_okf"] },
+    "target-from-catalogue": { summary: "Submitted target and catalogue meeting IDs:", tools: ["inspect_memory_knowledge", "write_okf", "read_memory_knowledge", "finish_memory_recall", "finish_session_consultation"] },
   };
   const recorded = recordedChecks[row.id];
   if (recorded) {
@@ -118,7 +119,17 @@ export function checkEvidence(row: ReportRule, step: ReportStep): EvidenceView {
     if (!previous || !artifact) return contextUnavailable(row, "Original and updated meeting locations");
     return { summary: "Captured meeting IDs and file paths:", facts: [{ label: "Original ID", value: previous.meetingId }, { label: "Updated ID", value: artifact.meetingId }, { label: "Original path", value: previous.path }, { label: "Updated path", value: artifact.path }], filePaths: [artifact.path] };
   }
-  if (["persisted-okf", "current-context-provenance", "transcript-provenance", "new-meeting", "single-meeting"].includes(row.id)) {
+  if (row.id === "reused-saved-document") {
+    if (!artifact || !previous) return contextUnavailable(row, "Original and reused documents");
+    const same = JSON.stringify(artifact) === JSON.stringify(previous);
+    return observed(row, same, { summary: same ? "The reused meeting, path, document, and evidence match the original exactly." : "The reused document differs from the original.", filePaths: [artifact.path, ...artifact.evidence.map(file => file.path)], differences: compareKnowledge(artifactSnapshot(previous), artifactSnapshot(artifact)), callIds: traces.filter(trace => trace.name === "read_memory_knowledge").map(trace => trace.callId) });
+  }
+  if (["real-historical-agents", "participants-released", "participant-privacy"].includes(row.id)) {
+    if (!step.consultation) return contextUnavailable(row, "Historical Agent observations");
+    const agents = step.consultation.agents;
+    return { summary: `${agents.length} real historical Agents; ${agents.reduce((sum, agent) => sum + agent.requests.length, 0)} private exchanges; ${agents.filter(agent => agent.released).length} released.`, facts: agents.map(agent => ({ label: agent.sessionId, value: `${agent.model} · ${agent.turnIds.length} indexed turns · ${agent.requests.length} private exchanges · ${agent.released ? "Released" : "Release pending"}` })), details: [{ title: "Inspect private historical-Agent executions", text: JSON.stringify(step.consultation, null, 2) }] };
+  }
+  if (["persisted-okf", "current-context-provenance", "transcript-provenance", "consultation-provenance", "new-meeting", "single-meeting"].includes(row.id)) {
     if (!artifact) return contextUnavailable(row, "Saved artifact");
     const ids = sources(artifact).map(source => source.id);
     return { summary: `Captured evidence documents: ${artifact.evidence.length}. Meetings: ${step.storage?.meetings.length ?? "unavailable"}.`, facts: [{ label: "OKF path", value: artifact.path }, { label: "Meeting ID", value: artifact.meetingId }, { label: "Sources", value: ids.join(", ") }], filePaths: [artifact.path, ...artifact.evidence.map(file => file.path)],
@@ -135,7 +146,7 @@ export function judgeEvidence(row: ReportRule, step: ReportStep): EvidenceView {
   if (step.artifact) {
     paths.push(step.artifact.path);
     labels[step.artifact.path] = "Saved OKF";
-    const cited = new Set(row.evidence.match(/\b(?:context|transcript)-\d+\b/g));
+    const cited = new Set(row.evidence.match(/\b(?:context|transcript|consultation)-\d+\b/g));
     for (const source of sources(step.artifact)) {
       if (cited.has(source.id)) {
         const path = posix.join(posix.dirname(step.artifact.path), source.resource);

@@ -36,6 +36,10 @@ import { PARAMETER_HELP } from "../prompts/parameters.ts";
 
 /** Register local Pi cross-session transcript retrieval features. */
 export default function (pi: ExtensionAPI) {
+  registerMemoryExtension(pi, new ConsultationRuntime());
+}
+
+export function registerMemoryExtension(pi: ExtensionAPI, consultationRuntime: ConsultationRuntime): void {
   const output = new MemoryOutput();
   const memory = new MemoryContext();
   pi.on("context", (event) => ({ messages: memory.inject(event.messages) }));
@@ -43,7 +47,6 @@ export default function (pi: ExtensionAPI) {
     if (event.message.role === "assistant") return { message: memory.finalize(output.finalize(event.message)) };
   });
   const jevRuntime = new JevRuntime();
-  const consultationRuntime = new ConsultationRuntime();
   const consultationPresentation = new ConsultationPresentation();
   const registerTool: ExtensionAPI["registerTool"] = (tool) => pi.registerTool(withMemoryContext(withConfigSummary(tool), memory));
   pi.on("session_start", async (_event, ctx) => {

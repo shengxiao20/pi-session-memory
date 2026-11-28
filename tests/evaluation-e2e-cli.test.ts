@@ -55,7 +55,7 @@ const worker = mock.method(childProcess, "spawn", (_command: string, args: reado
 });
 syncBuiltinESMExports();
 const models = ["--agent", "test/agent", "--judge", "test/judge"];
-const expectedScenarios = ["history-review", "current-context-save", "okf-update"];
+const expectedScenarios = ["normal-workflow", "discussion-workflow", "current-context-save", "okf-update"];
 
 try {
   // Required: an omitted selector runs every scenario in isolated environments,
@@ -64,7 +64,7 @@ try {
   const batchOutput = join(root, "all");
   await runEvaluation(["run", ...models, "--out", batchOutput]);
   assert.deepEqual(calls.map(run => run.scenario), expectedScenarios);
-  assert.equal(new Set(calls.map(run => run.home)).size, 3);
+  assert.equal(new Set(calls.map(run => run.home)).size, expectedScenarios.length);
   assert.deepEqual(calls.map(run => run.output), expectedScenarios.map(id => join(batchOutput, "raw", id)));
   assert(calls.every(run => !existsSync(run.home)), "Each temporary environment must be removed");
   assert(calls.every(run => JSON.parse(readFileSync(join(run.output, "scenario.json"), "utf8")).id === run.scenario));
@@ -78,7 +78,7 @@ try {
   const rebuiltHtml = join(root, "rebuilt.html");
   await runEvaluation(["report", batchOutput, "--out", rebuiltHtml]);
   assert.equal(readFileSync(rebuiltHtml, "utf8"), originalHtml);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, expectedScenarios.length);
 
   // Required: an explicit ID still runs only that scenario and preserves its
   // output directory. Executes runEvaluation; catches selection being ignored.
@@ -94,7 +94,7 @@ try {
   // but the batch exits with failure. Executes runEvaluation; catches early
   // termination or replacing an earlier failure with the last worker's pass.
   calls.length = 0;
-  failedScenario = "history-review";
+  failedScenario = "normal-workflow";
   await runEvaluation(["run", ...models, "--scenario", "all", "--out", join(root, "failure")]);
   assert.deepEqual(calls.map(run => run.scenario), expectedScenarios);
   assert.equal(process.exitCode, 1);
@@ -103,7 +103,7 @@ try {
   // PASS. Executes runEvaluation; catches ignoring subprocess failure.
   calls.length = 0;
   failedScenario = undefined;
-  nonzeroScenario = "history-review";
+  nonzeroScenario = "normal-workflow";
   await runEvaluation(["run", ...models, "--out", join(root, "nonzero")]);
   assert.equal(process.exitCode, 1);
 
@@ -112,9 +112,9 @@ try {
   // report loader; catches discarded stderr or unredacted error artifacts.
   calls.length = 0;
   nonzeroScenario = undefined;
-  missingScenario = "history-review";
+  missingScenario = "normal-workflow";
   const missingOutput = join(root, "missing");
-  await runEvaluation(["run", ...models, "--scenario", "history-review", "--out", missingOutput]);
+  await runEvaluation(["run", ...models, "--scenario", "normal-workflow", "--out", missingOutput]);
   const missingReport = loadReportRun(missingOutput)[0]!;
   assert.equal(missingReport.status, "ERROR");
   assert(missingReport.error?.includes("Worker failed with [REDACTED]"));

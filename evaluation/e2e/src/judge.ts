@@ -3,11 +3,13 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { parseJudge, type SavedArtifact, type StorageState, type ToolTrace } from "./checks.ts";
-import type { Scenario, ScenarioStep } from "./scenario.ts";
+import { isHistorical, type Scenario, type ScenarioStep } from "./scenario.ts";
+import type { ConsultationObservation } from "./consultation-observer.ts";
 import type { ConversationTurn } from "./steps.ts";
 
 export interface JudgeEvidence {
   fixtures: Scenario["fixtures"];
+  consultation?: ConsultationObservation;
   dialogue: readonly ConversationTurn[];
   executions: ToolTrace[];
   priorArtifact?: SavedArtifact;
@@ -21,7 +23,8 @@ export function buildJudgeInput(step: ScenarioStep, evidence: JudgeEvidence) {
   assert(current?.stepId === step.id && current.question === step.prompt && current.answer === evidence.finalAnswer, "Judge dialogue must end at the evaluated exchange");
   return structuredClone({
     ...evidence, prompt: step.prompt, criteria: step.expectations.semantics,
-    fixtures: step.expectations.route === "transcript" ? evidence.fixtures : [],
+    fixtures: isHistorical(step) ? evidence.fixtures.filter(fixture => evidence.dialogue.some(turn => turn.stepId === fixture.beforeStep)) : [],
+    consultation: step.expectations.route === "consultation" ? evidence.consultation : undefined,
     executions: evidence.executions.filter(trace => trace.stepId === step.id),
   });
 }

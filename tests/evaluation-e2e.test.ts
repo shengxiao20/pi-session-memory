@@ -7,9 +7,10 @@ import { renderHtmlReport } from "../evaluation/e2e/src/report/report.ts";
 import { checkEvidence, judgeEvidence } from "../evaluation/e2e/src/report/report-evidence.ts";
 import { compareKnowledge, diffText } from "../evaluation/e2e/src/report/report-diff.ts";
 import { checkStep, expectedCheckIds, parseJudge, scenarioVerdict, stepVerdict, type ToolTrace } from "../evaluation/e2e/src/checks.ts";
-import { currentContextSave, historyReview } from "../evaluation/e2e/config/scenarios.ts";
+import { currentContextSave } from "../evaluation/e2e/config/scenarios.ts";
+import { normalWorkflow } from "../evaluation/e2e/config/history-workflows.ts";
 
-const reviewStep = historyReview.steps[0]!;
+const reviewStep = normalWorkflow.steps[0]!;
 
 // Required: count successful real executions only. Exercises checkStep; catches
 // a claimed, incomplete, or failed required tool being accepted as successful.
@@ -64,7 +65,7 @@ const reportRoot = mkdtempSync(join(tmpdir(), "pi-e2e-report-"));
 try {
   const save = (name: string, value: unknown) => writeFileSync(join(reportRoot, name), JSON.stringify(value));
   mkdirSync(join(reportRoot, "steps/review"), { recursive: true });
-  save("scenario.json", historyReview);
+  save("scenario.json", normalWorkflow);
   save("summary.json", { status: "ERROR", agent: "test/agent", judge: "test/reviewer", error: "Review interrupted" });
   save("steps/review/input.json", { prompt: "The actual submitted question" });
   const answer = "The actual Agent answer\n";
@@ -137,7 +138,7 @@ try {
   assert.throws(() => loadReportScenario(reportRoot));
   // Required: a completed report includes every verdict and keeps each step's
   // traces separate. Executes the loader; catches false PASS and trace leakage.
-  save("scenario.json", historyReview);
+  save("scenario.json", normalWorkflow);
   save("summary.json", { status: "PASS", agent: "test/agent", judge: "test/reviewer" });
   save("steps/review/checks.json", [{ id: "tool:recall_memory", passed: true, evidence: "Incomplete grading" }]);
   save("steps/review/judge.json", { criteria: reviewStep.expectations.semantics.map(({ id }) => ({ id, passed: true, evidence: "Reviewed evidence" })) });

@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import { expectedCheckIds, parseJudge, type Check, type JudgeCriterion, type SavedArtifact, type StorageState, type ToolTrace } from "../checks.ts";
 import type { Scenario, ScenarioStep } from "../scenario.ts";
 import type { ConversationTurn } from "../steps.ts";
+import type { ConsultationObservation } from "../consultation-observer.ts";
 
 export type ReportStatus = "PASS" | "FAIL" | "ERROR" | "PENDING";
 export interface ReportRule { id: string; rule: string; status: ReportStatus; evidence: string; }
@@ -22,6 +23,7 @@ export interface ReportStep {
   tracesRecorded: boolean;
   requiredOrder: readonly string[];
   artifact?: SavedArtifact;
+  consultation?: ConsultationObservation;
   storage?: StorageState;
 }
 export interface ReportScenario {
@@ -61,6 +63,16 @@ const rules = {
   "prior-content-preserved": "The updated document retains the complete original body before the appended update.",
   "prior-evidence-preserved": "The update retains the original source references and evidence files unchanged.",
   "single-meeting": "The update leaves exactly one meeting and creates no duplicate meeting.",
+  "real-consultation": "Discussion opens an active consultation with real historical participants.",
+  "consultation-target": "Follow-up and save calls use the returned consultation ID and participating session IDs.",
+  "real-historical-agents": "Confirmed native historical sessions run real Agents and produce completed private answers.",
+  "private-follow-up": "The Agent privately asks the required historical participant and receives its answer before saving.",
+  "participant-privacy": "Private answers are kept out of other participants' questions.",
+  "participants-released": "Every historical Agent is released after the meeting is saved.",
+  "consultation-provenance": "New consultation evidence contains the actual private questions, answers, and each participant's indexed history.",
+  "historical-files-unchanged": "Original native Pi history files remain byte-for-byte unchanged.",
+  "indexed-evidence": "Returned evidence IDs belong to the real prepared historical sessions and their SQLite-indexed turns.",
+  "reused-saved-document": "Knowledge reuse returns the same meeting, path, document bytes, and evidence without writing.",
 } as const;
 
 function ruleDescription(id: string, definition: StepDefinition): string {
@@ -70,6 +82,10 @@ function ruleDescription(id: string, definition: StepDefinition): string {
   const rule = rules[id as keyof typeof rules];
   if (id === "persisted-okf" && definition.expectations.route === "context") return "The OKF file and its current-context evidence document are persisted.";
   if (id === "persisted-okf" && definition.expectations.route === "append") return "The updated OKF file, original evidence, and new evidence document are persisted.";
+  if (id === "knowledge-unchanged" && definition.expectations.route === "knowledge") return "Reading saved knowledge leaves all documents, evidence, and directory indexes byte-for-byte unchanged.";
+  if (id === "both-fixtures-retrieved" && definition.expectations.operation) return "The evidence includes every historical session available at this step, including the new revision during append.";
+  if (id === "persisted-okf" && definition.expectations.route === "knowledge") return "The returned OKF and all its evidence documents match real saved files.";
+  if (id === "target-from-catalogue" && definition.expectations.route === "knowledge") return "The read uses a meeting ID returned by a completed knowledge catalogue inspection.";
   if (id === "tool-order") return `${rule}\n${definition.expectations.order.join(" → ")}`;
   if (id === "literal-search-inputs") return `${rule}\nTopic: ${definition.expectations.primaryEntity}`;
   return rule;
@@ -129,7 +145,7 @@ export function loadReportScenario(directory: string): ReportScenario {
     const recordedTraces = optionalJson<ToolTrace[]>(join(stepDir, "traces.json"));
     const traces = recordedTraces ?? [];
     assert(traces.every(trace => trace.stepId === step.id), "Step traces must belong to the evaluated step");
-    return { id: step.id, status, sessionId: input?.sessionId, dialogue: optionalJson<ConversationTurn[]>(join(stepDir, "dialogue.json")), question: input?.prompt ?? step.prompt, submitted: !!input, answer: existsSync(answerPath) ? readFileSync(answerPath, "utf8") : undefined, checks: checkRows, reviews: reviewRows, reviewAnswer, traces, tracesRecorded: recordedTraces !== undefined, requiredOrder: step.expectations.order, artifact: optionalJson<SavedArtifact>(join(stepDir, "artifact.json")), storage: optionalJson<StorageState>(join(stepDir, "storage.json")) };
+    return { id: step.id, status, sessionId: input?.sessionId, dialogue: optionalJson<ConversationTurn[]>(join(stepDir, "dialogue.json")), question: input?.prompt ?? step.prompt, submitted: !!input, answer: existsSync(answerPath) ? readFileSync(answerPath, "utf8") : undefined, checks: checkRows, reviews: reviewRows, reviewAnswer, traces, tracesRecorded: recordedTraces !== undefined, requiredOrder: step.expectations.order, artifact: optionalJson<SavedArtifact>(join(stepDir, "artifact.json")), consultation: optionalJson<ConsultationObservation>(join(stepDir, "consultation.json")), storage: optionalJson<StorageState>(join(stepDir, "storage.json")) };
   });
   if (summary.status === "PASS") assert(steps.length > 0 && steps.every(step => step.status === "PASS"), "Passing scenario requires every step to pass");
   return { id: definition.id, description: definition.description, run: basename(directory), status: summary.status, agent: summary.agent, judge: summary.judge, durationMs: summary.durationMs, error: summary.error, steps };

@@ -40,6 +40,11 @@ function capturedFiles(step: ReportStep, anchor: string): string {
   return `<details class="captured-files"><summary>Captured knowledge files · ${files.length}</summary>${files.map((file, index) => `<details class="captured-file"><summary>${escapeHtml(file.path)} · ${Buffer.byteLength(file.content)} bytes</summary>${textBlock(file.content, "evidence", `${anchor}-file-${index}`)}</details>`).join("")}</details>`;
 }
 
+function historicalAgents(step: ReportStep): string {
+  if (!step.consultation) return "";
+  return `<details class="historical-agents"><summary>Real historical Agent sessions · ${step.consultation.agents.length}</summary>${step.consultation.agents.map(agent => `<section><h4>Historical participant · ${escapeHtml(agent.sessionId)}</h4><p class="muted">Model: ${escapeHtml(agent.model)} · ${agent.released ? "Released" : "Release pending"} · ${agent.turnIds.length} indexed turns</p>${agent.requests.map((request, index) => `<h4>Private exchange ${index + 1}</h4><div class="qa"><section class="question"><h4>Q · Private question</h4>${textBlock(request.question, "question-text")}</section><section class="answer"><h4>A · Historical Agent answer</h4>${request.answer === undefined ? '<p class="empty">The private answer is pending.</p>' : textBlock(request.answer, "answer-text")}</section></div>`).join("")}</section>`).join("")}<details><summary>Confirmed participants and execution observations</summary>${textBlock(JSON.stringify(step.consultation, null, 2))}</details></details>`;
+}
+
 function scenarioSection(scenario: ReportScenario, index: number): string {
   return `<section class="scenario" id="scenario-${index}">
     <header class="scenario-header"><div><p class="eyebrow">SCENARIO ${index + 1}</p><h2>${escapeHtml(scenario.id)}</h2><p>${escapeHtml(scenario.description)}</p></div>${badge(scenario.status)}</header>
@@ -54,7 +59,7 @@ function scenarioSection(scenario: ReportScenario, index: number): string {
       <section class="check-group"><div class="section-heading"><h4>Judge / review Agent checks</h4><span>${step.reviews.filter(row => row.status === "PASS").length} / ${step.reviews.length} passed</span></div>${ruleTable(step.reviews, step, `scenario-${index}-step-${stepIndex}`, true)}
       <details class="review-answer" open><summary>Judge / review Agent raw answer</summary>${step.reviewAnswer === undefined ? '<p class="empty">The review Agent answer is pending.</p>' : textBlock(step.reviewAnswer, "review-text")}</details></section>
       ${step.dialogue ? `<details class="step-dialogue"><summary>Conversation available through this step</summary>${textBlock(JSON.stringify(step.dialogue, null, 2), "evidence", `scenario-${index}-step-${stepIndex}-dialogue`)}</details>` : ""}
-      ${capturedFiles(step, `scenario-${index}-step-${stepIndex}`)}
+      ${historicalAgents(step)}${capturedFiles(step, `scenario-${index}-step-${stepIndex}`)}
       <details class="tool-traces"><summary>Actual tool calls · ${step.tracesRecorded ? step.traces.length : "Unavailable"}</summary>${step.traces.length === 0 ? `<p class="empty">${!step.tracesRecorded ? "Execution trace is unavailable in the retained step artifacts." : step.answer === undefined ? "Tool execution results are pending." : "This step completed without tool calls."}</p>` : ""}<ol>${step.traces.map((trace, traceIndex) => `<li><div class="tool-heading"><code>${escapeHtml(trace.name)}</code>${badge(trace.end === undefined ? "PENDING" : trace.isError === false ? "PASS" : "ERROR")}</div><p class="muted">Call ID: ${escapeHtml(trace.callId)}</p><details><summary>Arguments and execution result</summary>${textBlock(JSON.stringify({ name: trace.name, callId: trace.callId, start: trace.start, end: trace.end, isError: trace.isError, args: trace.args, result: trace.restoredResult ?? trace.result }, null, 2), "evidence", `scenario-${index}-step-${stepIndex}-call-${traceIndex}`)}</details></li>`).join("")}</ol></details>
     </article>`).join("")}
   </section>`;

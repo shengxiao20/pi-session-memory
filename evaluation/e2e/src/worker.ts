@@ -3,14 +3,15 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager, type AgentSession, type AgentSessionEvent } from "@earendil-works/pi-coding-agent";
-import memoryExtension from "../../../extensions/index.ts";
+import { registerMemoryExtension } from "../../../extensions/index.ts";
 import { getDb } from "../../../src/history/db.ts";
 import { checkStep, scenarioVerdict, stepVerdict, type KnowledgeSnapshot, type SavedArtifact, type ToolTrace } from "./checks.ts";
 import { readSavedArtifact, snapshotKnowledge, writeStepTraces } from "./artifacts.ts";
 import { executeSteps } from "./steps.ts";
-import { prepareScenario } from "./fixtures.ts";
+import { inspectHistoryFiles, prepareScenario, prepareStepHistories, type PreparedHistory } from "./fixtures.ts";
+import { ConsultationObserver } from "./consultation-observer.ts";
 import { judgeStep } from "./judge.ts";
-import { getScenario, type ScenarioStep } from "./scenario.ts";
+import { getScenario, resultTool, type ScenarioStep } from "./scenario.ts";
 import type { RunOptions } from "./cli.ts";
 
 function saveJson(path: string, value: unknown): void { writeFileSync(path, JSON.stringify(value, null, 2)); }
@@ -24,7 +25,7 @@ async function run(options: RunOptions): Promise<void> {
   const agentDir = join(home, ".pi/agent");
   const knowledgeRoot = join(home, "knowledge");
   for (const directory of [workdir, join(agentDir, "pi-session-memory")]) mkdirSync(directory, { recursive: true });
-  writeFileSync(join(agentDir, "pi-session-memory/config.json"), JSON.stringify({ recallMode: "normal", recallLimit: 20, jevEnable: false, knowledgePath: knowledgeRoot }));
+  writeFileSync(join(agentDir, "pi-session-memory/config.json"), JSON.stringify({ recallMode: scenario.recallMode, recallLimit: 20, jevEnable: false, knowledgePath: knowledgeRoot, ...(scenario.recallMode === "discussion" ? { consultation: { timeoutMs } } : {}) }));
   const traces: ToolTrace[] = [];
   const extensionErrors: { stepId?: string; error: unknown }[] = [];
   const results: { id: string; status: "PASS" | "FAIL" }[] = [];
@@ -35,8 +36,13 @@ async function run(options: RunOptions): Promise<void> {
   let session: AgentSession | undefined;
   const start = Date.now();
   const identity = { agent, judge };
+  const fixtures: PreparedHistory[] = [];
+  const observer = new ConsultationObserver(fixtures, value => {
+    assert(activeStep, "Consultation observation requires an active step");
+    saveJson(join(output, "steps", activeStep.id, "consultation.json"), value);
+  });
   try {
-    const fixtures = prepareScenario(scenario, home);
+    fixtures.push(...prepareScenario(scenario, home));
     const runtime = await ModelRuntime.create({ authPath: join(agentDir, "auth.json"), modelsPath: join(agentDir, "models.json"), modelsStorePath: join(home, "models-store.json"), refreshOnCreate: false });
     if (runtime.getError()) throw new Error(runtime.getError());
     const separator = agent.indexOf("/");
@@ -45,7 +51,7 @@ async function run(options: RunOptions): Promise<void> {
     const settingsManager = SettingsManager.inMemory({ compaction: { enabled: false }, retry: { enabled: false, provider: { maxRetries: 0, timeoutMs } } });
     const resourceLoader = new DefaultResourceLoader({
       cwd: workdir, agentDir, settingsManager, noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true,
-      extensionFactories: [memoryExtension, pi => {
+      extensionFactories: [pi => registerMemoryExtension(pi, observer.runtime), pi => {
         // Observe after MemoryContext injects real results. This observer never modifies messages or tools.
         pi.on("context", event => {
           for (const message of event.messages) {
@@ -81,6 +87,7 @@ async function run(options: RunOptions): Promise<void> {
     });
     await session.bindExtensions({ mode: "rpc", onError: error => { extensionErrors.push({ stepId: activeStep?.id, error }); } });
     for await (const execution of executeSteps(session, scenario.steps, step => {
+      observer.reset();
       activeStep = step;
       before = undefined;
       const stepDir = join(output, "steps", step.id);
@@ -88,6 +95,7 @@ async function run(options: RunOptions): Promise<void> {
       before = snapshotKnowledge(knowledgeRoot);
       saveJson(join(stepDir, "input.json"), { prompt: step.prompt, sessionId: session!.sessionId });
       writeStepTraces(output, step.id, traces);
+      if (step.id !== scenario.steps[0]!.id) fixtures.push(...prepareStepHistories(scenario, home, step.id));
     })) {
       const { step, answer, dialogue, continuity } = execution;
       const stepDir = join(output, "steps", step.id);
@@ -98,21 +106,17 @@ async function run(options: RunOptions): Promise<void> {
       const after = snapshotKnowledge(knowledgeRoot);
       const storage = { existing: priorArtifact, meetings: after.meetings, before, after };
       saveJson(join(stepDir, "storage.json"), storage);
-      const saveName = step.expectations.route === "transcript" ? "finish_memory_recall" : "write_okf";
+      const saveName = resultTool(step);
       const save = localTraces.filter(trace => trace.name === saveName && trace.end !== undefined && trace.isError === false).at(-1);
       const artifact = save ? readSavedArtifact(save.restoredResult?.details, knowledgeRoot) : undefined;
       if (artifact) saveJson(join(stepDir, "artifact.json"), artifact);
-      const checks = checkStep(step, localTraces, answer, artifact, storage);
+      const consultation = observer.snapshot();
+      const checks = checkStep(step, localTraces, answer, artifact, storage, { historyFiles: inspectHistoryFiles(fixtures), consultation });
       checks.push({ id: "conversation-continuity", passed: continuity, evidence: JSON.stringify({ sessionId: execution.sessionId, dialogue }) });
-      if (step.expectations.route === "transcript") {
-        const recall = localTraces.find(trace => trace.name === "recall_memory" && trace.restoredResult);
-        const recallText = JSON.stringify(recall?.restoredResult);
-        checks.push({ id: "both-fixtures-retrieved", passed: fixtures.every(fixture => recallText.includes(fixture.sessionId)), evidence: JSON.stringify(fixtures) });
-      }
       const errors = extensionErrors.filter(error => error.stepId === undefined || error.stepId === step.id);
       checks.push({ id: "extension-errors", passed: errors.length === 0, evidence: JSON.stringify(errors) });
       saveJson(join(stepDir, "checks.json"), checks);
-      const verdict = await judgeStep(runtime, judge, step, { fixtures: scenario.fixtures, executions: localTraces, dialogue, priorArtifact, savedArtifact: artifact, storage, finalAnswer: answer }, stepDir, timeoutMs);
+      const verdict = await judgeStep(runtime, judge, step, { fixtures: scenario.fixtures, consultation, executions: localTraces, dialogue, priorArtifact, savedArtifact: artifact, storage, finalAnswer: answer }, stepDir, timeoutMs);
       saveJson(join(stepDir, "judge.json"), verdict);
       const status = stepVerdict(checks, verdict.criteria);
       results.push({ id: step.id, status });
@@ -133,8 +137,8 @@ async function run(options: RunOptions): Promise<void> {
     saveJson(join(output, "summary.json"), { ...identity, status: "ERROR", durationMs: Date.now() - start, errorStep: activeStep?.id, error: error instanceof Error ? error.stack : String(error) });
     process.exitCode = 1;
   } finally {
-    session?.dispose();
-    getDb().close();
+    try { await observer.runtime.close(); }
+    finally { session?.dispose(); getDb().close(); }
   }
 }
 
