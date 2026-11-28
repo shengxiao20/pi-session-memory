@@ -140,8 +140,15 @@ try {
   } as unknown as ExtensionAPI;
   registerOntologyTools(pi, tool => pi.registerTool(withMemoryContext(tool, memory)));
   let confirm = false;
-  const ui = { async input() { return undefined; }, async confirm() { return confirm; }, setWidget() {} };
+  // Required: lifecycle clears the legacy ontology widget and tools leave other widgets unchanged.
+  // Production: registered lifecycle/draft/save handlers. Detect stale or reintroduced persistent UI state.
+  const otherWidget = ["Other extension"];
+  const widgets = new Map<string, unknown>([["ontology-draft", ["Legacy ontology status"]], ["other-extension", otherWidget]]);
+  const ui = { async input() { return undefined; }, async confirm() { return confirm; },
+    setWidget(key: string, widget: unknown) { if (widget === undefined) widgets.delete(key); else widgets.set(key, widget); } };
   const ctx: any = { mode: "tui", hasUI: true, ui };
+  await events.get("session_start")![0]({}, ctx);
+  assert.deepEqual(widgets, new Map([["other-extension", otherWidget]]));
   const question = "爱丽丝多大？她认识谁？";
   await commands.get("search-ontology").handler(question, ctx);
   assert.ok(sent[0].includes(question));
@@ -150,6 +157,7 @@ try {
   assert.equal(sent.length, beforeCancellation);
   const built = await tools.get("build_ontology").execute("draft", { action: "draft", revision: 0, title: "People", context: "Context", turtle: revised }, undefined, undefined, ctx);
   const revision = built.details.revision;
+  assert.deepEqual(widgets, new Map([["other-extension", otherWidget]]));
   const project = events.get("context")![0]({ messages: [] }).messages;
   assert.ok(JSON.stringify(project).includes(revised.split("\n")[3].slice(0, 20)));
   assert.equal(project[0].display, false);
@@ -158,8 +166,6 @@ try {
   const restored = memory.inject([{ role: "toolResult", toolCallId: "search", toolName: "search_ontology", content: search.content, details: search.details, timestamp: 1, isError: false }]);
   assert.ok(JSON.stringify(restored).includes(`draft:r${revision}`));
   assert.ok(JSON.stringify(restored).includes("43"));
-  const rendered = tools.get("search_ontology").renderResult(search, { expanded: true }, { fg(_role: string, text: string) { return text; } }, {});
-  assert.ok(rendered.render(120).join("\n").includes("爱丽丝"), "intermediate RDF evidence must reach the display renderer");
   // Error propagation must reach the renderer without requiring successful result details.
   const parseError = await tools.get("build_ontology").execute("invalid", { action: "draft", revision, title: "People", context: "Context", turtle: "invalid Turtle" }, undefined, undefined, ctx).catch((error: Error) => error);
   assert.ok(parseError instanceof Error);
@@ -173,7 +179,8 @@ try {
   confirm = true;
   await tools.get("build_ontology").execute("save", { action: "save", revision, filename: "from-tool.ttl" }, undefined, undefined, ctx);
   assert.equal(readFileSync(join(root, "ontologies", "from-tool.ttl"), "utf8"), revised);
-  events.get("session_start")![0]({}, ctx);
+  assert.deepEqual(widgets, new Map([["other-extension", otherWidget]]));
+  await events.get("session_start")![0]({}, ctx);
   assert.equal(events.get("context")![0]({ messages: [] }), undefined);
   await assert.rejects(tools.get("build_ontology").execute("show", { action: "show", revision }, undefined, undefined, ctx));
   console.log("ontology behavior tests passed: RDF parsing, query evidence, approval, cancellation, concurrency, storage isolation and command/tool integration");

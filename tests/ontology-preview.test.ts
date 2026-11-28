@@ -115,13 +115,19 @@ try {
   const pi = { on(name: string, handler: any) { events.set(name, handler); }, registerTool(tool: any) { tools.set(tool.name, tool); },
     registerCommand() {}, async exec(_command: string, args: string[]) { launched = args[0]; return { code: 0, killed: false, stdout: "", stderr: "" }; } } as unknown as ExtensionAPI;
   registerOntologyTools(pi, tool => pi.registerTool(tool));
-  const ctx: any = { mode: "tui", hasUI: true, ui: { setWidget() {}, notify(error: unknown) { throw error; }, async confirm() { approvals++; return false; } } };
+  // Required: browser previews use transient tool results without creating persistent widget state.
+  // Production: registered show handler. Detect a status widget being reintroduced when opening a graph.
+  const widgets = new Map<string, unknown>();
+  const ctx: any = { mode: "tui", hasUI: true, ui: {
+    setWidget(key: string, widget: unknown) { if (widget === undefined) widgets.delete(key); else widgets.set(key, widget); },
+    notify(error: unknown) { throw error; }, async confirm() { approvals++; return false; } } };
   const tool = tools.get("build_ontology");
   const execute = (args: Record<string, unknown>) => tool.execute("test", args, undefined, undefined, ctx);
   for (const action of ["discard", "session_start", "session_tree", "session_shutdown"]) {
     const built = await execute({ action: "draft", revision: 0, title: "People", context: "Synthetic test data", turtle });
     const shown = await execute({ action: "show", revision: built.details.revision });
     assert.equal(shown.details.previewUrl, launched);
+    assert.equal(widgets.size, 0);
     const injected = events.get("context")({ messages: [] }).messages[0];
     const current = JSON.parse(injected.content);
     assert.equal(current.revision, built.details.revision); assert.equal(current.turtle, turtle);
