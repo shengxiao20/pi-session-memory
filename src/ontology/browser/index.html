@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Ontology graph</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="vendor.js" defer></script>
+  <script src="app.js" type="module"></script>
+</head>
+<body>
+  <header>
+    <div><p class="eyebrow">Pi · ontology preview</p><h1 id="title">Ontology graph</h1><p id="revision">In-memory preview</p></div>
+    <div class="actions"><button id="refresh">Refresh draft</button><button id="close">Close preview</button></div>
+  </header>
+  <section class="toolbar" aria-label="Graph controls">
+    <label class="search">Find a resource<input id="search" type="search" placeholder="Name, identifier or attribute"></label>
+    <label class="toggle"><input id="definitions" type="checkbox" checked>Relationship definitions</label>
+    <label class="toggle"><input id="isolated" type="checkbox">Isolated resources</label>
+    <button id="fit">Fit graph</button><button id="layout">Arrange nodes</button><button id="all">Show all</button>
+  </section>
+  <main>
+    <section class="canvas-panel" aria-label="Node and arrow graph">
+      <div id="graph" role="img" aria-label="Interactive ontology graph"></div>
+      <div id="state" role="status"><h2 id="state-title">Loading graph</h2><p id="state-detail">Reading the current in-memory draft.</p></div>
+      <div class="legend"><span class="solid">RDF triple</span><span class="dashed">Domain/range definition</span><span>Scroll to zoom · drag to move</span></div>
+    </section>
+    <aside>
+      <label class="picker">Select a resource<select id="picker"><option value="">Choose a node</option></select></label>
+      <p id="counts" class="muted"></p>
+      <section id="details" aria-live="polite"><h2>Explore the graph</h2><p>Select a node or arrow to inspect its RDF evidence.</p><p>Types, labels, comments and source links appear here rather than as graph nodes.</p><p>Dashed arrows combine explicit domain/range declarations. They describe relationships between classes; they are separate from instance triples and validation.</p></section>
+    </aside>
+  </main>
+</body>
+</html>

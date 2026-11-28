@@ -1,11 +1,12 @@
-import type { AgentToolResult, ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { AgentToolResult, ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { resolveKnowledgePath } from "../knowledge/knowledge-storage.ts";
 import { OntologyDrafts, type OntologyDraft } from "./ontology-drafts.ts";
 import { ONTOLOGY_SEARCH_COMMAND, ONTOLOGY_SEARCH_TOOL_NAME, ONTOLOGY_TOOL_NAME } from "./ontology-names.ts";
 import { queryOntologies, type OntologySearchResult } from "./ontology-search.ts";
-import { ontologyDisplayText, showOntology, updateOntologyWidget } from "./ontology-view.ts";
+import { ontologyDisplayText, updateOntologyWidget } from "./ontology-view.ts";
+import { OntologyPreview } from "./ontology-preview.ts";
 
 interface OntologyToolDetails {
   status: string;
@@ -15,14 +16,23 @@ interface OntologyToolDetails {
   turtle?: string;
   triples?: number;
   path?: string;
+  previewUrl?: string;
 }
 
 /** Register validated Turtle drafting, approval-gated publication and read-only agentic querying. */
 export function registerOntologyTools(pi: ExtensionAPI, registerSearchTool: ExtensionAPI["registerTool"]): void {
   const drafts = new OntologyDrafts();
-  pi.on("session_start", (_event, ctx) => { drafts.reset(); updateOntologyWidget(ctx); });
-  pi.on("session_tree", (_event, ctx) => { drafts.reset(); updateOntologyWidget(ctx); });
-  pi.on("session_shutdown", () => { drafts.reset(); });
+  let previewContext: ExtensionContext;
+  const preview = new OntologyPreview(() => drafts.current(), async (url, signal) => {
+    const commands: Record<string, string> = { darwin: "open", linux: "xdg-open", win32: "explorer.exe" };
+    const command = commands[process.platform];
+    if (!command) throw new Error(`Browser preview is unavailable on ${process.platform}`);
+    const result = await pi.exec(command, [url], { signal, timeout: 10_000 });
+    if (result.killed || result.code !== 0) throw new Error(`Browser opening failed (${result.code}): ${result.stderr}`);
+  }, error => previewContext.ui.notify(String(error), "error"));
+  pi.on("session_start", async (_event, ctx) => { drafts.reset(); updateOntologyWidget(ctx); await preview.close(); });
+  pi.on("session_tree", async (_event, ctx) => { drafts.reset(); updateOntologyWidget(ctx); await preview.close(); });
+  pi.on("session_shutdown", async () => { drafts.reset(); await preview.close(); });
   pi.on("context", event => {
     const draft = drafts.current();
     if (!draft) return;
@@ -35,13 +45,13 @@ export function registerOntologyTools(pi: ExtensionAPI, registerSearchTool: Exte
 
   pi.registerTool({
     name: ONTOLOGY_TOOL_NAME, label: "Build ontology", executionMode: "sequential",
-    description: "Build and refine a local ontology from user-provided context. The agent generates complete RDF/Turtle, then calls draft to parse it and update an in-memory graph preview. Use show to open the interactive adjacency browser. Use save only after the user explicitly requests saving; a native confirmation approves this exact revision and destination. Declining or cancelling preserves the draft and writes no files. Files are created exclusively under knowledgePath/ontologies (or the plugin's default knowledge root). Existing files are preserved. Drafts survive conversation turns and compaction in this process, and clear on session changes, tree navigation, shutdown or reload. Turtle parsing checks RDF syntax and absolute IRIs; RDFS/OWL semantics, SHACL and SDK execution schemas require separate validation. Ask ontology questions through /search-ontology; the Pi agent uses search_ontology and returns a source-grounded answer.",
+    description: "Build and refine a local ontology from user-provided context. The agent generates complete RDF/Turtle, then calls draft to parse it and update an in-memory graph preview. Use show to open a local browser graph with nodes, labeled arrows, pan, zoom, dragging and RDF details. Preview data stays in memory; this action saves or exports no ontology files. Use save only after the user explicitly requests saving; a native confirmation approves this exact revision and destination. Declining or cancelling preserves the draft and writes no files. Files are created exclusively under knowledgePath/ontologies (or the plugin's default knowledge root). Existing files are preserved. Drafts survive conversation turns and compaction in this process, and clear on session changes, tree navigation, shutdown or reload. Turtle parsing checks RDF syntax and absolute IRIs; RDFS/OWL semantics, SHACL and SDK execution schemas require separate validation. Ask ontology questions through /search-ontology; the Pi agent uses search_ontology and returns a source-grounded answer.",
     promptSnippet: "Generate, validate, visualize and refine RDF/Turtle in memory; save only after explicit user approval.",
     promptGuidelines: [
       "Use build_ontology only when the user requests ontology building, refinement, visualization or saving. Use the user's supplied context; clarify missing scope and required relationships before generating facts.",
       "Represent classes and properties with standard RDF/RDFS vocabulary. Use OWL only for supported intended semantics. Keep facts grounded in the supplied context. Do not invent evidence or claim SDK compatibility, reasoning or SHACL validation.",
       "For draft, provide the complete revised Turtle, a title, the relevant user context and the current revision (0 for the first draft). Declare prefixes and an absolute namespace or @base. Review the tool's syntax errors and revise the draft without bypassing validation.",
-      "Keep revisions in memory across turns. Show the Turtle and explain the graph changes to the user. The widget previews relationships; show opens the full text graph browser. Cycles are allowed in RDF business relationships.",
+      "Keep revisions in memory across turns. Show the Turtle and explain the graph changes to the user. The widget shows draft status; show opens a browser node-and-arrow graph. RDF metadata stays in details. Dashed domain/range arrows are class-level definitions, separate from asserted triples. Cycles are allowed in RDF business relationships.",
       "Never persist ontology drafts with write, edit, bash or another storage tool. Wait for an explicit user save request, then call save with the current revision and a lowercase kebab-case .ttl filename. Native confirmation is the save authorization. Never infer approval from an earlier turn or a tool argument.",
       "Saving creates a new file and preserves existing files. For a saved revision's refinement, use a new filename and obtain new approval. Report cancelled saves without claiming persistence. Discard only when requested.",
     ],
@@ -63,13 +73,16 @@ export function registerOntologyTools(pi: ExtensionAPI, registerSearchTool: Exte
       }
       if (args.action === "show") {
         const draft = drafts.require(args.revision);
-        await showOntology(ctx, draft.graph, `${draft.title} · revision ${draft.revision}`);
-        signal?.throwIfAborted();
-        return _result(_draftDetails(draft));
+        if (ctx.mode !== "tui") throw new Error("Local browser preview requires interactive TUI mode");
+        previewContext = ctx;
+        const previewUrl = await preview.show(signal);
+        updateOntologyWidget(ctx, draft, previewUrl);
+        return _result({ status: "preview-open", revision: draft.revision, title: draft.title, triples: draft.graph.quads.length, previewUrl });
       }
       if (args.action === "discard") {
         drafts.discard(args.revision);
         updateOntologyWidget(ctx);
+        await preview.close();
         return _result({ status: "discarded", revision: args.revision });
       }
       if (!ctx.hasUI) throw new Error("Saving an ontology requires dialog-capable UI and explicit user confirmation");
@@ -82,7 +95,7 @@ export function registerOntologyTools(pi: ExtensionAPI, registerSearchTool: Exte
     renderResult(result, options, theme, context) {
       if (context.isError) return new Text(theme.fg("error", _errorText(result)), 0, 0);
       const details = result.details as OntologyToolDetails;
-      const summary = `${details.status} · revision ${details.revision}${details.triples === undefined ? "" : ` · ${details.triples} triples`}${details.path ? `\n${details.path}` : ""}`;
+      const summary = `${details.status} · revision ${details.revision}${details.triples === undefined ? "" : ` · ${details.triples} triples`}${details.path ? `\n${details.path}` : ""}${details.previewUrl ? `\n${details.previewUrl}` : ""}`;
       return new Text(theme.fg("toolOutput", ontologyDisplayText(summary)) +
         (options.expanded && details.turtle ? `\n\n${details.turtle.split("\n").map(ontologyDisplayText).join("\n")}` : ""), 0, 0);
     },
