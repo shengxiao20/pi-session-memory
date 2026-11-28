@@ -35,12 +35,16 @@ const provider: any = {
     if (!previous) message = assistant([{ type: "toolCall", id: "catalogue", name: "search_ontology", arguments: { mode: "catalogue", question, limit: 20 } }], "toolUse");
     else {
       const evidence = JSON.parse(previous.content[0].text);
-      if (evidence.mode === "catalogue") message = assistant([{ type: "toolCall", id: "search", name: "search_ontology", arguments: {
-        mode: "search", question, entities: [evidence.sources[0].vocabulary.find((term: string) => term.endsWith("Alice"))], source_id: evidence.sources[0].id, limit: 20,
+      if (evidence.mode === "catalogue") message = assistant([{ type: "toolCall", id: "find", name: "search_ontology", arguments: {
+        mode: "find", question, entities: [evidence.rows.find((row: any) => row.entity.value.endsWith("Alice")).entity.value], limit: 20,
+      } }], "toolUse");
+      else if (evidence.mode === "find") message = assistant([{ type: "toolCall", id: "describe", name: "search_ontology", arguments: {
+        mode: "describe", question, entity: evidence.rows[0].entity.value, limit: 20,
       } }], "toolUse");
       else {
-        const age = evidence.sources[0].triples.find((triple: any) => triple.predicate.endsWith("age"));
-        message = assistant([{ type: "text", text: `${age.subject} age: ${age.object}. [${evidence.sources[0].id}]` }], "stop");
+        const ageIndex = evidence.rows.findIndex((row: any) => row.p.value.endsWith("age"));
+        const age = evidence.rows[ageIndex];
+        message = assistant([{ type: "text", text: `${age.s.value} age: ${age.o.value}. [${evidence.row_sources[ageIndex][0]}]` }], "stop");
       }
     }
     step++;
@@ -72,7 +76,7 @@ try {
   await session.prompt("/pi-session-memory");
   await ended;
   assert.ok(contexts[0].messages.some((message: any) => JSON.stringify(message).includes(question)), "the natural-language question must reach the model");
-  assert.equal(step, 3);
+  assert.equal(step, 4);
   const finalRequest = JSON.stringify(contexts.at(-1));
   assert.ok(finalRequest.includes("private-ontology-detail"), "real RDF evidence must reach the answering request");
   assert.ok(finalRequest.includes("file:people.ttl"));

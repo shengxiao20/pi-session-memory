@@ -26,7 +26,8 @@ ex:Alice ex:propertyRef ex:parent .
 const home = mkdtempSync(join(tmpdir(), "pi-ontology-browser-"));
 process.env.HOME = home; process.env.USERPROFILE = home;
 const drafts = new OntologyDrafts();
-const first = drafts.replace(0, "People", "Synthetic test data", turtle);
+await _approveRules(drafts);
+const first = await drafts.replace(0, "People", "Synthetic test data", turtle);
 const draftSource = () => { const draft = drafts.current(); return draft && { kind: "draft" as const, ...draft }; };
 const preview = new OntologyPreview(draftSource, async () => {}, error => { throw error; });
 try {
@@ -80,7 +81,7 @@ try {
   assert.equal(initial.revision, first.revision);
   const repeated = await (await fetch(url + "graph")).json();
   assert.deepEqual(initial.nodes.filter((node: { kind: string }) => node.kind === "blank").map((node: { id: string }) => node.id), repeated.nodes.filter((node: { kind: string }) => node.kind === "blank").map((node: { id: string }) => node.id), "refresh preserves anonymous-node selection identities");
-  const next = drafts.replace(first.revision, "Revised", "Synthetic test update", turtle.replace("爱丽丝", "Alice"));
+  const next = await drafts.replace(first.revision, "Revised", "Synthetic test update", turtle.replace("爱丽丝", "Alice"));
   const live = await (await fetch(url + "graph")).json();
   assert.equal(live.revision, next.revision);
   assert.ok(live.nodes.some((node: { label: string }) => node.label === "Alice"));
@@ -93,7 +94,8 @@ try {
 
   // Required: aborted or failed browser opening prevents a published preview; closing during launch propagates failure.
   // Production: OntologyPreview.show/close. Mock only the external browser launcher; detect orphaned service access.
-  drafts.replace(0, "People", "Synthetic test data", turtle);
+  await _approveRules(drafts);
+  await drafts.replace(0, "People", "Synthetic test data", turtle);
   const abort = new AbortController(); abort.abort();
   await assert.rejects(preview.show(abort.signal));
   let failedUrl = "";
@@ -125,6 +127,9 @@ try {
   const tool = tools.get("build_ontology");
   const execute = (args: Record<string, unknown>) => tool.execute("test", args, undefined, undefined, ctx);
   for (const action of ["discard", "session_start", "session_tree", "session_shutdown"]) {
+    const ruleContext = events.get("context")({ messages: [] });
+    const ruleRevision = ruleContext ? JSON.parse(ruleContext.messages[0].content).current_constraints.revision : 0;
+    await _approveToolRules(tool, ctx, ruleRevision);
     const built = await execute({ action: "draft", revision: 0, title: "People", context: "Synthetic test data", turtle });
     const shown = await execute({ action: "show", revision: built.details.revision });
     assert.equal(shown.details.previewUrl, launched);
@@ -137,6 +142,7 @@ try {
     else await events.get(action)({}, ctx);
     await assert.rejects(fetch(launched + "graph"));
   }
+  await _approveToolRules(tool, ctx);
   const active = await execute({ action: "draft", revision: 0, title: "People", context: "Synthetic test data", turtle });
   await execute({ action: "show", revision: active.details.revision });
   const closed = await fetch(launched + "close", { method: "POST" });
@@ -210,6 +216,7 @@ try {
   assert.ok((await (await fetch(launched + "graph")).json()).nodes.some((node: any) => node.term.includes("Project")));
   fileChoice = "people.ttl";
   await previewCommand();
+  await _approveToolRules(tools.get("build_ontology"), ctx);
   const menuDraft = await build({ action: "draft", revision: 0, title: "Draft people", context: "Synthetic test data", turtle });
   await build({ action: "show", revision: menuDraft.details.revision });
   const draftUrl = launched;
@@ -262,3 +269,14 @@ try {
   await events.get("session_shutdown")({}, ctx);
   console.log("ontology browser behavior tests passed: saved-file selection, configured storage, draft separation, read-only refresh, errors and lifecycle revocation");
 } finally { await preview.close(); rmSync(home, { recursive: true, force: true }); }
+
+// Prepare separately approved, unconstrained data. Preview calls themselves request no approvals.
+async function _approveRules(drafts: OntologyDrafts): Promise<void> {
+  const proposal = await drafts.proposeConstraints(drafts.currentConstraints()?.revision ?? 0, "Synthetic fixture: no user constraints.");
+  await drafts.reviewConstraints(proposal.revision, async () => true);
+}
+async function _approveToolRules(tool: any, ctx: any, revision = 0): Promise<void> {
+  const rules = await tool.execute("rules", { action: "constraints", revision, summary: "Synthetic fixture: no user constraints." }, undefined, undefined, ctx);
+  const approvalContext = { ...ctx, ui: { ...ctx.ui, async confirm() { return true; } } };
+  await tool.execute("review", { action: "review", revision: rules.details.revision }, undefined, undefined, approvalContext);
+}

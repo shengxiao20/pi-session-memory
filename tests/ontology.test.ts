@@ -41,12 +41,14 @@ try {
   // Required behavior: keep drafts in memory and publish only the exact approved, current revision.
   // Production: OntologyDrafts/publishOntology. Detect early writes, stale approval, abort writes or file replacement.
   const drafts = new OntologyDrafts();
-  const first = drafts.replace(0, "People", "Alice and Bob know each other; Alice is 42.", turtle);
+  const initialRules = await drafts.proposeConstraints(0, "The user requests no constraints.");
+  await drafts.reviewConstraints(initialRules.revision, async () => true);
+  const first = await drafts.replace(0, "People", "Alice and Bob know each other; Alice is 42.", turtle);
   assert.equal(existsSync(root), false);
-  assert.throws(() => drafts.replace(0, "Stale", "Context", revised));
-  assert.throws(() => drafts.replace(first.revision, "Invalid", "Context", "invalid Turtle"));
+  await assert.rejects(drafts.replace(0, "Stale", "Context", revised));
+  await assert.rejects(drafts.replace(first.revision, "Invalid", "Context", "invalid Turtle"));
   assert.equal(drafts.current()!.graph.turtle, turtle);
-  const second = drafts.replace(first.revision, "People", "Alice is now 43.", revised);
+  const second = await drafts.replace(first.revision, "People", "Alice is now 43.", revised);
   await assert.rejects(drafts.save(first.revision, directory, "people.ttl", async () => true));
   assert.equal((await drafts.save(second.revision, directory, "people.ttl", async () => false)).status, "cancelled");
   assert.equal(existsSync(root), false);
@@ -59,7 +61,7 @@ try {
   await assert.rejects(drafts.save(second.revision, directory, "../escape.ttl", async () => { assert.fail("Invalid path must stop before approval"); }));
   assert.equal(existsSync(root), false);
   await assert.rejects(drafts.save(second.revision, directory, "people.ttl", async () => {
-    drafts.replace(second.revision, "People", "Alice is 42 again.", turtle); return true;
+    await drafts.replace(second.revision, "People", "Alice is 42 again.", turtle); return true;
   }));
   assert.equal(existsSync(root), false);
   const active = drafts.current()!;
@@ -78,25 +80,29 @@ try {
   assert.equal(existsSync(join(root, "ontologies", "reset.ttl")), false);
   const hostile = join(home, "hostile"); mkdirSync(hostile);
   symlinkSync(join(root, "ontologies"), join(hostile, "ontologies"));
-  const hostileDraft = drafts.replace(0, "People", "Context", turtle);
+  const resetRules = await drafts.proposeConstraints(0, "The user requests no constraints.");
+  await drafts.reviewConstraints(resetRules.revision, async () => true);
+  const hostileDraft = await drafts.replace(0, "People", "Context", turtle);
   await assert.rejects(drafts.save(hostileDraft.revision, join(hostile, "ontologies"), "escape.ttl", async () => true));
   assert.throws(() => readOntologies(join(hostile, "ontologies")));
 
   // Required behavior: source-specific bounded evidence, current drafts and error propagation.
   // Production: queryOntologies/readOntologies. Detect wrong source, lost draft edits or silent parse failures.
-  const queryDraft = drafts.replace(hostileDraft.revision, "Updated people", "Alice is 43", revised);
-  const result = queryOntologies(directory, queryDraft, { mode: "search", question: "How old is Alice?", entities: ["Alice"], limit: 100 });
-  assert.ok(result.sources.find(source => source.id === "file:people.ttl")!.triples.some(triple => triple.object === '"42"^^<http://www.w3.org/2001/XMLSchema#integer>'));
-  assert.ok(result.sources.find(source => source.id === `draft:r${queryDraft.revision}`)!.triples.some(triple => triple.object === '"43"^^<http://www.w3.org/2001/XMLSchema#integer>'));
-  const bounded = queryOntologies(directory, queryDraft, { mode: "search", question: "Who knows Alice?", entities: ["Alice"], limit: 1 });
-  assert.equal(bounded.sources.reduce((sum, source) => sum + source.triples.length, 0), 1);
+  const queryDraft = await drafts.replace(hostileDraft.revision, "Updated people", "Alice is 43", revised);
+  const result = await queryOntologies(directory, queryDraft, { mode: "describe", question: "How old is Alice?", entity: "ex:Alice", limit: 100 });
+  assert.ok(result.rows!.some((row, index) => result.row_sources[index].includes("file:people.ttl") && row.p.value.endsWith("age") && row.o.value === "42"));
+  assert.ok(result.rows!.some((row, index) => result.row_sources[index].includes(`draft:r${queryDraft.revision}`) && row.p.value.endsWith("age") && row.o.value === "43"));
+  const bounded = await queryOntologies(directory, queryDraft, { mode: "describe", question: "Who knows Alice?", entity: "ex:Alice", limit: 1 });
+  assert.equal(bounded.returned, 1);
   assert.equal(bounded.truncated, true);
-  const sourceOnly = queryOntologies(directory, queryDraft, { mode: "catalogue", question: "What facts are available?", source_id: "file:people.ttl", limit: 100 });
-  assert.equal(sourceOnly.sources.length, 1);
-  assert.ok(sourceOnly.sources[0].vocabulary!.includes("ex:knows"));
-  assert.throws(() => queryOntologies(directory, queryDraft, { mode: "search", question: "Question", entities: [], limit: 100 }));
+  const catalogue = await queryOntologies(directory, queryDraft, { mode: "catalogue", question: "What facts are available?", limit: 100 });
+  const namedGraph = catalogue.sources.find(source => source.id === "file:people.ttl")!.named_graph;
+  const sourceOnly = await queryOntologies(directory, queryDraft, { mode: "query", question: "What facts are available?", sparql: `SELECT ?s ?p ?o WHERE { GRAPH <${namedGraph}> { ?s ?p ?o } }`, limit: 100 });
+  assert.equal(sourceOnly.rows!.filter(row => row.p.value.endsWith("age"))[0].o.value, "42");
+  assert.ok(catalogue.rows!.some(row => row.entity.value.endsWith("knows")));
+  await assert.rejects(queryOntologies(directory, queryDraft, { mode: "find", question: "Question", entities: [], limit: 100 }));
   writeFileSync(join(root, "ontologies", "broken.ttl"), "broken syntax");
-  assert.throws(() => queryOntologies(directory, queryDraft, { mode: "catalogue", question: "Question", limit: 20 }));
+  await assert.rejects(queryOntologies(directory, queryDraft, { mode: "catalogue", question: "Question", limit: 20 }));
   rmSync(join(root, "ontologies", "broken.ttl"));
   writeFileSync(join(root, "ontologies", "invalid-encoding.ttl"), Buffer.concat([Buffer.from('<https://example.org/a> <https://example.org/p> "'), Buffer.from([0xff]), Buffer.from('" .')]));
   assert.throws(() => readOntologies(directory));
@@ -156,13 +162,18 @@ try {
   const beforeCancellation = sent.length;
   await commands.get("search-ontology").handler("", ctx);
   assert.equal(sent.length, beforeCancellation);
+  const proposed = await tools.get("build_ontology").execute("rules", { action: "constraints", revision: 0, summary: "The user requests no constraints." }, undefined, undefined, ctx);
+  await assert.rejects(tools.get("build_ontology").execute("unapproved", { action: "draft", revision: 0, title: "People", context: "Context", turtle: revised }, undefined, undefined, ctx));
+  confirm = true;
+  await tools.get("build_ontology").execute("review", { action: "review", revision: proposed.details.revision }, undefined, undefined, ctx);
+  confirm = false;
   const built = await tools.get("build_ontology").execute("draft", { action: "draft", revision: 0, title: "People", context: "Context", turtle: revised }, undefined, undefined, ctx);
   const revision = built.details.revision;
   assert.deepEqual(widgets, new Map([["other-extension", otherWidget]]));
   const project = events.get("context")![0]({ messages: [] }).messages;
   assert.ok(JSON.stringify(project).includes(revised.split("\n")[3].slice(0, 20)));
   assert.equal(project[0].display, false);
-  const search = await tools.get("search_ontology").execute("search", { mode: "search", question, entities: ["爱丽丝"], limit: 100 }, undefined, undefined, ctx);
+  const search = await tools.get("search_ontology").execute("search", { mode: "describe", question, entity: "ex:Alice", limit: 100 }, undefined, undefined, ctx);
   assert.equal(search.details.memory_context, "transient");
   const restored = memory.inject([{ role: "toolResult", toolCallId: "search", toolName: "search_ontology", content: search.content, details: search.details, timestamp: 1, isError: false }]);
   assert.ok(JSON.stringify(restored).includes(`draft:r${revision}`));
