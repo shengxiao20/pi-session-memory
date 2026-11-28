@@ -40,7 +40,7 @@ export async function runEvaluation(args: string[]): Promise<void> {
     console.log(`HTML: ${html}`);
     return;
   }
-  if (positionals.length !== 1 || !["validate", "run"].includes(command!)) throw new Error("Usage: tsx evaluation/e2e/src/cli.ts validate|run [--scenario all|history-review|current-context-save|okf-update] [--agent provider/model] [--judge provider/model] [--out directory] [--timeout-ms 300000]; or report <run-directory>... [--out report.html]");
+  if (positionals.length !== 1 || !["validate", "run"].includes(command!)) throw new Error(`Usage: tsx evaluation/e2e/src/cli.ts validate|run [--scenario all|${scenarios.map(scenario => scenario.id).join("|")}] [--agent provider/model] [--judge provider/model] [--out directory] [--timeout-ms 300000]; or report <run-directory>... [--out report.html]`);
   const batch = values.scenario === "all";
   const selected = batch ? scenarios.map(scenario => getScenario(scenario.id)) : [getScenario(values.scenario!)];
   if (command === "validate") {
