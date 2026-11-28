@@ -9,6 +9,7 @@ import { parseOntology } from "../src/ontology/ontology-graph.ts";
 import { OntologyPreview } from "../src/ontology/ontology-preview.ts";
 import { projectOntology } from "../src/ontology/ontology-projection.ts";
 import { graphView } from "../src/ontology/browser/state.js";
+import { callOntologyBuild } from "./helpers/ontology-tool-call.ts";
 import { registerOntologyTools } from "../src/ontology/ontology-tools.ts";
 
 const turtle = `@prefix ex: <https://example.org/people#> .
@@ -124,12 +125,11 @@ try {
   const ctx: any = { mode: "tui", hasUI: true, ui: {
     setWidget(key: string, widget: unknown) { if (widget === undefined) widgets.delete(key); else widgets.set(key, widget); },
     notify(error: unknown) { throw error; }, async confirm() { approvals++; return false; } } };
-  const tool = tools.get("build_ontology");
-  const execute = (args: Record<string, unknown>) => tool.execute("test", args, undefined, undefined, ctx);
+  const execute = (args: Record<string, unknown>) => callOntologyBuild(tools, "test", args, ctx);
   for (const action of ["discard", "session_start", "session_tree", "session_shutdown"]) {
     const ruleContext = events.get("context")({ messages: [] });
     const ruleRevision = ruleContext ? JSON.parse(ruleContext.messages[0].content).current_constraints.revision : 0;
-    await _approveToolRules(tool, ctx, ruleRevision);
+    await _approveToolRules(tools, ctx, ruleRevision);
     const built = await execute({ action: "draft", revision: 0, title: "People", context: "Synthetic test data", turtle });
     const shown = await execute({ action: "show", revision: built.details.revision });
     assert.equal(shown.details.previewUrl, launched);
@@ -142,7 +142,7 @@ try {
     else await events.get(action)({}, ctx);
     await assert.rejects(fetch(launched + "graph"));
   }
-  await _approveToolRules(tool, ctx);
+  await _approveToolRules(tools, ctx);
   const active = await execute({ action: "draft", revision: 0, title: "People", context: "Synthetic test data", turtle });
   await execute({ action: "show", revision: active.details.revision });
   const closed = await fetch(launched + "close", { method: "POST" });
@@ -175,7 +175,7 @@ try {
     : selection;
   const menu = () => commands.get("pi-session-memory").handler("", ctx);
   const previewCommand = (args = "") => commands.get("preview-ontology").handler(args, ctx);
-  const build = (args: Record<string, unknown>) => tools.get("build_ontology").execute("menu", args, undefined, undefined, ctx);
+  const build = (args: Record<string, unknown>) => callOntologyBuild(tools, "menu", args, ctx);
   const configRoot = join(home, ".pi", "agent", "pi-session-memory");
   mkdirSync(configRoot, { recursive: true });
   const configPath = join(configRoot, "config.json");
@@ -216,7 +216,7 @@ try {
   assert.ok((await (await fetch(launched + "graph")).json()).nodes.some((node: any) => node.term.includes("Project")));
   fileChoice = "people.ttl";
   await previewCommand();
-  await _approveToolRules(tools.get("build_ontology"), ctx);
+  await _approveToolRules(tools, ctx);
   const menuDraft = await build({ action: "draft", revision: 0, title: "Draft people", context: "Synthetic test data", turtle });
   await build({ action: "show", revision: menuDraft.details.revision });
   const draftUrl = launched;
@@ -275,8 +275,8 @@ async function _approveRules(drafts: OntologyDrafts): Promise<void> {
   const proposal = await drafts.proposeConstraints(drafts.currentConstraints()?.revision ?? 0, "Synthetic fixture: no user constraints.");
   await drafts.reviewConstraints(proposal.revision, async () => true);
 }
-async function _approveToolRules(tool: any, ctx: any, revision = 0): Promise<void> {
-  const rules = await tool.execute("rules", { action: "constraints", revision, summary: "Synthetic fixture: no user constraints." }, undefined, undefined, ctx);
+async function _approveToolRules(tools: Map<string, any>, ctx: any, revision = 0): Promise<void> {
+  const rules = await callOntologyBuild(tools, "rules", { action: "constraints", revision, summary: "Synthetic fixture: no user constraints." }, ctx);
   const approvalContext = { ...ctx, ui: { ...ctx.ui, async confirm() { return true; } } };
-  await tool.execute("review", { action: "review", revision: rules.details.revision }, undefined, undefined, approvalContext);
+  await callOntologyBuild(tools, "review", { action: "review", revision: rules.details.revision }, approvalContext);
 }

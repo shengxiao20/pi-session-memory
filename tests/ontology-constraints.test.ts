@@ -7,6 +7,7 @@ import { readOntology } from "../src/ontology/ontology-storage.ts";
 import { parseConstraints } from "../src/ontology/ontology-constraints.ts";
 import { runOntologyWorker } from "../src/ontology/ontology-worker.ts";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { callOntologyBuild } from "./helpers/ontology-tool-call.ts";
 import { registerOntologyTools } from "../src/ontology/ontology-tools.ts";
 
 const directory = mkdtempSync(join(tmpdir(), "pi-shacl-"));
@@ -114,7 +115,7 @@ ex:S a sh:NodeShape ; sh:targetNode ex:a ; sh:property [ sh:path ex:code ; sh:pa
   let answer = false;
   const approvals: string[] = [];
   const ctx: any = { mode: "tui", hasUI: true, ui: { setWidget() {}, async confirm(title: string) { approvals.push(title); return answer; } } };
-  const execute = (args: Record<string, unknown>, context = ctx) => tools.get("build_ontology").execute("rules-test", args, undefined, undefined, context);
+  const execute = (args: Record<string, unknown>, context = ctx) => callOntologyBuild(tools, "rules-test", args, context);
   const toolRules = await execute({ action: "constraints", revision: 0, summary: "Each binding has one instance, as supplied by the user.", shapes });
   await assert.rejects(execute({ action: "review", revision: toolRules.details.revision }, { ...ctx, hasUI: false }));
   assert.equal((await execute({ action: "review", revision: toolRules.details.revision })).details.constraints.approved, false);

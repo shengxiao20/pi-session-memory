@@ -1,10 +1,10 @@
 import type { DatabaseSync } from "node:sqlite";
 import { TOOL_NAMES } from "../../prompts/tool-names.ts";
-import { ONTOLOGY_TOOL_NAME, ONTOLOGY_SEARCH_TOOL_NAME } from "../ontology/ontology-names.ts";
+import { ONTOLOGY_BUILD_TOOLS, ONTOLOGY_SEARCH_TOOLS } from "../ontology/ontology-names.ts";
 
 /** Exact current and retired tool names owned by pi-session-memory. No topic or text matching. */
 export const SESSION_MEMORY_TOOL_NAMES = [
-  ...Object.values(TOOL_NAMES), ONTOLOGY_TOOL_NAME, ONTOLOGY_SEARCH_TOOL_NAME,
+  ...Object.values(TOOL_NAMES), ...Object.values(ONTOLOGY_BUILD_TOOLS), ...Object.values(ONTOLOGY_SEARCH_TOOLS),
   "migrate_project_sessions",
   "recall_project_memory", "export_recall_to_obsidian", "migrate_claude_project_sessions", "migrate_codex_project_sessions",
 ] as const;

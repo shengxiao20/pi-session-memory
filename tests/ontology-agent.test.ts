@@ -30,16 +30,19 @@ const provider: any = {
   id: model.provider, name: "Ontology test", auth: { apiKey: { name: "Test", resolve: async () => ({ auth: { apiKey: "test" } }) } }, getModels: () => [model],
   streamSimple(_model: any, context: any) {
     contexts.push(JSON.parse(JSON.stringify(context)));
-    const previous = context.messages.filter((message: any) => message.role === "toolResult" && message.toolName === "search_ontology").at(-1);
+    const previous = context.messages.filter((message: any) => message.role === "toolResult" && message.toolName.startsWith("search_ontology")).at(-1);
     let message;
-    if (!previous) message = assistant([{ type: "toolCall", id: "catalogue", name: "search_ontology", arguments: { mode: "catalogue", question, limit: 20 } }], "toolUse");
+    if (!previous) message = assistant([{ type: "toolCall", id: "catalogue", name: "search_ontology_catalogue", arguments: { question, offset: 0, limit: 20 } }], "toolUse");
     else {
       const evidence = JSON.parse(previous.content[0].text);
-      if (evidence.mode === "catalogue") message = assistant([{ type: "toolCall", id: "find", name: "search_ontology", arguments: {
-        mode: "find", question, entities: [evidence.rows.find((row: any) => row.entity.value.endsWith("Alice")).entity.value], limit: 20,
+      if (evidence.mode === "catalogue") message = assistant([{ type: "toolCall", id: "find", name: "search_ontology_find", arguments: {
+        question, entities: [evidence.rows.find((row: any) => row.entity.value.endsWith("Alice")).entity.value], offset: 0, limit: 20,
       } }], "toolUse");
-      else if (evidence.mode === "find") message = assistant([{ type: "toolCall", id: "describe", name: "search_ontology", arguments: {
-        mode: "describe", question, entity: evidence.rows[0].entity.value, limit: 20,
+      else if (evidence.mode === "find") message = assistant([{ type: "toolCall", id: "describe", name: "search_ontology_describe", arguments: {
+        question, entity: evidence.rows[0].entity.value, offset: 0, limit: 20,
+      } }], "toolUse");
+      else if (evidence.mode === "describe") message = assistant([{ type: "toolCall", id: "query", name: "search_ontology", arguments: {
+        question, sparql: "SELECT ?s ?p ?o WHERE { ?s ?p ?o } ORDER BY ?s ?p ?o LIMIT 20 OFFSET 0", limit: 20,
       } }], "toolUse");
       else {
         const ageIndex = evidence.rows.findIndex((row: any) => row.p.value.endsWith("age"));
@@ -60,7 +63,7 @@ const extension = (await import("../extensions/index.ts")).default;
 const resources = new DefaultResourceLoader({ cwd: home, agentDir: join(home, ".pi", "agent"), settingsManager: settings,
   noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true, extensionFactories: [extension], systemPrompt: "Answer using ontology evidence." });
 await resources.reload();
-const { session } = await createAgentSession({ cwd: home, model, modelRuntime: runtime, sessionManager: manager, resourceLoader: resources, settingsManager: settings, tools: ["search_ontology"], thinkingLevel: "off" });
+const { session } = await createAgentSession({ cwd: home, model, modelRuntime: runtime, sessionManager: manager, resourceLoader: resources, settingsManager: settings, tools: ["search_ontology", "search_ontology_catalogue", "search_ontology_find", "search_ontology_describe", "search_ontology_relations"], thinkingLevel: "off" });
 try {
   let input: string | undefined;
   await session.bindExtensions({ mode: "tui", onError(error) { throw new Error(JSON.stringify(error)); }, uiContext: {
@@ -76,7 +79,7 @@ try {
   await session.prompt("/pi-session-memory");
   await ended;
   assert.ok(contexts[0].messages.some((message: any) => JSON.stringify(message).includes(question)), "the natural-language question must reach the model");
-  assert.equal(step, 4);
+  assert.equal(step, 5);
   const finalRequest = JSON.stringify(contexts.at(-1));
   assert.ok(finalRequest.includes("private-ontology-detail"), "real RDF evidence must reach the answering request");
   assert.ok(finalRequest.includes("file:people.ttl"));

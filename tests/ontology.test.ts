@@ -7,6 +7,7 @@ import { OntologyDrafts } from "../src/ontology/ontology-drafts.ts";
 import { parseOntology, searchGraph } from "../src/ontology/ontology-graph.ts";
 import { queryOntologies } from "../src/ontology/ontology-search.ts";
 import { readOntologies } from "../src/ontology/ontology-storage.ts";
+import { callOntologyBuild } from "./helpers/ontology-tool-call.ts";
 import { registerOntologyTools } from "../src/ontology/ontology-tools.ts";
 import { MemoryContext, withMemoryContext } from "../src/presentation/memory-context.ts";
 import { knowledgeFields } from "./helpers/knowledge-fixture.ts";
@@ -146,6 +147,26 @@ try {
     sendUserMessage(message: string) { sent.push(message); },
   } as unknown as ExtensionAPI;
   registerOntologyTools(pi, tool => pi.registerTool(withMemoryContext(tool, memory)));
+  // Required: native OpenAI strict serialization accepts each minimal operation without unrelated fields.
+  // Production: convertResponsesTools and Pi validateToolArguments. Detect forced query offsets or incompatible object unions.
+  const aiPath = new URL("../node_modules/@earendil-works/pi-ai/dist/index.js", import.meta.resolve("@earendil-works/pi-coding-agent")).href;
+  const { convertResponsesTools } = await import(new URL("api/openai-responses-shared.js", aiPath).href);
+  const { validateToolArguments } = await import(aiPath);
+  const strictTools = JSON.parse(JSON.stringify(convertResponsesTools([...tools.values()], { strict: true })));
+  const validate = (name: string, args: Record<string, unknown>) => validateToolArguments(strictTools.find((tool: any) => tool.name === name), { type: "toolCall", id: "schema", name, arguments: args });
+  const queryArgs = { question: "How old is Alice?", sparql: "SELECT ?age WHERE { <https://example.org/Alice> <https://example.org/age> ?age } LIMIT 1 OFFSET 0", limit: 1 };
+  assert.doesNotThrow(() => validate("search_ontology", queryArgs));
+  assert.throws(() => validate("search_ontology", { ...queryArgs, offset: 0 }));
+  assert.throws(() => validate("search_ontology", { question: queryArgs.question, limit: 1 }));
+  assert.doesNotThrow(() => validate("search_ontology_catalogue", { question: queryArgs.question, offset: 0, limit: 10 }));
+  assert.throws(() => validate("search_ontology_describe", { question: queryArgs.question, entity: "ex:Alice", offset: 0, limit: 10, predicate: "ex:age" }));
+  const relationArgs = { question: queryArgs.question, entity: "ex:Alice", direction: "out", predicate: null, offset: 0, limit: 10 };
+  assert.equal(validate("search_ontology_relations", relationArgs).predicate, null);
+  assert.doesNotThrow(() => validate("search_ontology_relations", { ...relationArgs, predicate: "ex:knows" }));
+  assert.equal(validate("propose_ontology_constraints", { revision: 0, summary: "The user requests no rules.", shapes: null }).shapes, null);
+  assert.doesNotThrow(() => validate("review_ontology_constraints", { revision: 1 }));
+  assert.doesNotThrow(() => validate("build_ontology", { revision: 0, title: "People", context: "User data", turtle: revised }));
+  assert.throws(() => validate("save_ontology", { revision: 1, filename: "people.ttl", title: "People" }));
   let confirm = false;
   // Required: lifecycle clears the legacy ontology widget and tools leave other widgets unchanged.
   // Production: registered lifecycle/draft/save handlers. Detect stale or reintroduced persistent UI state.
@@ -162,38 +183,39 @@ try {
   const beforeCancellation = sent.length;
   await commands.get("search-ontology").handler("", ctx);
   assert.equal(sent.length, beforeCancellation);
-  const proposed = await tools.get("build_ontology").execute("rules", { action: "constraints", revision: 0, summary: "The user requests no constraints." }, undefined, undefined, ctx);
-  await assert.rejects(tools.get("build_ontology").execute("unapproved", { action: "draft", revision: 0, title: "People", context: "Context", turtle: revised }, undefined, undefined, ctx));
+  const execute = (args: Record<string, unknown>) => callOntologyBuild(tools, "test", args, ctx);
+  const proposed = await execute({ action: "constraints", revision: 0, summary: "The user requests no constraints." });
+  await assert.rejects(execute({ action: "draft", revision: 0, title: "People", context: "Context", turtle: revised }));
   confirm = true;
-  await tools.get("build_ontology").execute("review", { action: "review", revision: proposed.details.revision }, undefined, undefined, ctx);
+  await execute({ action: "review", revision: proposed.details.revision });
   confirm = false;
-  const built = await tools.get("build_ontology").execute("draft", { action: "draft", revision: 0, title: "People", context: "Context", turtle: revised }, undefined, undefined, ctx);
+  const built = await execute({ action: "draft", revision: 0, title: "People", context: "Context", turtle: revised });
   const revision = built.details.revision;
   assert.deepEqual(widgets, new Map([["other-extension", otherWidget]]));
   const project = events.get("context")![0]({ messages: [] }).messages;
   assert.ok(JSON.stringify(project).includes(revised.split("\n")[3].slice(0, 20)));
   assert.equal(project[0].display, false);
-  const search = await tools.get("search_ontology").execute("search", { mode: "describe", question, entity: "ex:Alice", limit: 100 }, undefined, undefined, ctx);
+  const search = await tools.get("search_ontology_describe").execute("search", { question, entity: "ex:Alice", offset: 0, limit: 100 }, undefined, undefined, ctx);
   assert.equal(search.details.memory_context, "transient");
-  const restored = memory.inject([{ role: "toolResult", toolCallId: "search", toolName: "search_ontology", content: search.content, details: search.details, timestamp: 1, isError: false }]);
+  const restored = memory.inject([{ role: "toolResult", toolCallId: "search", toolName: "search_ontology_describe", content: search.content, details: search.details, timestamp: 1, isError: false }]);
   assert.ok(JSON.stringify(restored).includes(`draft:r${revision}`));
   assert.ok(JSON.stringify(restored).includes("43"));
   // Error propagation must reach the renderer without requiring successful result details.
-  const parseError = await tools.get("build_ontology").execute("invalid", { action: "draft", revision, title: "People", context: "Context", turtle: "invalid Turtle" }, undefined, undefined, ctx).catch((error: Error) => error);
+  const parseError = await execute({ action: "draft", revision, title: "People", context: "Context", turtle: "invalid Turtle" }).catch((error: Error) => error);
   assert.ok(parseError instanceof Error);
   for (const name of ["build_ontology", "search_ontology"]) {
     const display = tools.get(name).renderResult({ content: [{ type: "text", text: parseError.message }] }, { expanded: false }, { fg(_role: string, text: string) { return text; } }, { isError: true });
     assert.ok(display.render(200).join("\n").includes(parseError.message));
   }
-  const cancelled = await tools.get("build_ontology").execute("save", { action: "save", revision, filename: "from-tool.ttl" }, undefined, undefined, ctx);
+  const cancelled = await execute({ action: "save", revision, filename: "from-tool.ttl" });
   assert.equal(cancelled.details.status, "cancelled");
   assert.equal(existsSync(join(root, "ontologies", "from-tool.ttl")), false);
   confirm = true;
-  await tools.get("build_ontology").execute("save", { action: "save", revision, filename: "from-tool.ttl" }, undefined, undefined, ctx);
+  await execute({ action: "save", revision, filename: "from-tool.ttl" });
   assert.equal(readFileSync(join(root, "ontologies", "from-tool.ttl"), "utf8"), revised);
   assert.deepEqual(widgets, new Map([["other-extension", otherWidget]]));
   await events.get("session_start")![0]({}, ctx);
   assert.equal(events.get("context")![0]({ messages: [] }), undefined);
-  await assert.rejects(tools.get("build_ontology").execute("show", { action: "show", revision }, undefined, undefined, ctx));
+  await assert.rejects(execute({ action: "show", revision }));
   console.log("ontology behavior tests passed: RDF parsing, query evidence, approval, cancellation, concurrency, storage isolation and command/tool integration");
 } finally { rmSync(home, { recursive: true, force: true }); }

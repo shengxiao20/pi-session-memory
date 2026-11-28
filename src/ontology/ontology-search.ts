@@ -10,7 +10,7 @@ export interface OntologySearchOptions {
   question: string;
   entities?: string[];
   entity?: string;
-  predicate?: string;
+  predicate?: string | null;
   direction?: "out" | "in" | "both";
   sparql?: string;
   offset?: number;

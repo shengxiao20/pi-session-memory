@@ -4,7 +4,7 @@ import type { TSchema } from "typebox";
 import { Text } from "@earendil-works/pi-tui";
 import { CONFIG_SUMMARY_PREFIX } from "./tool-config-summary.ts";
 import { TRANSIENT_NOTICE } from "../../prompts/guidance.ts";
-import { ONTOLOGY_SEARCH_TOOL_NAME } from "../ontology/ontology-names.ts";
+import { ONTOLOGY_SEARCH_TOOLS } from "../ontology/ontology-names.ts";
 
 type ContextMessage = ContextEvent["messages"][number];
 type AssistantMessage = Extract<MessageEndEvent["message"], { role: "assistant" }>;
@@ -12,7 +12,7 @@ interface TransientResult { tool: string; callId: string; result: AgentToolResul
 
 const TRANSIENT_TOOLS = new Set([
   "inspect_memory_knowledge", "read_memory_knowledge", "recall_memory", "fetch_session", "review_jev_filtered",
-  "follow_up_session", "finish_session_consultation", "finish_memory_recall", "write_okf", "cancel_session_consultation", ONTOLOGY_SEARCH_TOOL_NAME,
+  "follow_up_session", "finish_session_consultation", "finish_memory_recall", "write_okf", "cancel_session_consultation", ...Object.values(ONTOLOGY_SEARCH_TOOLS),
 ]);
 
 /** Keep evidence outside the canonical session tree and restore it only for main-model requests. */
