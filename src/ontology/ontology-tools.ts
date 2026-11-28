@@ -1,7 +1,8 @@
 import type { AgentToolResult, ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
-import { resolveKnowledgePath } from "../knowledge/knowledge-storage.ts";
+import { resolveOntologyPath } from "./ontology-path.ts";
+import { readOntologies, readOntology } from "./ontology-storage.ts";
 import { OntologyDrafts, type OntologyDraft } from "./ontology-drafts.ts";
 import { ONTOLOGY_PREVIEW_COMMAND, ONTOLOGY_SEARCH_COMMAND, ONTOLOGY_SEARCH_TOOL_NAME, ONTOLOGY_TOOL_NAME } from "./ontology-names.ts";
 import { queryOntologies, type OntologySearchResult } from "./ontology-search.ts";
@@ -28,22 +29,37 @@ export interface OntologyCommands {
 export function registerOntologyTools(pi: ExtensionAPI, registerSearchTool: ExtensionAPI["registerTool"]): OntologyCommands {
   const drafts = new OntologyDrafts();
   let previewContext: ExtensionContext;
-  const preview = new OntologyPreview(() => drafts.current(), async (url, signal) => {
+  let savedSelection: { directory: string; name: string } | undefined;
+  const launch = async (url: string, signal?: AbortSignal) => {
     const commands: Record<string, string> = { darwin: "open", linux: "xdg-open", win32: "explorer.exe" };
     const command = commands[process.platform];
     if (!command) throw new Error(`Browser preview is unavailable on ${process.platform}`);
     const result = await pi.exec(command, [url], { signal, timeout: 10_000 });
     if (result.killed || result.code !== 0) throw new Error(`Browser opening failed (${result.code}): ${result.stderr}`);
-  }, error => previewContext.ui.notify(String(error), "error"));
+  };
+  const reportError = (error: unknown) => previewContext.ui.notify(String(error), "error");
+  const preview = new OntologyPreview(() => {
+    const draft = drafts.current();
+    return draft && { kind: "draft", ...draft };
+  }, launch, reportError);
+  const savedPreview = new OntologyPreview(() => {
+    if (!savedSelection) return undefined;
+    const file = readOntology(savedSelection.directory, savedSelection.name);
+    return { kind: "file", title: file.name, path: file.path, graph: file.graph };
+  }, launch, reportError);
+  const closePreviews = async () => {
+    savedSelection = undefined;
+    await Promise.all([preview.close(), savedPreview.close()]);
+  };
   const showDraft = async (draft: OntologyDraft, ctx: ExtensionContext, signal?: AbortSignal): Promise<OntologyToolDetails> => {
     if (ctx.mode !== "tui") throw new Error("Local browser preview requires interactive TUI mode");
     previewContext = ctx;
     const previewUrl = await preview.show(signal);
     return { status: "preview-open", revision: draft.revision, title: draft.title, triples: draft.graph.quads.length, previewUrl };
   };
-  pi.on("session_start", async (_event, ctx) => { drafts.reset(); clearOntologyWidget(ctx); await preview.close(); });
-  pi.on("session_tree", async (_event, ctx) => { drafts.reset(); clearOntologyWidget(ctx); await preview.close(); });
-  pi.on("session_shutdown", async () => { drafts.reset(); await preview.close(); });
+  pi.on("session_start", async (_event, ctx) => { drafts.reset(); clearOntologyWidget(ctx); await closePreviews(); });
+  pi.on("session_tree", async (_event, ctx) => { drafts.reset(); clearOntologyWidget(ctx); await closePreviews(); });
+  pi.on("session_shutdown", async () => { drafts.reset(); await closePreviews(); });
   pi.on("context", event => {
     const draft = drafts.current();
     if (!draft) return;
@@ -56,7 +72,7 @@ export function registerOntologyTools(pi: ExtensionAPI, registerSearchTool: Exte
 
   pi.registerTool({
     name: ONTOLOGY_TOOL_NAME, label: "Build ontology", executionMode: "sequential",
-    description: "Build and refine a local ontology from user-provided context. The agent generates complete RDF/Turtle, then calls draft to parse it and update an in-memory graph preview. Use show to open a local browser graph with nodes, labeled arrows, pan, zoom, dragging and RDF details. Preview data stays in memory; this action saves or exports no ontology files. Use save only after the user explicitly requests saving; a native confirmation approves this exact revision and destination. Declining or cancelling preserves the draft and writes no files. Files are created exclusively under knowledgePath/ontologies (or the plugin's default knowledge root). Existing files are preserved. Drafts survive conversation turns and compaction in this process, and clear on session changes, tree navigation, shutdown or reload. Turtle parsing checks RDF syntax and absolute IRIs; RDFS/OWL semantics, SHACL and SDK execution schemas require separate validation. Ask ontology questions through /search-ontology; the Pi agent uses search_ontology and returns a source-grounded answer.",
+    description: "Build and refine a local ontology from user-provided context. The agent generates complete RDF/Turtle, then calls draft to parse it and update an in-memory graph preview. Use show to open a local browser graph with nodes, labeled arrows, pan, zoom, dragging and RDF details. Preview data stays in memory; this action saves or exports no ontology files. Use save only after the user explicitly requests saving; a native confirmation approves this exact revision and destination. Declining or cancelling preserves the draft and writes no files. Files are created exclusively in the configured ontologyPath directory, or knowledgePath/ontologies when unset. The default is ~/.pi/agent/pi-session-memory/knowledge/ontologies. Existing files are preserved. Drafts survive conversation turns and compaction in this process, and clear on session changes, tree navigation, shutdown or reload. Turtle parsing checks RDF syntax and absolute IRIs; RDFS/OWL semantics, SHACL and SDK execution schemas require separate validation. Ask ontology questions through /search-ontology; the Pi agent uses search_ontology and returns a source-grounded answer.",
     promptSnippet: "Generate, validate, visualize and refine RDF/Turtle in memory; save only after explicit user approval.",
     promptGuidelines: [
       "Use build_ontology only when the user requests ontology building, refinement, visualization or saving. Use the user's supplied context; clarify missing scope and required relationships before generating facts.",
@@ -89,7 +105,7 @@ export function registerOntologyTools(pi: ExtensionAPI, registerSearchTool: Exte
       }
       if (!ctx.hasUI) throw new Error("Saving an ontology requires dialog-capable UI and explicit user confirmation");
       if (args.filename === undefined) throw new Error("Save requires a filename");
-      const result = await drafts.save(args.revision, resolveKnowledgePath(), args.filename, (draft, path) =>
+      const result = await drafts.save(args.revision, resolveOntologyPath(), args.filename, (draft, path) =>
         ctx.ui.confirm("Save ontology?", ontologyDisplayText(`Save ${draft.title}, revision ${draft.revision}, with ${draft.graph.quads.length} triples to ${path}? Existing files are preserved.`), { signal }), signal);
       return _result(result);
     },
@@ -123,7 +139,7 @@ export function registerOntologyTools(pi: ExtensionAPI, registerSearchTool: Exte
     }),
     async execute(_id, args, signal) {
       signal?.throwIfAborted();
-      const result = queryOntologies(resolveKnowledgePath(), drafts.current(), args);
+      const result = queryOntologies(resolveOntologyPath(), drafts.current(), args);
       return { content: [{ type: "text", text: JSON.stringify(result) }], details: result };
     },
     renderCall(args, theme) {
@@ -154,9 +170,18 @@ export function registerOntologyTools(pi: ExtensionAPI, registerSearchTool: Exte
     },
     preview: async (args, ctx) => {
       if (args.trim()) throw new Error("/preview-ontology accepts no arguments");
-      const draft = drafts.current();
-      if (!draft) throw new Error("Create an ontology draft before opening its graph");
-      await showDraft(draft, ctx);
+      if (ctx.mode !== "tui") throw new Error("Local browser preview requires interactive TUI mode");
+      const directory = resolveOntologyPath();
+      const files = readOntologies(directory);
+      if (!files.length) throw new Error(`The saved ontology library is empty: ${directory}. Save a TTL ontology before previewing it.`);
+      const labels = files.map((file, index) => `${index + 1}. ${ontologyDisplayText(file.name)}`);
+      const selected = await ctx.ui.select(`Saved ontologies\n${ontologyDisplayText(directory)}`, labels);
+      if (selected === undefined) return;
+      const index = labels.indexOf(selected);
+      if (index < 0) throw new Error("Unknown saved ontology selection");
+      savedSelection = { directory, name: files[index].name };
+      previewContext = ctx;
+      await savedPreview.show();
     },
   };
   pi.registerCommand(ONTOLOGY_SEARCH_COMMAND, {
@@ -164,7 +189,7 @@ export function registerOntologyTools(pi: ExtensionAPI, registerSearchTool: Exte
     handler: commands.search,
   });
   pi.registerCommand(ONTOLOGY_PREVIEW_COMMAND, {
-    description: "Open the current in-memory ontology graph in a browser without saving files",
+    description: "Select a saved TTL ontology and open its read-only graph in a browser",
     handler: commands.preview,
   });
   return commands;

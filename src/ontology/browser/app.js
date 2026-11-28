@@ -101,7 +101,7 @@ function paint({ layout = false, preserveViewport = false } = {}) {
     if (selected) graph.getElementById(selected).select();
   });
   $("counts").textContent = `${view.nodes.length} nodes · ${view.edges.length} arrows · ${model.totalTriples} RDF triples`;
-  if (!view.nodes.length) status("empty", "No visible resources", "Clear the search, show isolated resources, or add relationships to the draft.");
+  if (!view.nodes.length) status("empty", "No visible resources", "Clear the search, show isolated resources, or add relationships to the ontology source.");
   else {
     status("ready", "", "");
     if (layout || !positions.size) arrange();
@@ -110,7 +110,7 @@ function paint({ layout = false, preserveViewport = false } = {}) {
   }
 }
 async function refresh() {
-  status("loading", "Loading graph", "Reading the current in-memory draft.");
+  status("loading", "Loading graph", "Reading the selected ontology source.");
   const response = await fetch("graph", { cache: "no-store" });
   const value = await response.json();
   if (!response.ok) throw new Error(value.error);
@@ -118,7 +118,10 @@ async function refresh() {
   if (focus && !model.nodes.some(node => node.id === focus)) focus = undefined;
   if (selected && !model.nodes.some(node => node.id === selected)) selected = undefined;
   $("title").textContent = model.title; document.title = `${model.title} · ontology preview`;
-  $("revision").textContent = `Revision ${model.revision} · ${model.saved ? "Saved draft" : "Unsaved draft"} · preview data stays in memory`;
+  $("revision").textContent = model.source.kind === "file"
+    ? `Saved file · ${model.source.path} · read-only preview`
+    : `Revision ${model.revision} · ${model.saved ? "Saved draft" : "Unsaved draft"} · preview data stays in memory`;
+  $("refresh").textContent = model.source.kind === "file" ? "Reload file" : "Refresh draft";
   const placeholder = element("option", "Choose a node"); placeholder.value = "";
   $("picker").replaceChildren(placeholder, ...model.nodes.map(node => { const option = element("option", node.label); option.value = node.id; return option; }));
   paint({ preserveViewport: true });

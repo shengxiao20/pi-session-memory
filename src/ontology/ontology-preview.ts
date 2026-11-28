@@ -2,12 +2,15 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
-import type { OntologyDraft } from "./ontology-drafts.ts";
+import type { OntologyGraph } from "./ontology-graph.ts";
 import { projectOntology } from "./ontology-projection.ts";
 
 type LaunchBrowser = (url: string, signal?: AbortSignal) => Promise<void>;
+export type OntologyPreviewSource =
+  | { kind: "draft"; title: string; graph: OntologyGraph; revision: number; savedPath?: string }
+  | { kind: "file"; title: string; graph: OntologyGraph; path: string };
 
-/** One capability-protected loopback preview per extension. Draft data is never written to disk. */
+/** A capability-protected loopback view of a source provider. Preview data is never written to disk. */
 export class OntologyPreview {
   private server?: Server;
   private url?: string;
@@ -15,13 +18,13 @@ export class OntologyPreview {
   private closing?: Promise<void>;
   private assets = new Map<string, { type: string; bytes: Buffer }>();
 
-  constructor(private readonly getDraft: () => OntologyDraft | undefined,
+  constructor(private readonly getSource: () => OntologyPreviewSource | undefined,
     private readonly launch: LaunchBrowser, private readonly reportError: (error: unknown) => void) {}
 
   async show(signal?: AbortSignal): Promise<string> {
     signal?.throwIfAborted();
-    if (!this.getDraft()) throw new Error("Create an ontology draft before opening its graph");
     try {
+      if (!this.getSource()) throw new Error("Select an ontology source before opening its graph");
       if (!this.server) await this._start();
       signal?.throwIfAborted();
       await this.launch(this.url!, signal);
@@ -85,9 +88,12 @@ export class OntologyPreview {
     }
     if (request.method !== "GET") { this._json(response, 405, { error: "Use GET for read-only ontology preview" }); return; }
     if (route === "graph") {
-      const draft = this.getDraft();
-      if (!draft) { this._json(response, 410, { error: "The ontology draft was cleared. Return to Pi to create a draft." }); return; }
-      this._json(response, 200, { title: draft.title, revision: draft.revision, saved: Boolean(draft.savedPath), ...projectOntology(draft.graph) }); return;
+      const source = this.getSource();
+      if (!source) { this._json(response, 410, { error: "The ontology preview source was cleared. Return to Pi to select a saved file or create a draft." }); return; }
+      const metadata = source.kind === "file"
+        ? { source: { kind: "file", path: source.path }, saved: true }
+        : { source: { kind: "draft" }, revision: source.revision, saved: Boolean(source.savedPath) };
+      this._json(response, 200, { title: source.title, ...metadata, ...projectOntology(source.graph) }); return;
     }
     const asset = this.assets.get(route);
     if (!asset) { this._json(response, 404, { error: "Preview resource unavailable" }); return; }

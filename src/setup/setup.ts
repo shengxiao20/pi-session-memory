@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getMemoryConfigPath, validateMemoryConfig } from "../settings/config.ts";
 import { resolveKnowledgePath } from "../knowledge/knowledge-storage.ts";
+import { resolveOntologyPath } from "../ontology/ontology-path.ts";
 
 const GUIDE_PATH = fileURLToPath(new URL("../../prompts/setup.md", import.meta.url));
 export { SETUP_NOTICE, SETUP_REQUEST } from "../../prompts/guidance.ts";
@@ -32,6 +33,7 @@ export function configureMemory(configuration: Record<string, unknown>) {
   Object.assign(proposed, configuration);
   const normalized = validateMemoryConfig(proposed, config_path);
   resolveKnowledgePath(normalized);
+  resolveOntologyPath(normalized);
   mkdirSync(dirname(config_path), { recursive: true });
   const pending = join(dirname(config_path), `.config-${randomUUID()}.pending`);
   try {

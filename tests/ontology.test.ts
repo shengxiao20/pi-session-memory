@@ -14,6 +14,7 @@ import { knowledgeFields } from "./helpers/knowledge-fixture.ts";
 const home = mkdtempSync(join(tmpdir(), "pi-ontology-"));
 process.env.HOME = home; process.env.USERPROFILE = home;
 const root = join(home, "knowledge");
+const directory = join(root, "ontologies");
 const turtle = `@prefix ex: <https://example.org/people#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
@@ -46,23 +47,23 @@ try {
   assert.throws(() => drafts.replace(first.revision, "Invalid", "Context", "invalid Turtle"));
   assert.equal(drafts.current()!.graph.turtle, turtle);
   const second = drafts.replace(first.revision, "People", "Alice is now 43.", revised);
-  await assert.rejects(drafts.save(first.revision, root, "people.ttl", async () => true));
-  assert.equal((await drafts.save(second.revision, root, "people.ttl", async () => false)).status, "cancelled");
+  await assert.rejects(drafts.save(first.revision, directory, "people.ttl", async () => true));
+  assert.equal((await drafts.save(second.revision, directory, "people.ttl", async () => false)).status, "cancelled");
   assert.equal(existsSync(root), false);
   const abort = new AbortController();
-  await assert.rejects(drafts.save(second.revision, root, "people.ttl", async () => { abort.abort(); return true; }, abort.signal));
+  await assert.rejects(drafts.save(second.revision, directory, "people.ttl", async () => { abort.abort(); return true; }, abort.signal));
   assert.equal(existsSync(root), false);
-  await assert.rejects(drafts.save(second.revision, root, "people.ttl", async () => { assert.fail("An aborted save must stop before approval"); }, abort.signal));
+  await assert.rejects(drafts.save(second.revision, directory, "people.ttl", async () => { assert.fail("An aborted save must stop before approval"); }, abort.signal));
   const approvalFailure = new Error("UI boundary failed");
-  await assert.rejects(drafts.save(second.revision, root, "people.ttl", async () => { throw approvalFailure; }), error => error === approvalFailure);
-  await assert.rejects(drafts.save(second.revision, root, "../escape.ttl", async () => { assert.fail("Invalid path must stop before approval"); }));
+  await assert.rejects(drafts.save(second.revision, directory, "people.ttl", async () => { throw approvalFailure; }), error => error === approvalFailure);
+  await assert.rejects(drafts.save(second.revision, directory, "../escape.ttl", async () => { assert.fail("Invalid path must stop before approval"); }));
   assert.equal(existsSync(root), false);
-  await assert.rejects(drafts.save(second.revision, root, "people.ttl", async () => {
+  await assert.rejects(drafts.save(second.revision, directory, "people.ttl", async () => {
     drafts.replace(second.revision, "People", "Alice is 42 again.", turtle); return true;
   }));
   assert.equal(existsSync(root), false);
   const active = drafts.current()!;
-  const saved = await drafts.save(active.revision, root, "people.ttl", async (preview, path) => {
+  const saved = await drafts.save(active.revision, directory, "people.ttl", async (preview, path) => {
     assert.equal(path, join(root, "ontologies", "people.ttl"));
     assert.equal(preview.graph.turtle, turtle);
     preview.graph.turtle = revised;
@@ -70,38 +71,38 @@ try {
   });
   assert.equal(saved.status, "saved");
   assert.equal(readFileSync(join(root, "ontologies", "people.ttl"), "utf8"), turtle);
-  await assert.rejects(drafts.save(active.revision, root, "people.ttl", async () => true), (error: any) => error.code === "EEXIST");
+  await assert.rejects(drafts.save(active.revision, directory, "people.ttl", async () => true), (error: any) => error.code === "EEXIST");
   assert.equal(readFileSync(join(root, "ontologies", "people.ttl"), "utf8"), turtle);
   assert.deepEqual(readdirSync(join(root, "ontologies")), ["people.ttl"]);
-  await assert.rejects(drafts.save(active.revision, root, "reset.ttl", async () => { drafts.reset(); return true; }));
+  await assert.rejects(drafts.save(active.revision, directory, "reset.ttl", async () => { drafts.reset(); return true; }));
   assert.equal(existsSync(join(root, "ontologies", "reset.ttl")), false);
   const hostile = join(home, "hostile"); mkdirSync(hostile);
   symlinkSync(join(root, "ontologies"), join(hostile, "ontologies"));
   const hostileDraft = drafts.replace(0, "People", "Context", turtle);
-  await assert.rejects(drafts.save(hostileDraft.revision, hostile, "escape.ttl", async () => true));
-  assert.throws(() => readOntologies(hostile));
+  await assert.rejects(drafts.save(hostileDraft.revision, join(hostile, "ontologies"), "escape.ttl", async () => true));
+  assert.throws(() => readOntologies(join(hostile, "ontologies")));
 
   // Required behavior: source-specific bounded evidence, current drafts and error propagation.
   // Production: queryOntologies/readOntologies. Detect wrong source, lost draft edits or silent parse failures.
   const queryDraft = drafts.replace(hostileDraft.revision, "Updated people", "Alice is 43", revised);
-  const result = queryOntologies(root, queryDraft, { mode: "search", question: "How old is Alice?", entities: ["Alice"], limit: 100 });
+  const result = queryOntologies(directory, queryDraft, { mode: "search", question: "How old is Alice?", entities: ["Alice"], limit: 100 });
   assert.ok(result.sources.find(source => source.id === "file:people.ttl")!.triples.some(triple => triple.object === '"42"^^<http://www.w3.org/2001/XMLSchema#integer>'));
   assert.ok(result.sources.find(source => source.id === `draft:r${queryDraft.revision}`)!.triples.some(triple => triple.object === '"43"^^<http://www.w3.org/2001/XMLSchema#integer>'));
-  const bounded = queryOntologies(root, queryDraft, { mode: "search", question: "Who knows Alice?", entities: ["Alice"], limit: 1 });
+  const bounded = queryOntologies(directory, queryDraft, { mode: "search", question: "Who knows Alice?", entities: ["Alice"], limit: 1 });
   assert.equal(bounded.sources.reduce((sum, source) => sum + source.triples.length, 0), 1);
   assert.equal(bounded.truncated, true);
-  const sourceOnly = queryOntologies(root, queryDraft, { mode: "catalogue", question: "What facts are available?", source_id: "file:people.ttl", limit: 100 });
+  const sourceOnly = queryOntologies(directory, queryDraft, { mode: "catalogue", question: "What facts are available?", source_id: "file:people.ttl", limit: 100 });
   assert.equal(sourceOnly.sources.length, 1);
   assert.ok(sourceOnly.sources[0].vocabulary!.includes("ex:knows"));
-  assert.throws(() => queryOntologies(root, queryDraft, { mode: "search", question: "Question", entities: [], limit: 100 }));
+  assert.throws(() => queryOntologies(directory, queryDraft, { mode: "search", question: "Question", entities: [], limit: 100 }));
   writeFileSync(join(root, "ontologies", "broken.ttl"), "broken syntax");
-  assert.throws(() => queryOntologies(root, queryDraft, { mode: "catalogue", question: "Question", limit: 20 }));
+  assert.throws(() => queryOntologies(directory, queryDraft, { mode: "catalogue", question: "Question", limit: 20 }));
   rmSync(join(root, "ontologies", "broken.ttl"));
   writeFileSync(join(root, "ontologies", "invalid-encoding.ttl"), Buffer.concat([Buffer.from('<https://example.org/a> <https://example.org/p> "'), Buffer.from([0xff]), Buffer.from('" .')]));
-  assert.throws(() => readOntologies(root));
+  assert.throws(() => readOntologies(directory));
   rmSync(join(root, "ontologies", "invalid-encoding.ttl"));
   symlinkSync(join(root, "ontologies", "people.ttl"), join(root, "ontologies", "linked.ttl"));
-  assert.throws(() => readOntologies(root));
+  assert.throws(() => readOntologies(directory));
   rmSync(join(root, "ontologies", "linked.ttl"));
 
   // Required behavior: ontology storage coexists with historical knowledge inspection/publication.

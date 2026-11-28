@@ -1,6 +1,7 @@
 import { withFileMutationQueue, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { DISCUSSION_TURN_THRESHOLD_ENV, getDiscussionTurnThreshold, validateMemoryConfig } from "../settings/config.ts";
 import { resolveKnowledgePath } from "../knowledge/knowledge-storage.ts";
+import { resolveOntologyPath } from "../ontology/ontology-path.ts";
 import { configureMemory, readMemorySetup } from "./setup.ts";
 import { CONFIG_FIELDS, completeConfigDraft, createConfigDraft, formatConfigField, getConfigFieldValue, parseConfigFieldValue, setConfigFieldValue } from "./config-fields.ts";
 
@@ -29,6 +30,7 @@ export async function editMemoryConfiguration(ctx: ExtensionContext): Promise<vo
     const proposal = completeConfigDraft(draft);
     const config = validateMemoryConfig(proposal);
     resolveKnowledgePath(config);
+    resolveOntologyPath(config);
     if (process.env[DISCUSSION_TURN_THRESHOLD_ENV] !== undefined) getDiscussionTurnThreshold();
     const saved = await withFileMutationQueue(current.config_path, async () => {
       if (JSON.stringify(readMemorySetup().configuration) !== snapshot) throw new Error("Configuration changed while the editor was open. Reopen it before saving; no settings were overwritten.");

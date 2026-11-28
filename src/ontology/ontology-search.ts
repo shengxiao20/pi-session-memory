@@ -25,13 +25,13 @@ export interface OntologySearchResult {
 }
 
 /** Return bounded, source-addressable RDF evidence. The Pi agent chooses terms and writes the answer. */
-export function queryOntologies(root: string, draft: OntologyDraft | undefined, options: OntologySearchOptions): OntologySearchResult {
+export function queryOntologies(directory: string, draft: OntologyDraft | undefined, options: OntologySearchOptions): OntologySearchResult {
   if (!options.question.trim()) throw new Error("Provide the complete ontology question");
   if (!Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > 100) throw new Error("Ontology result limit must be 1 to 100");
   const entities = [...new Set(options.entities?.map(entity => entity.trim()).filter(Boolean) ?? [])];
   if (options.mode === "search" && (!entities.length || entities.length > 12)) throw new Error("Ontology search requires 1 to 12 literal query terms");
   const sources: OntologySource[] = [
-    ...readOntologies(root).map(item => ({ id: `file:${item.name}`, name: item.name, path: item.path, graph: item.graph })),
+    ...readOntologies(directory).map(item => ({ id: `file:${item.name}`, name: item.name, path: item.path, graph: item.graph })),
     ...(draft ? [{ id: `draft:r${draft.revision}`, name: draft.title, revision: draft.revision, graph: draft.graph }] : []),
   ];
   if (options.source_id !== undefined && !sources.some(source => source.id === options.source_id)) throw new Error("The requested ontology source is unavailable");

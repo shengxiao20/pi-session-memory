@@ -36,16 +36,16 @@ export class OntologyDrafts {
 
   discard(revision: number): void { this.require(revision); this.reset(); }
 
-  async save(revision: number, root: string, filename: string,
+  async save(revision: number, directory: string, filename: string,
     approve: (draft: OntologyDraft, path: string) => Promise<boolean>, signal?: AbortSignal): Promise<OntologySaveResult> {
     const draft = this.require(revision);
-    const path = ontologyFilePath(root, filename);
+    const path = ontologyFilePath(directory, filename);
     signal?.throwIfAborted();
     const approved = await approve(this._snapshot(draft), path);
     signal?.throwIfAborted();
     this.require(revision);
     if (!approved) return { status: "cancelled", revision };
-    const saved = publishOntology(root, filename, draft.graph.turtle);
+    const saved = publishOntology(directory, filename, draft.graph.turtle);
     this.draft!.savedPath = saved;
     return { status: "saved", revision, path: saved };
   }

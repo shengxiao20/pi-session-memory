@@ -12,10 +12,11 @@ process.env.HOME = home; process.env.USERPROFILE = home;
 process.env.MEMORY_DB_PATH = join(home, "memory.db");
 const configRoot = join(home, ".pi", "agent", "pi-session-memory");
 const root = join(home, "knowledge");
-mkdirSync(join(root, "ontologies"), { recursive: true }); mkdirSync(configRoot, { recursive: true });
-writeFileSync(join(configRoot, "config.json"), JSON.stringify({ recallLimit: 5, knowledgePath: root }));
+const directory = join(home, "independent-ttl");
+mkdirSync(directory, { recursive: true }); mkdirSync(configRoot, { recursive: true });
+writeFileSync(join(configRoot, "config.json"), JSON.stringify({ recallLimit: 5, knowledgePath: root, ontologyPath: directory }));
 const turtle = '@prefix ex: <https://example.org/> . ex:Alice ex:age 42 ; ex:note "private-ontology-detail" .';
-writeFileSync(join(root, "ontologies", "people.ttl"), turtle);
+writeFileSync(join(directory, "people.ttl"), turtle);
 const { ModelRuntime, SessionManager, DefaultResourceLoader, createAgentSession, SettingsManager } = await import("@earendil-works/pi-coding-agent");
 const aiPath = new URL("../node_modules/@earendil-works/pi-ai/dist/index.js", import.meta.resolve("@earendil-works/pi-coding-agent")).href;
 const { createAssistantMessageEventStream } = await import(aiPath);
@@ -80,8 +81,8 @@ try {
   assert.ok(JSON.stringify(result).includes("file:people.ttl"));
   const canonical = readFileSync(manager.getSessionFile()!, "utf8");
   assert.equal(canonical.includes("private-ontology-detail"), false, "intermediate evidence must remain transient");
-  assert.equal(readFileSync(join(root, "ontologies", "people.ttl"), "utf8"), turtle);
-  assert.deepEqual(readdirSync(root), ["ontologies"]);
-  assert.equal(existsSync(join(root, "meetings")), false);
+  assert.equal(readFileSync(join(directory, "people.ttl"), "utf8"), turtle);
+  assert.deepEqual(readdirSync(directory), ["people.ttl"]);
+  assert.equal(existsSync(root), false, "ontology queries use their configured directory without initializing OKF storage");
   console.log("ontology agent integration passed: menu query, cancellation, vocabulary-derived queries, real evidence injection and read-only answer flow");
 } finally { session.dispose(); rmSync(home, { recursive: true, force: true }); }

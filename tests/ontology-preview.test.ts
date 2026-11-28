@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,7 +27,8 @@ const home = mkdtempSync(join(tmpdir(), "pi-ontology-browser-"));
 process.env.HOME = home; process.env.USERPROFILE = home;
 const drafts = new OntologyDrafts();
 const first = drafts.replace(0, "People", "Synthetic test data", turtle);
-const preview = new OntologyPreview(() => drafts.current(), async () => {}, error => { throw error; });
+const draftSource = () => { const draft = drafts.current(); return draft && { kind: "draft" as const, ...draft }; };
+const preview = new OntologyPreview(draftSource, async () => {}, error => { throw error; });
 try {
   // Required: keep RDF direction, cycles and parallel arrows; move metadata into details and identify synthetic definitions.
   // Production: projectOntology. Detect metadata clutter, missing endpoints, reversed facts or definitions presented as facts.
@@ -97,11 +98,11 @@ try {
   await assert.rejects(preview.show(abort.signal));
   let failedUrl = "";
   const launchError = new Error("Browser launcher failed");
-  const failure = new OntologyPreview(() => drafts.current(), async value => { failedUrl = value; throw launchError; }, error => { throw error; });
+  const failure = new OntologyPreview(draftSource, async value => { failedUrl = value; throw launchError; }, error => { throw error; });
   await assert.rejects(failure.show(), error => error === launchError);
   await assert.rejects(fetch(failedUrl + "graph"));
   let release!: () => void;
-  const delayed = new OntologyPreview(() => drafts.current(), async value => { failedUrl = value; await new Promise<void>(resolve => { release = resolve; }); }, error => { throw error; });
+  const delayed = new OntologyPreview(draftSource, async value => { failedUrl = value; await new Promise<void>(resolve => { release = resolve; }); }, error => { throw error; });
   const pending = delayed.show();
   while (!release) await new Promise(resolve => setTimeout(resolve, 1));
   await delayed.close(); release();
@@ -146,16 +147,16 @@ try {
   assert.ok(events.get("context")({ messages: [] }).messages.length, "closing a preview preserves the current ontology draft");
   await events.get("session_shutdown")({}, ctx);
 
-  // Required: menu and slash preview open the current draft without agent requests, approval or publication.
-  // Production: full extension command dispatch + draft handlers + actual preview HTTP service.
-  // Detect broken menu wiring, stale graphs, side effects, or swallowed missing-draft/launcher errors.
+  // Required: menu and slash preview select saved files without a draft, agent requests, approval or publication.
+  // Production: full extension commands, shared path resolver, strict storage reader and actual HTTP service.
+  // Detect draft-dependent preview, wrong configured source, cancellation side effects or stale file data.
   const commands = new Map<string, any>();
   let selection: string | undefined = "Preview ontology";
+  let fileChoice: string | undefined = "people.ttl";
   let launchCode = 0;
   launched = "";
   (await import("../extensions/index.ts")).default({
     ...pi,
-    on() {},
     registerCommand(name: string, command: any) { commands.set(name, command); },
     sendUserMessage() { throw new Error("Preview must not request an agent turn"); },
     async exec(_command: string, args: string[]) {
@@ -163,35 +164,101 @@ try {
       return { code: launchCode, killed: false, stdout: "", stderr: "Launcher failed" };
     },
   } as unknown as ExtensionAPI);
-  ctx.ui.select = async () => selection;
+  ctx.ui.select = async (title: string, choices: string[]) => title.startsWith("Saved ontologies\n")
+    ? fileChoice === undefined ? undefined : choices.find(choice => choice.endsWith(fileChoice!))
+    : selection;
   const menu = () => commands.get("pi-session-memory").handler("", ctx);
   const previewCommand = (args = "") => commands.get("preview-ontology").handler(args, ctx);
   const build = (args: Record<string, unknown>) => tools.get("build_ontology").execute("menu", args, undefined, undefined, ctx);
-  await assert.rejects(menu());
-  assert.equal(launched, "", "a missing draft must prevent browser launch");
-  const menuDraft = await build({ action: "draft", revision: 0, title: "People", context: "Synthetic test data", turtle });
+  const configRoot = join(home, ".pi", "agent", "pi-session-memory");
+  mkdirSync(configRoot, { recursive: true });
+  const configPath = join(configRoot, "config.json");
+  writeFileSync(configPath, JSON.stringify({ recallLimit: 5 }));
+  const defaultDirectory = join(configRoot, "knowledge", "ontologies");
+  await assert.rejects(menu(), error => String(error).includes(defaultDirectory));
+  assert.equal(launched, "");
+  assert.equal(existsSync(defaultDirectory), false, "empty-library preview never creates storage");
+  const directory = join(home, "ttl-library");
+  mkdirSync(directory);
+  const filePath = join(directory, "people.ttl");
+  const savedTurtle = turtle.replace("爱丽丝", "Saved Alice");
+  writeFileSync(filePath, savedTurtle);
+  writeFileSync(join(directory, "teams.ttl"), "<https://example.org/Team> <https://example.org/contains> <https://example.org/Project> .");
+  const knowledgeRoot = join(home, "existing-knowledge");
+  mkdirSync(join(knowledgeRoot, "ontologies"), { recursive: true });
+  const oldFile = join(knowledgeRoot, "ontologies", "people.ttl");
+  writeFileSync(oldFile, turtle);
+  writeFileSync(configPath, JSON.stringify({ recallLimit: 5, knowledgePath: knowledgeRoot, ontologyPath: directory }));
+  const configurationBytes = readFileSync(configPath, "utf8");
   selection = undefined;
   await menu();
-  assert.equal(launched, "", "cancelling the menu must prevent browser launch");
-  selection = "Preview ontology";
+  selection = "Preview ontology"; fileChoice = undefined;
   await menu();
-  const initialGraph = await (await fetch(launched + "graph")).json();
-  assert.equal(initialGraph.revision, menuDraft.details.revision);
-  assert.equal(initialGraph.title, "People");
-  const updated = await build({ action: "draft", revision: menuDraft.details.revision, title: "Updated people", context: "Synthetic test data",
-    turtle: turtle + "\nex:Carol ex:knows ex:Alice ." });
-  await previewCommand();
-  const currentGraph = await (await fetch(launched + "graph")).json();
-  assert.equal(currentGraph.revision, updated.details.revision);
-  assert.equal(currentGraph.title, "Updated people");
-  assert.ok(currentGraph.nodes.some((node: any) => node.term === "ex:Carol"), "the preview must read the current RDF graph");
+  assert.equal(launched, "", "cancelling either selector prevents browser launch");
+  fileChoice = "people.ttl";
+  await menu();
+  const fileUrl = launched;
+  const initialGraph = await (await fetch(fileUrl + "graph")).json();
+  assert.equal(initialGraph.source.kind, "file");
+  assert.equal(initialGraph.source.path, filePath);
+  assert.ok(initialGraph.nodes.some((node: any) => node.label === "Saved Alice"));
+  assert.equal(events.get("context")({ messages: [] }), undefined, "reading a file creates no in-memory draft");
+  await assert.rejects(build({ action: "show", revision: 1 }));
   await assert.rejects(previewCommand("unexpected"));
-  assert.equal(approvals, 0);
-  assert.equal(widgets.size, 0);
-  assert.equal(existsSync(join(home, ".pi")), false);
-  const currentUrl = launched;
+  fileChoice = "teams.ttl";
+  await previewCommand();
+  assert.ok((await (await fetch(launched + "graph")).json()).nodes.some((node: any) => node.term.includes("Project")));
+  fileChoice = "people.ttl";
+  await previewCommand();
+  const menuDraft = await build({ action: "draft", revision: 0, title: "Draft people", context: "Synthetic test data", turtle });
+  await build({ action: "show", revision: menuDraft.details.revision });
+  const draftUrl = launched;
+  assert.notEqual(draftUrl, fileUrl, "saved and draft previews use independent sources");
+  const updated = await build({ action: "draft", revision: menuDraft.details.revision, title: "Updated draft", context: "Synthetic test data",
+    turtle: turtle + "\nex:Carol ex:knows ex:Alice ." });
+  assert.ok((await (await fetch(draftUrl + "graph")).json()).nodes.some((node: any) => node.term === "ex:Carol"));
+  assert.equal((await (await fetch(fileUrl + "graph")).json()).nodes.some((node: any) => node.term === "ex:Carol"), false);
+  // Required: refresh re-reads the file and propagates parsing, deletion and symlink failures.
+  // Production: saved source provider + OntologyPreview HTTP handler. Detect cached RDF or unsafe file replacement.
+  writeFileSync(filePath, savedTurtle + "\nex:External ex:knows ex:Alice .");
+  assert.ok((await (await fetch(fileUrl + "graph")).json()).nodes.some((node: any) => node.term === "ex:External"));
+  writeFileSync(filePath, "broken Turtle");
+  assert.equal((await fetch(fileUrl + "graph")).status, 500);
+  await assert.rejects(previewCommand());
+  rmSync(filePath);
+  assert.equal((await fetch(fileUrl + "graph")).status, 500);
+  symlinkSync(oldFile, filePath);
+  assert.equal((await fetch(fileUrl + "graph")).status, 500);
+  rmSync(filePath); writeFileSync(filePath, savedTurtle);
+  await build({ action: "discard", revision: updated.details.revision });
+  await assert.rejects(fetch(draftUrl + "graph"));
+  assert.equal((await fetch(fileUrl + "graph")).status, 200, "discarding a draft preserves saved-file preview");
+  assert.equal(readFileSync(filePath, "utf8"), savedTurtle);
+  assert.equal(readFileSync(oldFile, "utf8"), turtle);
+  assert.equal(readFileSync(configPath, "utf8"), configurationBytes);
+  assert.deepEqual(readdirSync(directory).sort(), ["people.ttl", "teams.ttl"], "preview publishes no files");
+  assert.equal(approvals, 0); assert.equal(widgets.size, 0);
+
+  // Required: approval uses the configured TTL destination; launcher failure and session changes revoke the affected views.
+  // Production: registered save, command and lifecycle handlers. Detect split path settings or orphaned preview services.
+  const toSave = await build({ action: "draft", revision: 0, title: "Approved draft", context: "Synthetic test data", turtle });
+  const approvedPath = join(directory, "approved-draft.ttl");
+  ctx.ui.confirm = async (_title: string, message: string) => { assert.ok(message.includes(approvedPath)); return true; };
+  const published = await build({ action: "save", revision: toSave.details.revision, filename: "approved-draft.ttl" });
+  assert.equal(published.details.path, approvedPath);
+  assert.equal(readFileSync(approvedPath, "utf8"), turtle);
+  await build({ action: "show", revision: toSave.details.revision });
+  const savedDraftUrl = launched;
   launchCode = 1;
   await assert.rejects(menu());
-  await assert.rejects(fetch(currentUrl + "graph"));
-  console.log("ontology browser behavior tests passed: RDF projection, read-only menu/command previews, cancellation, launcher errors and lifecycle revocation");
+  await assert.rejects(fetch(fileUrl + "graph"));
+  assert.equal((await fetch(savedDraftUrl + "graph")).status, 200, "file launcher failure preserves independent draft preview");
+  launchCode = 0;
+  await previewCommand();
+  const reopenedFileUrl = launched;
+  await events.get("session_tree")({}, ctx);
+  await assert.rejects(fetch(reopenedFileUrl + "graph"));
+  await assert.rejects(fetch(savedDraftUrl + "graph"));
+  await events.get("session_shutdown")({}, ctx);
+  console.log("ontology browser behavior tests passed: saved-file selection, configured storage, draft separation, read-only refresh, errors and lifecycle revocation");
 } finally { await preview.close(); rmSync(home, { recursive: true, force: true }); }

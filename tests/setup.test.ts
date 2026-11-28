@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -11,6 +11,7 @@ process.env.MEMORY_DB_PATH = join(home, "untouched.db");
 const { getMemoryConfigPath, getSessionMemoryConfig } = await import("../src/settings/config.ts");
 const { readMemorySetup, configureMemory } = await import("../src/setup/setup.ts");
 const { registerSetupTools } = await import("../src/setup/setup-tools.ts");
+const { resolveOntologyPath } = await import("../src/ontology/ontology-path.ts");
 const path = getMemoryConfigPath();
 const baseline = { recallLimit: 20, recallMode: "normal", jevEnable: false, model: "nimble" };
 try {
@@ -32,7 +33,12 @@ try {
   configureMemory({ ...baseline, recallLimit: 7 });
   assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { ...baseline, recallLimit: 7, ...unrelated });
   const before = readFileSync(path, "utf8");
+  symlinkSync(home, join(home, "linked-ontologies"));
   for (const proposal of [
+    { ...baseline, ontologyPath: "relative" },
+    { ...baseline, ontologyPath: " " },
+    { ...baseline, ontologyPath: path },
+    { ...baseline, ontologyPath: join(home, "linked-ontologies") },
     { ...baseline, MEMORY_DB_PATH: "must-not-save" },
     { ...baseline, apiKey: "must-not-save" },
     { ...baseline, recallMode: "discussion" },
@@ -54,6 +60,15 @@ try {
   assert.ok(!existsSync(join(home, "missing-vault")), "setup does not create or replace an invalid vault");
   assert.ok(readdirSync(join(home, ".pi", "agent", "pi-session-memory")).every(name => !name.endsWith(".pending")));
 
+  // Required: approved setup accepts an independent TTL directory without creating or migrating storage.
+  // Production: configureMemory, runtime configuration validation and resolveOntologyPath.
+  // Detect discarded path settings, Obsidian-dependent defaults, silent invalid-path fallback or early filesystem writes.
+  assert.equal(resolveOntologyPath(), join(home, ".pi", "agent", "pi-session-memory", "knowledge", "ontologies"));
+  const customOntologies = join(home, "custom-ttl");
+  configureMemory({ ...baseline, ontologyPath: customOntologies });
+  assert.equal(resolveOntologyPath(), customOntologies);
+  assert.equal(getSessionMemoryConfig().ontologyPath, customOntologies);
+  assert.equal(existsSync(customOntologies), false);
   const customRoot = join(home, "custom-knowledge");
   const complete = { ...baseline, recallLimit: 12, recallMode: "discussion", consultation: { timeoutMs: 9000 }, knowledgePath: customRoot, jevEnable: true, model: "tev1:4b", jevConnection: { baseURL: "https://service.test/api", manageOllama: false, apiKeyEnv: "TEST_SETUP_SECRET", contextWindow: 8192 } };
   configureMemory(complete);
@@ -62,6 +77,9 @@ try {
   assert.deepEqual(runtime.jevConnection, complete.jevConnection);
   assert.ok(!existsSync(customRoot), "saving does not initialize knowledge storage");
   assert.equal(runtime.knowledgePath, customRoot);
+  assert.equal(runtime.ontologyPath, undefined, "complete replacement removes a custom TTL path");
+  assert.equal(resolveOntologyPath(), join(customRoot, "ontologies"));
+  assert.equal(existsSync(customOntologies), false, "changing paths never initializes or migrates TTL files");
   assert.ok(!process.env.TEST_SETUP_SECRET, "saving neither reads nor writes credentials");
   configureMemory({ ...baseline, consultation: { timeoutMs: 9000 } });
   assert.equal(getSessionMemoryConfig().knowledgePath, undefined, "complete replacement can remove the custom root without changing the timeout");

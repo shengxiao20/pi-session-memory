@@ -45,6 +45,8 @@ export interface SessionMemoryConfig {
   jevConnection: JevConnectionConfig;
   /** Complete absolute OKF root, independent of consultation; omitted values use the default root. */
   knowledgePath?: string;
+  /** Absolute TTL directory; omitted values use knowledgePath/ontologies. */
+  ontologyPath?: string;
 }
 
 type StoredConfig = Pick<SessionMemoryConfig, "recallLimit"> & Partial<Omit<SessionMemoryConfig, "recallLimit">>;
@@ -60,8 +62,8 @@ export function getSessionMemoryConfig(): SessionMemoryConfig {
 
 /** Validate proposed setup settings with the same rules used by every runtime reader. */
 export function validateMemoryConfig(value: unknown, path = getMemoryConfigPath()): SessionMemoryConfig {
-  if (!_isConfig(value)) throw new Error(`Invalid pi-session-memory configuration at ${path}: recallMode must be discussion, normal or choice (default choice); enableDiscussion is no longer supported: remove it through Edit configuration or approved setup; discussion mode requires consultation with positive integer timeoutMs and optional non-negative safe integer turnThreshold; knowledgePath must be a non-empty absolute path when provided; obsidianExportEnabled, obsidianVaultPath and consultation.knowledgePath are no longer supported: replace them with knowledgePath through Edit configuration or approved setup; enableEnv is no longer supported; recallLimit must be a positive integer; jevEnable must be a boolean when provided; model must be a non-empty string when provided; jevConnection requires an HTTP(S) baseURL without credentials, query, hash or a full systemone endpoint, and boolean manageOllama; apiKeyEnv must be an environment variable name and contextWindow a positive integer when provided; unmanaged connections require explicit model, apiKeyEnv and contextWindow; managed Ollama requires a local HTTP root URL.`);
-  return { recallMode: value.recallMode ?? DEFAULT_RECALL_MODE, ...(value.consultation ? { consultation: value.consultation } : {}), recallLimit: value.recallLimit, jevEnable: value.jevEnable ?? false, model: value.model ?? "nimble", jevConnection: value.jevConnection ?? { ...DEFAULT_JEV_CONNECTION }, knowledgePath: value.knowledgePath };
+  if (!_isConfig(value)) throw new Error(`Invalid pi-session-memory configuration at ${path}: recallMode must be discussion, normal or choice (default choice); enableDiscussion is no longer supported: remove it through Edit configuration or approved setup; discussion mode requires consultation with positive integer timeoutMs and optional non-negative safe integer turnThreshold; knowledgePath and ontologyPath must be non-empty absolute paths when provided; obsidianExportEnabled, obsidianVaultPath and consultation.knowledgePath are no longer supported: replace them with knowledgePath through Edit configuration or approved setup; enableEnv is no longer supported; recallLimit must be a positive integer; jevEnable must be a boolean when provided; model must be a non-empty string when provided; jevConnection requires an HTTP(S) baseURL without credentials, query, hash or a full systemone endpoint, and boolean manageOllama; apiKeyEnv must be an environment variable name and contextWindow a positive integer when provided; unmanaged connections require explicit model, apiKeyEnv and contextWindow; managed Ollama requires a local HTTP root URL.`);
+  return { recallMode: value.recallMode ?? DEFAULT_RECALL_MODE, ...(value.consultation ? { consultation: value.consultation } : {}), recallLimit: value.recallLimit, jevEnable: value.jevEnable ?? false, model: value.model ?? "nimble", jevConnection: value.jevConnection ?? { ...DEFAULT_JEV_CONNECTION }, knowledgePath: value.knowledgePath, ...(value.ontologyPath === undefined ? {} : { ontologyPath: value.ontologyPath }) };
 }
 
 /** Read the required global recall result limit from Pi's extension configuration directory. */
@@ -83,7 +85,8 @@ function _isConfig(value: unknown): value is StoredConfig {
     && (value.jevConnection === undefined || (_isConnection(value.jevConnection) && (value.jevConnection.manageOllama || _isNonEmptyString(value.model))))
     && !("obsidianExportEnabled" in value)
     && !("obsidianVaultPath" in value)
-    && (value.knowledgePath === undefined || (_isNonEmptyString(value.knowledgePath) && isAbsolute(value.knowledgePath)));
+    && (value.knowledgePath === undefined || (_isNonEmptyString(value.knowledgePath) && isAbsolute(value.knowledgePath)))
+    && (value.ontologyPath === undefined || (_isNonEmptyString(value.ontologyPath) && isAbsolute(value.ontologyPath)));
 }
 
 /** Read consultation settings for discussion or choice; normal cannot open consultants. */

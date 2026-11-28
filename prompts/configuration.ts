@@ -43,6 +43,16 @@ export const CONFIG_FIELD_HELP = {
       "and Discussion. No consultation timeout is required. " +
       "Blank removes the custom path and selects the default root.",
   },
+  ontologyPath: {
+    label: "TTL ontology directory",
+    requirement: "optional",
+    description:
+      "Complete absolute directory for TTL saves, searches and previews. " +
+      "Blank uses knowledgePath/ontologies. With the default knowledge root, " +
+      "this is ~/.pi/agent/pi-session-memory/knowledge/ontologies. " +
+      "Changing this setting leaves existing files in place.",
+    defaultLabel: "<knowledgePath>/ontologies",
+  },
   jevEnable: {
     label: "Jev relevance filtering",
     requirement: "optional",

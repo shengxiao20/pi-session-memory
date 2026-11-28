@@ -23,6 +23,7 @@ export const CONFIG_FIELDS: readonly ConfigField[] = [
   { key: "consultation.timeoutMs", kind: "integer", ...CONFIG_FIELD_HELP["consultation.timeoutMs"], defaultValue: 120000, minimum: 1 },
   { key: "consultation.turnThreshold", kind: "integer", ...CONFIG_FIELD_HELP["consultation.turnThreshold"](DISCUSSION_TURN_THRESHOLD_ENV), defaultValue: DEFAULT_DISCUSSION_TURN_THRESHOLD, minimum: 0 },
   { key: "knowledgePath", kind: "string", ...CONFIG_FIELD_HELP.knowledgePath, defaultLabel: join(homedir(), ".pi", "agent", "pi-session-memory", "knowledge") },
+  { key: "ontologyPath", kind: "string", ...CONFIG_FIELD_HELP.ontologyPath },
   { key: "jevEnable", kind: "boolean", ...CONFIG_FIELD_HELP.jevEnable, defaultValue: false },
   { key: "model", kind: "string", ...CONFIG_FIELD_HELP.model, defaultValue: "nimble", requiredWhen: { key: "jevConnection.manageOllama", value: false } },
   { key: "jevConnection.baseURL", kind: "string", ...CONFIG_FIELD_HELP["jevConnection.baseURL"], defaultValue: DEFAULT_JEV_CONNECTION.baseURL, defaultLabel: DEFAULT_JEV_CONNECTION.baseURL },

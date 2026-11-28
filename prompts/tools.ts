@@ -92,8 +92,8 @@ export const TOOL_PROMPTS = {
       "objects. Supported settings are a complete replacement; " +
       "omitted optional settings are removed. Preserve unrelated " +
       "top-level existing keys automatically; do not supply " +
-      "unsupported keys. Validate the runtime schema and knowledge " +
-      "directory before atomic file replacement. Return the " +
+      "unsupported keys. Validate the runtime schema and storage " +
+      "directories before atomic file replacement. Return the " +
       "saved path and settings. Do not store credentials or " +
       "environment-only options. This save does not run history " +
       "operations or service checks. Errors are raised; no retry or " +

@@ -7,6 +7,7 @@ const home = mkdtempSync(join(tmpdir(), "pi-config-editor-"));
 process.env.HOME = home; process.env.USERPROFILE = home;
 process.env.MEMORY_DB_PATH = join(home, "untouched.db");
 const { editMemoryConfiguration } = await import("../src/setup/config-editor.ts");
+const { resolveOntologyPath } = await import("../src/ontology/ontology-path.ts");
 const { CONFIG_FIELDS, completeConfigDraft, createConfigDraft, parseConfigFieldValue, setConfigFieldValue } = await import("../src/setup/config-fields.ts");
 const { configureMemory } = await import("../src/setup/setup.ts");
 const { DISCUSSION_TURN_THRESHOLD_ENV, getDiscussionTurnThreshold, getMemoryConfigPath } = await import("../src/settings/config.ts");
@@ -75,6 +76,26 @@ try {
     await _edit([select("field:recallMode"), select(mode), select()]);
     assert.equal(JSON.parse(readFileSync(path, "utf8")).recallMode, mode);
   }
+  // Required: the direct editor saves and removes the TTL path, while Esc and invalid input preserve settings and files.
+  // Production: editMemoryConfiguration, configureMemory and resolveOntologyPath.
+  // Detect an inaccessible field, ignored submitted directory, early writes or silent path fallback.
+  _reset();
+  const originalConfig = readFileSync(path, "utf8");
+  await _edit([select("field:ontologyPath"), input(), select()]);
+  assert.equal(readFileSync(path, "utf8"), originalConfig);
+  const ttlDirectory = join(home, "independent-ttl");
+  await _edit([select("field:ontologyPath"), input(ttlDirectory), select()]);
+  assert.equal(resolveOntologyPath(), ttlDirectory);
+  assert.equal(existsSync(ttlDirectory), false, "configuration saving never creates TTL storage");
+  assert.deepEqual(JSON.parse(readFileSync(path, "utf8")).customLegacySetting, baseline.customLegacySetting);
+  const savedPathConfig = readFileSync(path, "utf8");
+  await assert.rejects(_edit([select("field:ontologyPath"), input("relative")]));
+  await assert.rejects(_edit([select("field:ontologyPath"), input(path)]));
+  assert.equal(readFileSync(path, "utf8"), savedPathConfig);
+  mkdirSync(ttlDirectory); writeFileSync(join(ttlDirectory, "people.ttl"), "user-owned bytes");
+  await _edit([select("field:ontologyPath"), input(""), select()]);
+  assert.equal(resolveOntologyPath(), join(baseline.knowledgePath, "ontologies"));
+  assert.equal(readFileSync(join(ttlDirectory, "people.ttl"), "utf8"), "user-owned bytes", "resetting a path leaves saved files in place");
   _reset();
   const legacy = { ...baseline, enableDiscussion: true }; delete (legacy as any).recallMode;
   writeFileSync(path, JSON.stringify(legacy));

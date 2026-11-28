@@ -10,4 +10,5 @@ export const setupConfigurationSchema = Type.Object({
   jevEnable: Type.Optional(Type.Boolean()), model: Type.Optional(Type.String({ minLength: 1 })),
   jevConnection: Type.Optional(Type.Object({ baseURL: Type.String({ minLength: 1 }), manageOllama: Type.Boolean(), apiKeyEnv: Type.Optional(Type.String({ minLength: 1 })), contextWindow: Type.Optional(Type.Integer({ minimum: 1 })) }, { additionalProperties: false })),
   knowledgePath: Type.Optional(Type.String({ minLength: 1 })),
+  ontologyPath: Type.Optional(Type.String({ minLength: 1 })),
 }, { additionalProperties: false });
