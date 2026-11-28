@@ -348,7 +348,8 @@ export const TOOL_PROMPTS = {
 >;
 
 export const COMMAND_DESCRIPTION =
-  "Open direct configuration editing, guided setup, read-only " +
+  "Open ontology search and browser preview, direct configuration " +
+  "editing, guided setup, read-only " +
   "database session management, workspace usage from raw JSONL, " +
   "session deletion by turn count, Pi history import, or " +
   "indexed-tool-turn cleanup. Workspace usage groups sessions " +

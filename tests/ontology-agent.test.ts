@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// Required behavior: the real Pi command/tool loop gives ontology evidence to the agent,
-// displays intermediate results and keeps read-only querying separate from publication.
+// Required behavior: the menu passes a natural-language question through the real Pi tool loop,
+// cancellation starts no agent turn, and read-only evidence stays separate from publication.
 // Production: full extension, Pi AgentSession, search_ontology and MemoryContext.
 // Only the external model and native UI boundaries are substituted.
 const home = mkdtempSync(join(tmpdir(), "pi-ontology-agent-"));
@@ -57,12 +57,18 @@ const resources = new DefaultResourceLoader({ cwd: home, agentDir: join(home, ".
 await resources.reload();
 const { session } = await createAgentSession({ cwd: home, model, modelRuntime: runtime, sessionManager: manager, resourceLoader: resources, settingsManager: settings, tools: ["search_ontology"], thinkingLevel: "off" });
 try {
-  await session.bindExtensions({ mode: "tui", onError(error) { throw new Error(JSON.stringify(error)); }, uiContext: { notify() {}, setWidget() {} } as any });
+  let input: string | undefined;
+  await session.bindExtensions({ mode: "tui", onError(error) { throw new Error(JSON.stringify(error)); }, uiContext: {
+    notify() {}, setWidget() {}, async select() { return "Search ontology"; }, async input() { return input; },
+  } as any });
+  await session.prompt("/pi-session-memory");
+  assert.equal(step, 0, "cancelling the question must start no model request");
+  input = question;
   const ended = new Promise<void>((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error("Ontology command failed to complete an agent turn")), 5000);
     session.subscribe(event => { if (event.type === "agent_settled") { clearTimeout(timeout); resolve(); } });
   });
-  await session.prompt(`/search-ontology ${question}`);
+  await session.prompt("/pi-session-memory");
   await ended;
   assert.ok(contexts[0].messages.some((message: any) => JSON.stringify(message).includes(question)), "the natural-language question must reach the model");
   assert.equal(step, 3);
@@ -77,5 +83,5 @@ try {
   assert.equal(readFileSync(join(root, "ontologies", "people.ttl"), "utf8"), turtle);
   assert.deepEqual(readdirSync(root), ["ontologies"]);
   assert.equal(existsSync(join(root, "meetings")), false);
-  console.log("ontology agent integration passed: natural-language command, vocabulary-derived queries, real evidence injection and read-only answer flow");
+  console.log("ontology agent integration passed: menu query, cancellation, vocabulary-derived queries, real evidence injection and read-only answer flow");
 } finally { session.dispose(); rmSync(home, { recursive: true, force: true }); }

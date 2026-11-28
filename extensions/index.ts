@@ -12,7 +12,7 @@ import { MemoryOutput, OKF_OUTPUT_NOTICE } from "../src/presentation/memory-outp
 import { deleteSessionsByTurnCount, SESSION_DELETION_LABEL, showDatabaseSessionManagement } from "../src/presentation/database-session-management.ts";
 import { MemoryContext, withMemoryContext } from "../src/presentation/memory-context.ts";
 import { registerMemoryKnowledgeTools } from "../src/knowledge/memory-knowledge-tools.ts";
-import { registerOntologyTools } from "../src/ontology/ontology-tools.ts";
+import { registerOntologyTools, type OntologyCommands } from "../src/ontology/ontology-tools.ts";
 import { registerSetupTools } from "../src/setup/setup-tools.ts";
 import { editMemoryConfiguration } from "../src/setup/config-editor.ts";
 import { SETUP_REQUEST } from "../src/setup/setup.ts";
@@ -75,13 +75,13 @@ export function registerMemoryExtension(pi: ExtensionAPI, consultationRuntime: C
   registerConsultationTools(registerTool, consultationRuntime, consultationPresentation, output);
   registerSetupTools((tool) => pi.registerTool(withMemoryContext(tool, memory)));
   registerMemoryKnowledgeTools(registerTool, output);
-  registerOntologyTools(pi, (tool) => pi.registerTool(withMemoryContext(tool, memory)));
+  const ontology = registerOntologyTools(pi, (tool) => pi.registerTool(withMemoryContext(tool, memory)));
 
   pi.registerCommand("pi-session-memory", {
     description: COMMAND_DESCRIPTION,
     handler: async (args, ctx) => {
       if (args.trim()) throw new Error("/pi-session-memory accepts no arguments");
-      await _openSessionMemoryMenu(pi, ctx);
+      await _openSessionMemoryMenu(pi, ctx, ontology);
     },
   });
 
@@ -203,13 +203,15 @@ const SESSION_MEMORY_ACTIONS = {
   edit: "Edit configuration",
   database: "Database session management",
   workspaceUsage: WORKSPACE_USAGE_LABEL,
+  searchOntology: "Search ontology",
+  previewOntology: "Preview ontology",
   deleteSessions: SESSION_DELETION_LABEL,
   clean: "Clean indexed tool turns",
   backfill: "Import history",
 } as const;
 
 /** Open the operations that users can start directly from the command menu. */
-async function _openSessionMemoryMenu(pi: ExtensionAPI, ctx: ExtensionCommandContext): Promise<void> {
+async function _openSessionMemoryMenu(pi: ExtensionAPI, ctx: ExtensionCommandContext, ontology: OntologyCommands): Promise<void> {
   const selection = await ctx.ui.select("pi-session-memory", Object.values(SESSION_MEMORY_ACTIONS));
   if (!selection) return;
   if (selection === SESSION_MEMORY_ACTIONS.edit) {
@@ -226,6 +228,14 @@ async function _openSessionMemoryMenu(pi: ExtensionAPI, ctx: ExtensionCommandCon
   }
   if (selection === SESSION_MEMORY_ACTIONS.workspaceUsage) {
     await showWorkspaceUsage(ctx, getWorkspaceUsage);
+    return;
+  }
+  if (selection === SESSION_MEMORY_ACTIONS.searchOntology) {
+    await ontology.search("", ctx);
+    return;
+  }
+  if (selection === SESSION_MEMORY_ACTIONS.previewOntology) {
+    await ontology.preview("", ctx);
     return;
   }
   if (selection === SESSION_MEMORY_ACTIONS.deleteSessions) {

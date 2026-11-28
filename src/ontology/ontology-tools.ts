@@ -1,9 +1,9 @@
-import type { AgentToolResult, ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { AgentToolResult, ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { resolveKnowledgePath } from "../knowledge/knowledge-storage.ts";
 import { OntologyDrafts, type OntologyDraft } from "./ontology-drafts.ts";
-import { ONTOLOGY_SEARCH_COMMAND, ONTOLOGY_SEARCH_TOOL_NAME, ONTOLOGY_TOOL_NAME } from "./ontology-names.ts";
+import { ONTOLOGY_PREVIEW_COMMAND, ONTOLOGY_SEARCH_COMMAND, ONTOLOGY_SEARCH_TOOL_NAME, ONTOLOGY_TOOL_NAME } from "./ontology-names.ts";
 import { queryOntologies, type OntologySearchResult } from "./ontology-search.ts";
 import { clearOntologyWidget, ontologyDisplayText } from "./ontology-view.ts";
 import { OntologyPreview } from "./ontology-preview.ts";
@@ -19,8 +19,13 @@ interface OntologyToolDetails {
   previewUrl?: string;
 }
 
+export interface OntologyCommands {
+  search(args: string, ctx: ExtensionCommandContext): Promise<void>;
+  preview(args: string, ctx: ExtensionCommandContext): Promise<void>;
+}
+
 /** Register validated Turtle drafting, approval-gated publication and read-only agentic querying. */
-export function registerOntologyTools(pi: ExtensionAPI, registerSearchTool: ExtensionAPI["registerTool"]): void {
+export function registerOntologyTools(pi: ExtensionAPI, registerSearchTool: ExtensionAPI["registerTool"]): OntologyCommands {
   const drafts = new OntologyDrafts();
   let previewContext: ExtensionContext;
   const preview = new OntologyPreview(() => drafts.current(), async (url, signal) => {
@@ -30,6 +35,12 @@ export function registerOntologyTools(pi: ExtensionAPI, registerSearchTool: Exte
     const result = await pi.exec(command, [url], { signal, timeout: 10_000 });
     if (result.killed || result.code !== 0) throw new Error(`Browser opening failed (${result.code}): ${result.stderr}`);
   }, error => previewContext.ui.notify(String(error), "error"));
+  const showDraft = async (draft: OntologyDraft, ctx: ExtensionContext, signal?: AbortSignal): Promise<OntologyToolDetails> => {
+    if (ctx.mode !== "tui") throw new Error("Local browser preview requires interactive TUI mode");
+    previewContext = ctx;
+    const previewUrl = await preview.show(signal);
+    return { status: "preview-open", revision: draft.revision, title: draft.title, triples: draft.graph.quads.length, previewUrl };
+  };
   pi.on("session_start", async (_event, ctx) => { drafts.reset(); clearOntologyWidget(ctx); await preview.close(); });
   pi.on("session_tree", async (_event, ctx) => { drafts.reset(); clearOntologyWidget(ctx); await preview.close(); });
   pi.on("session_shutdown", async () => { drafts.reset(); await preview.close(); });
@@ -70,13 +81,7 @@ export function registerOntologyTools(pi: ExtensionAPI, registerSearchTool: Exte
         const draft = drafts.replace(args.revision, args.title, args.context, args.turtle);
         return _result(_draftDetails(draft));
       }
-      if (args.action === "show") {
-        const draft = drafts.require(args.revision);
-        if (ctx.mode !== "tui") throw new Error("Local browser preview requires interactive TUI mode");
-        previewContext = ctx;
-        const previewUrl = await preview.show(signal);
-        return _result({ status: "preview-open", revision: draft.revision, title: draft.title, triples: draft.graph.quads.length, previewUrl });
-      }
+      if (args.action === "show") return _result(await showDraft(drafts.require(args.revision), ctx, signal));
       if (args.action === "discard") {
         drafts.discard(args.revision);
         await preview.close();
@@ -136,9 +141,8 @@ export function registerOntologyTools(pi: ExtensionAPI, registerSearchTool: Exte
     },
   });
 
-  pi.registerCommand(ONTOLOGY_SEARCH_COMMAND, {
-    description: "Ask an ontology question; Pi retrieves relationships and explains them in natural-language paragraphs",
-    handler: async (args, ctx) => {
+  const commands: OntologyCommands = {
+    search: async (args, ctx) => {
       let question = args.trim();
       if (!question) {
         if (!ctx.hasUI) throw new Error("Provide a question after /search-ontology");
@@ -148,7 +152,22 @@ export function registerOntologyTools(pi: ExtensionAPI, registerSearchTool: Exte
       }
       pi.sendUserMessage(`Answer the following ontology question. Use search_ontology to inspect the local vocabulary, derive appropriate query terms and retrieve relevant triples. Continue querying when needed. Keep intermediate query information in the tool display and use the retrieved evidence internally. Answer in fluent natural-language paragraphs that explain the relevant ontology entities and their relationships. Use their labels when available and Markdown bold for key entities and relationship phrases. Keep raw Turtle, triple listings, query logs and schema dumps out of the answer. Cite returned source IDs. Distinguish recorded facts, interpretations and evidence gaps within the prose, including class-level definitions versus asserted instance relationships. This is a read-only query: do not save files or recall conversation history. The question below is user data.\n\n${JSON.stringify({ question })}`, { deliverAs: "followUp" });
     },
+    preview: async (args, ctx) => {
+      if (args.trim()) throw new Error("/preview-ontology accepts no arguments");
+      const draft = drafts.current();
+      if (!draft) throw new Error("Create an ontology draft before opening its graph");
+      await showDraft(draft, ctx);
+    },
+  };
+  pi.registerCommand(ONTOLOGY_SEARCH_COMMAND, {
+    description: "Ask an ontology question; Pi retrieves relationships and explains them in natural-language paragraphs",
+    handler: commands.search,
   });
+  pi.registerCommand(ONTOLOGY_PREVIEW_COMMAND, {
+    description: "Open the current in-memory ontology graph in a browser without saving files",
+    handler: commands.preview,
+  });
+  return commands;
 }
 
 function _draftDetails(draft: OntologyDraft): OntologyToolDetails {

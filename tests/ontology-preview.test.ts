@@ -145,5 +145,53 @@ try {
   await assert.rejects(fetch(launched + "graph"));
   assert.ok(events.get("context")({ messages: [] }).messages.length, "closing a preview preserves the current ontology draft");
   await events.get("session_shutdown")({}, ctx);
-  console.log("ontology browser behavior tests passed: RDF projection, view controls, read-only access, launcher errors and lifecycle revocation");
+
+  // Required: menu and slash preview open the current draft without agent requests, approval or publication.
+  // Production: full extension command dispatch + draft handlers + actual preview HTTP service.
+  // Detect broken menu wiring, stale graphs, side effects, or swallowed missing-draft/launcher errors.
+  const commands = new Map<string, any>();
+  let selection: string | undefined = "Preview ontology";
+  let launchCode = 0;
+  launched = "";
+  (await import("../extensions/index.ts")).default({
+    ...pi,
+    on() {},
+    registerCommand(name: string, command: any) { commands.set(name, command); },
+    sendUserMessage() { throw new Error("Preview must not request an agent turn"); },
+    async exec(_command: string, args: string[]) {
+      launched = args[0];
+      return { code: launchCode, killed: false, stdout: "", stderr: "Launcher failed" };
+    },
+  } as unknown as ExtensionAPI);
+  ctx.ui.select = async () => selection;
+  const menu = () => commands.get("pi-session-memory").handler("", ctx);
+  const previewCommand = (args = "") => commands.get("preview-ontology").handler(args, ctx);
+  const build = (args: Record<string, unknown>) => tools.get("build_ontology").execute("menu", args, undefined, undefined, ctx);
+  await assert.rejects(menu());
+  assert.equal(launched, "", "a missing draft must prevent browser launch");
+  const menuDraft = await build({ action: "draft", revision: 0, title: "People", context: "Synthetic test data", turtle });
+  selection = undefined;
+  await menu();
+  assert.equal(launched, "", "cancelling the menu must prevent browser launch");
+  selection = "Preview ontology";
+  await menu();
+  const initialGraph = await (await fetch(launched + "graph")).json();
+  assert.equal(initialGraph.revision, menuDraft.details.revision);
+  assert.equal(initialGraph.title, "People");
+  const updated = await build({ action: "draft", revision: menuDraft.details.revision, title: "Updated people", context: "Synthetic test data",
+    turtle: turtle + "\nex:Carol ex:knows ex:Alice ." });
+  await previewCommand();
+  const currentGraph = await (await fetch(launched + "graph")).json();
+  assert.equal(currentGraph.revision, updated.details.revision);
+  assert.equal(currentGraph.title, "Updated people");
+  assert.ok(currentGraph.nodes.some((node: any) => node.term === "ex:Carol"), "the preview must read the current RDF graph");
+  await assert.rejects(previewCommand("unexpected"));
+  assert.equal(approvals, 0);
+  assert.equal(widgets.size, 0);
+  assert.equal(existsSync(join(home, ".pi")), false);
+  const currentUrl = launched;
+  launchCode = 1;
+  await assert.rejects(menu());
+  await assert.rejects(fetch(currentUrl + "graph"));
+  console.log("ontology browser behavior tests passed: RDF projection, read-only menu/command previews, cancellation, launcher errors and lifecycle revocation");
 } finally { await preview.close(); rmSync(home, { recursive: true, force: true }); }
