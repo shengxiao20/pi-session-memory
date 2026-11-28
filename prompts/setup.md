@@ -1,260 +1,190 @@
 # Set up pi-session-memory
 
-## When to use this guide
+Use `setup_memory` for plugin usage or configuration. Its result includes this
+guide, raw settings, their path, and field metadata. Setup covers configuration.
+History operations and service checks are separate tasks.
 
-Use `setup_memory` when the user asks how this plugin works, how to use it, or
-asks to run setup. The agent starts this guide with `setup_memory`. Its result
-also includes field metadata with defaults and required conditions. The
-`/pi-session-memory` command provides direct configuration editing, guided
-setup, Pi history import, and indexed-tool-turn cleanup actions. This guide is
-for configuration, not historical review. Do not call inspect, recall,
-consultation, migration, import or cleanup tools during configuration setup.
-After a successful guided setup save, offer the separate optional import step
-below. General usage questions and direct field editing do not offer import.
+## Direct editing
 
-## Direct configuration editor
+Select **Edit configuration** from `/pi-session-memory`. Each field shows its
+current value, requirement and default. Enter saves a valid field immediately;
+Esc keeps it unchanged or leaves the menu. Earlier submissions remain saved.
+Blank input selects the displayed default or unsets an optional value. Invalid
+input leaves that field unchanged.
 
-Users can select **Edit configuration** from `/pi-session-memory` without asking
-the Agent to run setup. The editor lists 11 JSON variables with aligned
-`(optional)` or `(required)` and `(now: value)` metadata. Rows show saved
-values. Unset fields show their default value or default description. Nested
-variables are indented. Select a field to see its current value and detailed
-conditions. Enter a value or choose a boolean to save immediately. There are no
-Save or Cancel actions and no extra confirmation. Esc keeps a field unchanged or
-leaves the menu. Previously submitted values remain saved. Blank input uses the
-default shown in the field dialog. Optional fields without literal defaults
-become unset. Invalid values raise errors and do not save that edit. Unchanged
-fields retain their current values; unset defaults initialize on submission. Set
-connection details before disabling local management. `knowledgePath` specifies
-the complete OKF root. Saving a path does not move existing knowledge. The
-values `20` and `120000` are editor proposals, not runtime defaults, for
-`recallLimit` and `consultation.timeoutMs`. The editor does not modify shell
-variables or read credentials. Editing never starts services, imports history,
-or performs consultation. Restart Pi for startup checks.
+Set connection details before disabling local Ollama management. Path changes
+leave existing files in place. The editor proposals `20` and `120000` are not
+runtime defaults. Restart Pi to rerun startup service checks.
 
-## Interaction rules
+## Agent-assisted setup
 
-These rules apply to Agent-assisted setup, not the direct editor. Agent saving
-still requires final approval.
-
-1. Explain the plugin briefly: it indexes local Pi history. Explicit historical
-   review inspects relevant saved OKF directory branches and meeting metadata
-   first. No clear match starts transcript search, with optional relevance
-   filtering or private historical-session consultation.
-2. Read the current configuration returned by `setup_memory`. Show its path. If
-   it is missing, explain that setup can create it after approval. Never create
-   it merely because this guide was opened.
-3. Ask **one question per assistant reply**, in the numbered order below. Wait
-   for each answer. Use the user's language. Do not present a questionnaire or
-   ask several subquestions together.
-4. Explain each feature before asking whether to enable it. Show the existing
-   setting when available. Preserve settings the user does not change.
-5. Skip a disabled feature's detail questions, but explain which optional
-   parameters it supports. Do not assume that an omitted answer means yes.
-   Proposed values are suggestions, not saved defaults.
-6. The user can stop at any point. Cancellation does not write anything. A
-   general usage question does not authorize configuration changes. Ask whether
-   the user wants to continue with configuration.
-7. Never ask for API keys, certificates or secret values. Ask only for an
-   environment variable name when needed.
-8. After all relevant answers, show the proposed JSON changes and the exact
-   configuration path. Ask one final question: **Save these settings?**
-9. After explicit approval, call `configure_memory` with the complete proposed
-   supported settings. Do not ask the user to edit the file manually. Include
-   every supported setting the user keeps, including complete nested objects.
-   Supported settings are a complete replacement; omitted optional settings are
-   removed. The tool retains unrelated top-level keys automatically; do not
-   supply them as new settings. Do not claim success if the tool raises an
-   error.
-10. Do not start Ollama, pull models, contact a remote endpoint or run history
-    operations during setup. No retry or fallback is allowed. Settings do not
-    prove service readiness.
+1. Explain the plugin and show the returned configuration path. Missing
+   configuration can be created after approval.
+2. Ask one question per reply, in the order below. Use the user's language and
+   wait for each answer. Explain each optional feature before asking.
+3. Show existing values and preserve settings the user keeps. For disabled
+   features, explain optional parameters and skip their detail questions.
+4. Ask for environment variable names, never secret values.
+5. Show the complete proposed settings and JSON diff. Ask for final save
+   approval, then call `configure_memory` with all supported settings to keep,
+   including complete nested objects. Omitted optional settings are removed;
+   unrelated top-level keys are retained automatically.
+6. Report errors. Cancellation or a usage question leaves settings unchanged. A
+   saved configuration alone does not establish service readiness.
 
 ## Questions, in order
 
 ### 1. Start configuration
 
-Explain the Agent tools for saved OKF reading, storage statistics, full Pi
-import, backed-up SQLite cleanup, transcript conclusion saving, and consultation
-control. The command menu directly exposes configuration editing, guided setup,
-import, and cleanup. Transcript review remains an Agent workflow. Each
-destructive or state-changing operation requires a separate explicit request.
-Ask: **Would you like to configure the plugin now?** If no, answer usage
-questions without writing configuration.
+The plugin indexes local Pi history. Explicit historical review first inspects
+saved OKF knowledge, then retrieves transcripts or consults historical sessions
+when new evidence is needed. Both routes save draft conclusions with evidence.
+
+`/pi-session-memory` provides editing, guided setup, history import, SQLite
+cleanup, ontology search and preview, and session/usage views. Agent tools also
+read saved knowledge, report index totals and control historical consultation.
+Import, deletion and cleanup require separate requests.
+
+Ask: **Would you like to configure the plugin now?** If declined, answer usage
+questions without changing settings.
 
 ### 2. Retrieval limit
 
-`recallLimit` is a required positive integer. It caps each global/project
-retrieval stage before final deduplication. Two stages can return up to twice
-this limit; removed duplicates are not refilled. Show the existing value. For a
-new configuration, suggest 20 and ask for approval. Ask: **How many candidate
-turns should each retrieval stage keep?**
+`recallLimit` is a required positive integer. It caps each global/project stage
+before deduplication. Together, stages can return up to twice this limit;
+removed duplicates are not refilled. Show the current value, or propose `20`.
 
-### 3. Recall delivery and historical-session consultation
+Ask: **How many candidate turns should each retrieval stage keep?**
 
-`recallMode` controls explicit historical recall through `recall_memory`:
+### 3. Recall mode and consultation
 
-- `normal` returns transcript evidence without opening historical agents.
+`recallMode` controls explicit historical review:
+
+- `normal` returns transcript evidence.
 - `discussion` consults user-confirmed historical Pi sessions.
-- `choice` asks after each completed global/project search. It is the default.
+- `choice`, the default, asks through a terminal menu after each search.
 
-The native terminal menu shows returned-turn counts and both routes. The choice
-applies only to that call; it does not change configuration. Esc cancels without
-returning evidence or opening agents. Non-interactive use must select `normal`
-or `discussion` in configuration. `fetch_session` stays a precise transcript
-extension and does not show this menu. Both evidence routes save draft OKF.
+A per-call choice leaves configuration unchanged. Esc cancels that recall.
+Non-interactive use needs `normal` or `discussion`. Discussion uses in-memory
+session copies and preserves original JSONL. Agreement provides evidence rather
+than verification.
 
-The old `enableDiscussion` key is no longer supported. Runtime reads reject it.
-An approved configuration save removes it and uses the proposed `recallMode`.
-There is no automatic boolean conversion or configuration write.
+Ask: **Which recall mode should be used: choice, normal, or discussion?**
 
-Ask: **Which recall mode should be used: choice, normal, or discussion?** For
-`choice` or `discussion`, ask next: **What timeout should each consultation
+For `choice` or `discussion`, ask next: **What timeout should each consultation
 request use, in milliseconds?** `consultation.timeoutMs` must be positive. It
-applies to the initial question and each follow-up. There is no runtime timeout
-default. Suggest 120000 only when no value exists; obtain approval. `discussion`
-requires consultation settings. `choice` can leave them absent, but selecting
-Discussion then raises an explicit error, not a normal fallback.
+covers initial questions and follow-ups. There is no runtime default; propose
+`120000` when unset. `discussion` requires consultation settings. `choice` can
+omit them, but choosing Discussion then raises an error. Preserve existing
+consultation settings in `normal` unless the user requests changes.
 
-After a timeout answer, ask next: **What unique returned-turn threshold should
-Discussion use?** `consultation.turnThreshold` defaults to `5` and accepts a
-non-negative safe integer. A session needs strictly more unique returned turns,
-after optional Jev filtering and deduplication. `0` admits one returned turn.
-The environment override `PI_SESSION_MEMORY_DISCUSSION_TURN_THRESHOLD` takes
-priority. It requires canonical decimal notation without whitespace or leading
-zeros, except `0`. Invalid values raise errors. Keep existing consultation
-settings in `normal` mode unless the user requests a change. Any consultation
-object still requires a positive timeout.
+Then ask: **What unique returned-turn threshold should Discussion use?**
+`consultation.turnThreshold` defaults to `5`. A session must exceed it after Jev
+filtering and deduplication. Use a non-negative safe integer; `0` admits one
+hit. `PI_SESSION_MEMORY_DISCUSSION_TURN_THRESHOLD` overrides this value.
 
-All eligible sessions start selected in the participant checklist. There is no
-session-count cap. The user confirms participants before agents open. Agents run
-in memory and never modify original JSONL. Main-agent permissions stay
-unchanged. Agreement is not verification. No eligible participants or a
-cancelled checklist produces no consultation answers, not a transcript fallback.
+Eligible sessions start selected, with no session-count cap. The user confirms
+participants before consultation. If none exceed the threshold, that call uses
+normal with the same evidence. Cancellation and errors do not trigger this
+fallback.
 
 ### 4. Optional relevance filtering
 
-`jevEnable` enables System One relevance filtering of candidate transcript
-fragments. When off, retrieval uses literal matching and ranking without this
-model. Explain its optional `model` and `jevConnection` settings even if
-filtering stays off. Ask: **Enable Jev relevance filtering?** If enabled, ask
-the following questions one at a time:
+`jevEnable` enables Jev filtering of retrieved transcript segments using a
+System One decision model. When disabled, search uses literal matching and
+ranking. Explain optional `model` and `jevConnection` settings even when off,
+and preserve existing values unless the user changes them.
 
-1. **Should this plugin manage local Ollama, or use an already managed
-   local/remote service?** `jevConnection.manageOllama: true` permits local
-   startup, model pull and inspection during normal operation. `false` does not
-   manage the service.
-2. **Which model should filter results?** `model` accepts a non-empty System One
-   model name. Examples: `nimble`, `tev1:4b`, `tev1:0.8b`. The legacy default is
-   `nimble`; unmanaged service configuration requires an explicit model.
-3. **What API root should the service use?** `jevConnection.baseURL` excludes
-   credentials, query, hash and the full systemone endpoint. Managed Ollama
-   requires a local HTTP root, such as `http://127.0.0.1:11434`. Unmanaged
-   connections accept an HTTP(S) API root. The SDK appends `/v1/systemone`.
-4. **Which environment variable contains the API key?** Ask this only for
-   unmanaged connections, or if the user explicitly wants a managed-service key
-   variable. `jevConnection.apiKeyEnv` stores the variable name, never the
-   secret. Unmanaged connections require it. Missing runtime credentials raise
-   errors; setup does not populate the environment.
+Ask: **Enable Jev relevance filtering?** If enabled, ask these separately:
+
+1. **Should the plugin manage local Ollama or use an existing service?**
+   `jevConnection.manageOllama: true` permits runtime startup, model download
+   and inspection. `false` uses an externally managed local or remote service.
+2. **Which model should filter results?** `model` is a non-empty System One
+   model name, such as `nimble`, `tev1:4b` or `tev1:0.8b`. The default is
+   `nimble`; unmanaged connections require an explicit model.
+3. **What API root should the service use?** `jevConnection.baseURL` is an
+   HTTP(S) root without credentials, query or fragment. Managed Ollama requires
+   local HTTP, such as `http://127.0.0.1:11434`. The SDK appends
+   `/v1/systemone`.
+4. **Which environment variable contains the API key?** Ask for unmanaged
+   connections or an explicitly requested managed-service key. `apiKeyEnv`
+   stores only the variable name. Unmanaged connections require it; the user
+   sets the secret outside setup.
 5. **What input-token budget should filtering use?**
-   `jevConnection.contextWindow` is a positive integer. Unmanaged connections
-   require it. For managed Ollama, it is optional and caps the inspected model
-   context; the user can keep it unset.
+   `jevConnection.contextWindow` is a positive integer, required for unmanaged
+   connections. For managed Ollama it optionally caps the detected model
+   context.
 
-Warn before confirming a remote connection: candidate transcript fragments leave
-the local machine for that service. When filtering stays off, preserve its
-existing model/connection settings unless the user requests a change.
+Before confirming a remote service, explain that candidate transcript fragments
+will be sent to it.
 
-### 5. OKF knowledge location
+### 5. Knowledge and ontology locations
 
-`knowledgePath` is an optional absolute root shared by transcript conclusions,
-Discussion, and saved knowledge reading. Without it, the root is
-`~/.pi/agent/pi-session-memory/knowledge/`. It is independent of `consultation`;
-setting a knowledge path does not require a timeout or a consultation object.
+`knowledgePath` is an optional absolute OKF root. The default is
+`~/.pi/agent/pi-session-memory/knowledge/`. It is independent of consultation.
+The first knowledge save creates missing directories; changing the setting
+leaves existing documents in place.
+
 Ask: **Use the default knowledge directory or a custom absolute path?** If
-custom, ask for that path in the next reply. The path is the complete bundle
-root. The plugin does not append a subdirectory. Resolution and configuration
-saving do not create it. The first knowledge save creates missing directories.
-Invalid paths raise errors. No duplicate output or storage fallback is created.
+custom, ask for the complete root in the next reply.
 
-Older `obsidianExportEnabled`, `obsidianVaultPath`, and
-`consultation.knowledgePath` fields are rejected, not automatically migrated.
-For an existing configuration, explain the retired fields before proposing a
-repair. Ask the user to approve the complete target root. To keep an existing
-vault bundle in place, explicitly select its current `pi-session-memory`
-subdirectory. To keep an old custom root, explicitly select that same root.
-Approved saving removes retired fields but never moves or deletes documents.
-Leave all other settings, including omitted optional values, unchanged unless
-the user approves a change. Selecting the default root removes `knowledgePath`;
-it does not delete files from the previous root.
+`ontologyPath` is an optional absolute directory for TTL saves, searches and
+previews. It defaults to `knowledgePath/ontologies`. Ontology building uses
+separate native rule and file-save approval.
+
+Ask next: **Use the default ontology directory or a custom absolute path?** If
+custom, ask for that directory in the next reply.
+
+For configurations with retired `enableDiscussion`, `obsidianExportEnabled`,
+`obsidianVaultPath` or `consultation.knowledgePath` fields, explain the required
+replacement. Confirm `recallMode` and the complete knowledge root explicitly.
+Approved saving removes retired fields and leaves stored files in place.
 
 ### 6. Environment-only options
 
-Explain these inputs. They are **not** JSON configuration keys:
+Explain these inputs separately from JSON settings:
 
-- `MEMORY_DB_PATH`: overrides the SQLite path. The default is
-  `~/.pi/agent/memory.db`. Changing it does not migrate the existing index.
-- `PI_SESSION_MEMORY_DISCUSSION_TURN_THRESHOLD`: exclusive unique returned-turn
-  threshold for Discussion, default `5`. Use `0` for all historical sessions
-  with at least one hit. Set it before starting Pi. Values must be non-negative
-  safe integers in decimal notation, without whitespace or leading zeros except
-  `0`. Empty, malformed, negative, fractional, or unsafe values raise errors.
-  Setup does not save this variable.
-- `OLLAMA_HOST`: the plugin does not use it for unmanaged connections; `baseURL`
-  selects the endpoint. Managed Ollama overrides its child process value with
-  the configured API root.
-- The variable named by `apiKeyEnv`: supplies the secret at runtime. Do not read
-  or print its value.
+- `MEMORY_DB_PATH` overrides the default SQLite path `~/.pi/agent/memory.db`.
+  Changing it leaves the existing index in place.
+- `PI_SESSION_MEMORY_DISCUSSION_TURN_THRESHOLD` overrides the saved threshold.
+  Use canonical decimal notation for a non-negative safe integer, without
+  whitespace or leading zeros except `0`. Set it before starting Pi.
+- `OLLAMA_HOST` is overridden for a managed child process by the configured API
+  root. Unmanaged connections use `baseURL`.
+- The variable named by `apiKeyEnv` supplies runtime credentials.
 
-Ask: **Keep your environment settings unchanged?** Setup edits only this
-plugin's JSON configuration. If the user wants environment changes, explain that
-they are a separate task. Do not insert environment names as unsupported JSON
-keys.
+Ask: **Keep your environment settings unchanged?** Requested shell changes are
+separate from this JSON setup.
 
 ### 7. Review and save
 
-Show the selected feature switches, all changed parameter values, and a JSON
-diff. Include retained values so the user can check them. Use the current file
-as the starting point; do not replace unrelated keys with a template. The file
-is `~/.pi/agent/pi-session-memory/config.json`, resolved against the current
-user's home directory. Ask: **Save these settings to this file?** Only after
-approval, call `configure_memory`. Report the saved path and explain:
+Show changed and retained settings, the JSON diff and the configuration path:
+`~/.pi/agent/pi-session-memory/config.json`.
 
-- Tools reread configuration on invocation. Restart Pi to rerun service
-  readiness checks, not history import.
-- Enabling Jev does not prove that the service, model or credentials are ready.
-- Pi startup does not import history. Each completed Agent run writes the latest
-  current user turn. Existing history requires an explicit import.
-- Configuration saving does not modify JSONL or saved OKF, and does not import
-  history or run SQLite cleanup. Its recorded tool turns remain excluded from
-  SQLite like other package-tool turns.
+Ask: **Save these settings to this file?** On approval, call `configure_memory`
+with the complete proposed supported settings. Report the saved path.
 
-## Optional history import after setup
+Tools reread settings on invocation. Restart Pi for startup service checks. Pi
+startup does not import history. Saving preserves source JSONL, saved knowledge
+and the transcript index.
 
-Configuration setup is complete only after `configure_memory` succeeds. Then
-provide one optional history-import step outside configuration setup. Saving
-configuration is not approval to import. Do not offer this step for general
-usage questions, direct field editing, cancelled setup, or a failed save.
+## Separate history import
 
-1. Explain that Pi startup does not import existing history. Full import reads
-   all discovered Pi session files into SQLite. It can restore sessions that the
-   user manually deleted from the database. It does not modify source JSONL or
-   saved OKF documents.
-2. Ask one question: **Import all existing Pi history now?** Wait for a separate
-   explicit answer. Do not assume that approval to save settings means yes.
-3. Only after explicit import approval, call `backfill_memory` once. This is a
-   separate import operation, not part of `configure_memory`. Do not run recall,
-   Jev filtering, consultation, migration, cleanup or service checks for it.
-4. If the user declines, does not answer, or cancels, do not import. The saved
-   configuration remains unchanged. The user can later select **Import history**
-   from `/pi-session-memory` or explicitly ask the Agent to import.
-5. Report the import result and any failures. Do not retry, use a fallback, or
-   claim success for failed files. Import failure does not undo the saved
-   configuration.
+Offer this step once after guided `configure_memory` succeeds. Usage questions,
+direct editing, cancellation and failed saves do not offer import.
+
+1. Explain that full import reads all discovered Pi sessions into SQLite. It can
+   restore sessions manually deleted from the database. Source JSONL and saved
+   knowledge remain unchanged.
+2. Ask: **Import all existing Pi history now?** Wait for separate approval.
+3. If approved, call `backfill_memory` once and report its result or failures.
+   Otherwise, keep the saved settings. Import remains available later through
+   `/pi-session-memory` or an explicit request.
 
 ## New-file proposal
 
-This is a proposal only. Do not save it before the user answers and approves.
+These are proposed settings, subject to the user's answers and save approval:
 
 ```json
 {

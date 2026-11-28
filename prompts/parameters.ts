@@ -1,90 +1,68 @@
 import { TOOL_NAMES as tools } from "./tool-names.ts";
 
-// Parameter descriptions only. Types, defaults and validation remain in src/.
+// Parameter help. Types, defaults and validation remain in src/.
 const COMPLETE_REQUEST_HELP =
-  "Copy the complete user request verbatim, including all output, " +
-  "save and append instructions. Preserve every sentence.";
+  "Complete user request, copied verbatim with all output, save and " +
+  "append instructions.";
 
 export const PARAMETER_HELP = {
   meeting: {
-    title: "Single-line display title for the saved minutes.",
+    title: "Single-line title for the saved minutes.",
     topicPath:
-      "Path relative to meetings/; omit the meetings/ prefix. " +
-      "For example, operations/atlas-audit-retention has two segments. " +
-      "Use lowercase kebab-case segments. Reuse relevant existing topics. " +
-      "Never infer the path from the current working directory.",
+      "Lowercase kebab-case path relative to meetings/, without that " +
+      "prefix. Example: operations/atlas-audit-retention. Reuse relevant " +
+      "existing topics; choose from evidence, not the current directory.",
     topicSummaries:
-      "One single-line title and description for each topic_path " +
-      "segment, in path order. Existing directory summaries must " +
-      "match their indexes.",
-    tags: "Cross-cutting labels. Use [] when no labels apply.",
+      "One single-line title and description per topic_path segment, " +
+      "in path order. Reuse existing directory summaries exactly.",
+    tags: "Cross-cutting labels; [] when absent.",
   },
   setup: {
     turnThreshold:
-      "Exclusive unique returned-turn threshold. The environment " +
-      "variable PI_SESSION_MEMORY_DISCUSSION_TURN_THRESHOLD " +
-      "overrides it.",
+      "Exclusive unique returned-turn threshold; overridden by " +
+      "PI_SESSION_MEMORY_DISCUSSION_TURN_THRESHOLD.",
   },
   recall: {
     entities:
-      "Literal topic entities used for both global transcript search " +
-      "and stored session directory-name discovery, then transcript " +
-      "search in those discovered sessions.",
+      "Literal topic entities for global search and discovery of stored " +
+      "session directory names for project search.",
     primaryEntity:
-      "Complete core name or phrase copied verbatim from question, " +
-      "not split, translated or paraphrased. Must also occur in " +
-      "entities. Its case-insensitive literal match adds +10 once " +
-      "per turn before ranking and LIMIT.",
+      "Complete core phrase copied verbatim from question and included " +
+      "in entities. A literal case-insensitive hit adds +10 per turn " +
+      "before ranking and limiting results.",
     question:
-      `${COMPLETE_REQUEST_HELP} The request must contain primary_entity ` +
-      "verbatim. Optional Jev filtering uses it in both recall stages.",
-    reviewPrimaryEntity:
-      `Reuse primary_entity from ${tools.recallMemory}: a verbatim core ` +
-      "phrase from question also included in entities; complete " +
-      "phrase hits add +10 once per turn.",
+      `${COMPLETE_REQUEST_HELP} Must contain primary_entity verbatim; ` +
+      "also used for Jev relevance filtering.",
+    reviewPrimaryEntity: `Same primary_entity as ${tools.recallMemory}.`,
     reviewQuestion:
-      `${COMPLETE_REQUEST_HELP} Reuse the original recall question for ` +
-      "Jev relevance judgment.",
+      `${COMPLETE_REQUEST_HELP} ` + `Same question as ${tools.recallMemory}.`,
     fetchTurnId:
-      `Exact Fetch turn ID returned by ${tools.recallMemory} or ` +
-      `${tools.reviewJevFiltered}. Copy the full value; do not parse its ` +
-      "suffix.",
-    fetchBefore:
-      "Number of turn-index positions before the target. Use 0 for " +
-      "no preceding context.",
-    fetchAfter:
-      "Number of turn-index positions after the target. Use 0 for no " +
-      "following context.",
+      `Complete Fetch turn ID from ${tools.recallMemory} or ` +
+      `${tools.reviewJevFiltered}; copy it unchanged.`,
+    fetchBefore: "Turn-index positions before the target; 0 for none.",
+    fetchAfter: "Turn-index positions after the target; 0 for none.",
   },
   consultation: {
     id:
-      `Exact consultation_id returned by ${tools.recallMemory}. ` +
-      "For follow-ups, copy it from the target answer's follow_up_args.",
+      `Exact consultation_id from ${tools.recallMemory}; for follow-ups, ` +
+      "copy the target answer's follow_up_args.consultation_id.",
     sessionId:
-      "Copy session_id from the target answer's follow_up_args. " +
-      "Copy the full value; never combine IDs or infer any part.",
+      "Copy follow_up_args.session_id from the target answer unchanged.",
   },
   knowledge: {
     reviewQuestion: COMPLETE_REQUEST_HELP,
     updateMeetingId:
-      "Optional existing meeting_id copied from " +
-      `${tools.inspectMemoryKnowledge}. Use only when the user explicitly ` +
-      "asks to append to that document. Preserve its topic_path " +
-      "and topic summaries. Cite only this run's evidence IDs; " +
-      "the writer renumbers new sources and keeps earlier text " +
-      "and evidence. Omit to create a new document.",
+      "For an explicit append, copy the existing meeting_id from " +
+      `${tools.inspectMemoryKnowledge}. Omit meeting_id for a new ` +
+      "document.",
     writeQuestion: COMPLETE_REQUEST_HELP,
     writeContext:
-      "A faithful snapshot of the current visible context that " +
-      "supports the conclusion. This is one agent-supplied evidence " +
-      "snapshot per call, with local source ID context-1, including " +
-      "appends. Cite [context-1] throughout the conclusion. The writer " +
-      "renumbers it in the document. Never assign context-2 or later " +
-      "IDs to messages or reuse stored source numbers.",
+      "Faithful snapshot of visible context supporting the conclusion. " +
+      "Each call has one local source, [context-1], including appends. " +
+      "All messages share it; the writer assigns saved source numbers.",
     directory:
-      "Start at the bundle root for each request: omit directory or " +
-      "pass an empty string. Then copy a directory from this request's " +
-      "returned catalogue. Paths are bundle-relative, below meetings/, " +
-      "without a trailing slash.",
+      "Start each request at the bundle root with an empty string or " +
+      "omitted directory. Then copy paths from this request's catalogue, " +
+      "below meetings/ and without a trailing slash.",
   },
 };
