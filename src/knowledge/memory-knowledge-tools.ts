@@ -43,7 +43,7 @@ export function registerMemoryKnowledgeTools(registerTool: ExtensionAPI["registe
     description: TOOL_PROMPTS[TOOL_NAMES.finishMemoryRecall].description,
     promptGuidelines: TOOL_PROMPTS[TOOL_NAMES.finishMemoryRecall].promptGuidelines,
     parameters: Type.Object({
-      question: Type.String({ minLength: 1 }), conclusion: meetingConclusionSchema,
+      question: Type.String({ minLength: 1, description: PARAMETER_HELP.knowledge.reviewQuestion }), conclusion: meetingConclusionSchema,
       meeting_id: Type.Optional(Type.String({ minLength: 1, description: PARAMETER_HELP.knowledge.updateMeetingId })),
     }),
     async execute(_id, params) {

@@ -202,7 +202,7 @@ try {
     meetingIndex.entries.push({ target: "notes.md", title: "Notes", description: "Manual supplementary content" });
     writeFileSync(join(directory, "index.md"), renderDirectoryIndex(meetingIndex));
     const next = { ...conclusion, title: `Updated ${prefix} review`, description: `Definition and procedural question samples for ${prefix}`,
-      tags: ["question-search", "diagram"], findings: `NEW_FINDING[${prefix}-1][^${prefix}-1]` };
+      tags: ["question-search", "diagram"], findings: `NEW_FINDING[${prefix}-1][^${prefix}-1](${prefix}-1)` };
     const result = write(next, id);
     assert.equal(result.meeting_id, id);
     assert.equal(result.path, path);
@@ -219,7 +219,7 @@ try {
     const nextNumber = originalSources.length + 1;
     assert.equal(sources.at(-1)!.id, `${prefix}-${nextNumber}`);
     assert.equal(sources.at(-1)!.resource, `./evidence-${nextNumber}.md`);
-    assert.ok(result.markdown.includes(`NEW_FINDING[${prefix}-${nextNumber}][^${prefix}-${nextNumber}]`));
+    assert.ok(result.markdown.includes(`NEW_FINDING[${prefix}-${nextNumber}][^${prefix}-${nextNumber}](${prefix}-${nextNumber})`));
     const newEvidence = readFileSync(join(directory, sources.at(-1)!.resource), "utf8");
     assert.equal(readConceptMetadata(newEvidence, "new evidence").type, prefix === "context" ? "Current Context Evidence" : prefix === "transcript" ? "Transcript Evidence" : "Consultation Evidence");
     assert.ok(newEvidence.includes(prefix === "context" ? updateRecord.context : prefix === "consultation" ? "NEW_PRIVATE_ANSWER" : "How does this work?"));
@@ -235,12 +235,27 @@ try {
     assert.equal(readMemoryKnowledge(id).markdown, result.markdown);
     assert.ok(!existsSync(join(root, "meetings/diagrams/okf", updateRecord.id)));
   }
+  const groupedConclusion = { ...conclusion, topic_path: "citations",
+    topic_summaries: [{ title: "Citations", description: "Source attribution across reviews" }] };
+  const groupedInitial = writeMeetingMinutes({ ...updateRecord, id: "citation-groups" }, groupedConclusion);
+  const grouped = writeMeetingMinutes({ ...updateRecord, answers: [updateRecord.answers[0],
+    { ...updateRecord.answers[0], question: "Second clarification", answer: "SECOND_PRIVATE_ANSWER" }] },
+    { ...groupedConclusion, findings: "[consultation-1, consultation-2] (consultation-2 , consultation-1)" }, groupedInitial.meeting_id);
+  const groupedSaved = readFileSync(grouped.path, "utf8");
+  assert.ok(groupedSaved.includes("[consultation-2, consultation-3] (consultation-3 , consultation-2)"));
+  const groupedSources = readConceptMetadata(groupedSaved, grouped.path).sources as Array<{ id: string; resource: string }>;
+  assert.deepEqual(groupedSources.map(source => source.id), ["consultation-1", "consultation-2", "consultation-3"]);
+  assert.ok(readFileSync(join(dirname(grouped.path), groupedSources[2].resource), "utf8").includes("SECOND_PRIVATE_ANSWER"));
   const stable = snapshot(root);
   for (const { prefix, write } of updateWriters) {
     const id = `diagram-${prefix}`;
     for (const [invalid, pattern] of [
       [{ ...conclusion, findings: `[${prefix}-99]` }, /Unknown OKF source citation/],
+      [{ ...conclusion, findings: `(${prefix}-99)` }, /Unknown OKF source citation/],
+      [{ ...conclusion, findings: `[${prefix}-1, ${prefix}-99]` }, /Unknown OKF source citation/],
+      [{ ...conclusion, findings: `(${prefix}-1, missing-source)` }, /Unknown OKF source citation/],
       [{ ...conclusion, findings: `[${prefix}-${prefix === "context" ? 3 : 4}]` }, /Unknown OKF source citation/],
+      [{ ...conclusion, findings: `(${prefix}-${prefix === "context" ? 3 : 4})` }, /Unknown OKF source citation/],
       [{ ...conclusion, topic_path: "other/okf" }, /must match the existing meeting/],
       [{ ...conclusion, topic_summaries: [{ title: "Other", description: "Changed" }, conclusion.topic_summaries[1]] }, /summary conflicts|title conflicts/],
       [{ ...conclusion, actions: " " }, /actions must be non-empty/],

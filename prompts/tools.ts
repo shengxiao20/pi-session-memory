@@ -5,6 +5,7 @@ import {
   OKF_APPEND_NOTICE,
   TRANSCRIPT_WORKFLOW_NOTICE,
   DISCUSSION_WORKFLOW_NOTICE,
+  CURRENT_CONTEXT_WORKFLOW_NOTICE,
   EVIDENCE_REFRESH_NOTICE,
   SAVED_OKF_FINAL_NOTICE,
 } from "./guidance.ts";
@@ -18,8 +19,10 @@ export const TOOL_PROMPTS = {
       "Privately question one historical Pi participant after " +
       `enabled ${tools.recallMemory} consultation. Use when the main agent ` +
       "finds contradictions, missing evidence or unclear decisions. " +
-      "Copy consultation_id and participant session_id. No answers " +
-      "are broadcast to other participants. Use within the current " +
+      "Copy the target answer's follow_up_args unchanged and add " +
+      "question. It contains the exact consultation_id and session_id. " +
+      "Never shorten or combine IDs. No " +
+      "answers are broadcast to other participants. Use within the current " +
       "main-agent run; remaining participants are released when the " +
       "main agent settles. Historical questions and answers remain " +
       "in memory and never append to original session JSONL files. " +
@@ -287,8 +290,8 @@ export const TOOL_PROMPTS = {
   [tools.writeOkf]: {
     description:
       "Save draft OKF from the current visible context only when " +
-      "the user explicitly asks to write or save it. No historical " +
-      "review or prior tool call is required. Provide the complete " +
+      "the user explicitly asks to write or save it. " +
+      `${CURRENT_CONTEXT_WORKFLOW_NOTICE} Provide the complete ` +
       "user request, a faithful context snapshot and all conclusion " +
       "fields. Cite context-1 for that agent-supplied snapshot; do " +
       "not invent transcript-N or consultation-N sources. The " +
@@ -304,7 +307,7 @@ export const TOOL_PROMPTS = {
       `${OKF_APPEND_NOTICE} ${SAVED_OKF_FINAL_NOTICE}`,
     promptSnippet:
       "Use when the user explicitly asks to save current context " +
-      "as OKF without historical retrieval. No recall is required.",
+      `as OKF. ${CURRENT_CONTEXT_WORKFLOW_NOTICE}`,
     promptGuidelines: [OKF_OUTPUT_NOTICE],
   },
   [tools.getMemoryStats]: {

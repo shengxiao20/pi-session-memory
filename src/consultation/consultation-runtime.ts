@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { consultationEvidenceTurn, consultationPrompt, consultationFollowUpPrompt } from "../../prompts/models.ts";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { RecallTurnResult } from "../contracts/recall.ts";
-import type { ConsultationRecord } from "../contracts/consultation.ts";
+import type { ConsultationAnswer, ConsultationRecord } from "../contracts/consultation.ts";
 import { getDiscussionTurnThreshold, getDiscussionConfiguration } from "../settings/config.ts";
 import { createHistoricalAgent, type HistoricalAgent, type HistoricalAgentFactory } from "./consultation-agent.ts";
 import { selectConsultationParticipants } from "./consultation-selection.ts";
@@ -24,6 +24,11 @@ export function selectConsultationSessions(turns: RecallTurnResult[], mainSessio
   return [...groups.values()].filter(group => group.length > threshold)
     .sort((a, b) => Math.max(...b.map(t => t.score)) - Math.max(...a.map(t => t.score))
       || Math.max(...b.map(t => t.ts)) - Math.max(...a.map(t => t.ts)) || a[0].session_id.localeCompare(b[0].session_id));
+}
+
+function _answerResult(consultationId: string, answer: ConsultationAnswer, sourceNumber: number) {
+  return { ...answer, source_id: `consultation-${sourceNumber}`,
+    follow_up_args: { consultation_id: consultationId, session_id: answer.sessionId } };
 }
 
 interface Participant { turns: RecallTurnResult[]; agent: HistoricalAgent; }
@@ -66,7 +71,8 @@ export class ConsultationRuntime {
         requestSignal.throwIfAborted();
       }
       if (!this.record || !this.participants.length) throw new Error("Consultation was cancelled during startup");
-      return { status: "active" as const, consultation_id: this.record.id, answers: this.record.answers.map(answer => ({ ...answer, question })) };
+      return { status: "active" as const, consultation_id: record.id,
+        answers: record.answers.map((answer, index) => _answerResult(record.id, { ...answer, question }, index + 1)) };
     }, true);
   }
 
@@ -80,7 +86,7 @@ export class ConsultationRuntime {
       const record = this.record!;
       const answer = await participant.agent.ask(consultationFollowUpPrompt(id, question), requestSignal);
       requestSignal.throwIfAborted();
-      record.answers.push(answer); return answer;
+      record.answers.push(answer); return _answerResult(record.id, answer, record.answers.length);
     });
   }
 

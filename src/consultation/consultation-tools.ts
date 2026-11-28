@@ -24,7 +24,11 @@ export function registerConsultationTools(registerTool: ExtensionAPI["registerTo
   register({
     name: TOOL_NAMES.followUpSession, label: "Follow Up Historical Session", executionMode: "sequential",
     description: TOOL_PROMPTS[TOOL_NAMES.followUpSession].description,
-    parameters: Type.Object({ consultation_id: Type.String({ minLength: 1 }), session_id: Type.String({ minLength: 1 }), question: Type.String({ minLength: 1 }) }),
+    parameters: Type.Object({
+      consultation_id: Type.String({ minLength: 1, description: PARAMETER_HELP.consultation.id }),
+      session_id: Type.String({ minLength: 1, description: PARAMETER_HELP.consultation.sessionId }),
+      question: Type.String({ minLength: 1 }),
+    }),
     async execute(_id, params, signal, _update, ctx) { return text(await runtime.followUp(params.consultation_id, params.session_id, params.question, ctx, signal), MAIN_AGENT_NOTICE); },
   });
   const conclusion = meetingConclusionSchema;

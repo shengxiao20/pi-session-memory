@@ -140,13 +140,19 @@ function _meetingFiles(record: MeetingRecord, documents: EvidenceDocument[], con
   return files;
 }
 
-const CITATION = /\[\^([^\]\n]+)\]|\[((?:transcript|consultation|context)-\d+)\]/g;
+const CITATION = /\[\^([^\]\n]+)\]|\[((?:transcript|consultation|context)-[^\]\n]*)\]|\(((?:transcript|consultation|context)-[^)\n]*)\)/g;
+const SOURCE_ID = /\b(?:transcript|consultation|context)-\d+\b/g;
 const CONCLUSION_SECTIONS = ["findings", "decisions", "unverified_inferences", "disagreements", "open_questions", "actions"] as const;
+
+function _citationIds(footnote: string | undefined, plain: string | undefined, parenthesized: string | undefined): string[] {
+  return footnote === undefined ? (plain ?? parenthesized!).split(",").map(id => id.trim()) : [footnote];
+}
 
 function _requireCitations(text: string, ids: Set<string>): void {
   for (const match of text.matchAll(CITATION)) {
-    const id = match[1] ?? match[2];
-    if (!ids.has(id)) throw new Error(`Unknown OKF source citation: ${id}`);
+    for (const id of _citationIds(match[1], match[2], match[3])) {
+      if (!ids.has(id)) throw new Error(`Unknown OKF source citation: ${id}`);
+    }
   }
 }
 function _requireConclusionCitations(conclusion: MeetingConclusion, ids: Set<string>): void {
@@ -205,7 +211,13 @@ function _appendMeetingFiles(record: MeetingRecord, directory: string, documents
     return { ...document, id };
   });
   const translated = { ...conclusion };
-  for (const key of CONCLUSION_SECTIONS) translated[key] = conclusion[key].replace(CITATION, (text, footnote: string | undefined, plain: string | undefined) => text.replace(footnote ?? plain!, mapping.get(footnote ?? plain!)!));
+  for (const key of CONCLUSION_SECTIONS) {
+    translated[key] = conclusion[key].replace(CITATION, (text, footnote: string | undefined) => {
+      return footnote === undefined
+        ? text.replace(SOURCE_ID, (id: string) => mapping.get(id)!)
+        : text.replace(footnote, mapping.get(footnote)!);
+    });
+  }
   let lastFile = 0;
   for (const child of children) {
     const match = /^evidence-(\d+)\.md$/.exec(child.name);
