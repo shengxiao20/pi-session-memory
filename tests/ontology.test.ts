@@ -1,0 +1,180 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { OntologyDrafts } from "../src/ontology/ontology-drafts.ts";
+import { parseOntology, searchGraph } from "../src/ontology/ontology-graph.ts";
+import { queryOntologies } from "../src/ontology/ontology-search.ts";
+import { readOntologies } from "../src/ontology/ontology-storage.ts";
+import { registerOntologyTools } from "../src/ontology/ontology-tools.ts";
+import { MemoryContext, withMemoryContext } from "../src/presentation/memory-context.ts";
+import { knowledgeFields } from "./helpers/knowledge-fixture.ts";
+
+const home = mkdtempSync(join(tmpdir(), "pi-ontology-"));
+process.env.HOME = home; process.env.USERPROFILE = home;
+const root = join(home, "knowledge");
+const turtle = `@prefix ex: <https://example.org/people#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+ex:Alice ex:knows ex:Bob ; rdfs:label "爱丽丝"@zh ; ex:age "42"^^xsd:integer ; ex:note [ ex:text "A local note" ] .
+ex:Bob ex:knows ex:Alice .
+`;
+const revised = turtle.replace('"42"', '"43"');
+try {
+  // Required behavior: parse actual RDF features and retain facts during literal-term queries.
+  // Production: parseOntology/searchGraph. Detect dropped cycles, blank nodes, typed values or invalid accepted Turtle.
+  const graph = parseOntology(turtle);
+  assert.equal(graph.quads.length, 6);
+  const chinese = searchGraph(graph, "爱丽丝");
+  assert.ok(chinese.some(quad => quad.predicate.value.endsWith("age") && quad.object.value === "42"));
+  assert.ok(chinese.some(quad => quad.subject.value.endsWith("Bob") && quad.object.value.endsWith("Alice")));
+  const blank = graph.quads.find(quad => quad.predicate.value.endsWith("note"))!.object;
+  assert.ok(searchGraph(graph, blank.value).some(quad => quad.object.value === "A local note"));
+  assert.equal(searchGraph(graph, "missing-person").length, 0);
+  assert.throws(() => parseOntology("@prefix ex: <https://example.org/> . ex:a ex:p"));
+  assert.throws(() => parseOntology("<relative> <property> <object> ."));
+  assert.equal(parseOntology("@base <https://example.org/> . <a> <p> <b> .").quads[0].subject.value, "https://example.org/a");
+  assert.throws(() => parseOntology("@prefix ex: <https://example.org/> . ex:g { ex:a ex:p ex:b . }"));
+
+  // Required behavior: keep drafts in memory and publish only the exact approved, current revision.
+  // Production: OntologyDrafts/publishOntology. Detect early writes, stale approval, abort writes or file replacement.
+  const drafts = new OntologyDrafts();
+  const first = drafts.replace(0, "People", "Alice and Bob know each other; Alice is 42.", turtle);
+  assert.equal(existsSync(root), false);
+  assert.throws(() => drafts.replace(0, "Stale", "Context", revised));
+  assert.throws(() => drafts.replace(first.revision, "Invalid", "Context", "invalid Turtle"));
+  assert.equal(drafts.current()!.graph.turtle, turtle);
+  const second = drafts.replace(first.revision, "People", "Alice is now 43.", revised);
+  await assert.rejects(drafts.save(first.revision, root, "people.ttl", async () => true));
+  assert.equal((await drafts.save(second.revision, root, "people.ttl", async () => false)).status, "cancelled");
+  assert.equal(existsSync(root), false);
+  const abort = new AbortController();
+  await assert.rejects(drafts.save(second.revision, root, "people.ttl", async () => { abort.abort(); return true; }, abort.signal));
+  assert.equal(existsSync(root), false);
+  await assert.rejects(drafts.save(second.revision, root, "people.ttl", async () => { assert.fail("An aborted save must stop before approval"); }, abort.signal));
+  const approvalFailure = new Error("UI boundary failed");
+  await assert.rejects(drafts.save(second.revision, root, "people.ttl", async () => { throw approvalFailure; }), error => error === approvalFailure);
+  await assert.rejects(drafts.save(second.revision, root, "../escape.ttl", async () => { assert.fail("Invalid path must stop before approval"); }));
+  assert.equal(existsSync(root), false);
+  await assert.rejects(drafts.save(second.revision, root, "people.ttl", async () => {
+    drafts.replace(second.revision, "People", "Alice is 42 again.", turtle); return true;
+  }));
+  assert.equal(existsSync(root), false);
+  const active = drafts.current()!;
+  const saved = await drafts.save(active.revision, root, "people.ttl", async (preview, path) => {
+    assert.equal(path, join(root, "ontologies", "people.ttl"));
+    assert.equal(preview.graph.turtle, turtle);
+    preview.graph.turtle = revised;
+    return true;
+  });
+  assert.equal(saved.status, "saved");
+  assert.equal(readFileSync(join(root, "ontologies", "people.ttl"), "utf8"), turtle);
+  await assert.rejects(drafts.save(active.revision, root, "people.ttl", async () => true), (error: any) => error.code === "EEXIST");
+  assert.equal(readFileSync(join(root, "ontologies", "people.ttl"), "utf8"), turtle);
+  assert.deepEqual(readdirSync(join(root, "ontologies")), ["people.ttl"]);
+  await assert.rejects(drafts.save(active.revision, root, "reset.ttl", async () => { drafts.reset(); return true; }));
+  assert.equal(existsSync(join(root, "ontologies", "reset.ttl")), false);
+  const hostile = join(home, "hostile"); mkdirSync(hostile);
+  symlinkSync(join(root, "ontologies"), join(hostile, "ontologies"));
+  const hostileDraft = drafts.replace(0, "People", "Context", turtle);
+  await assert.rejects(drafts.save(hostileDraft.revision, hostile, "escape.ttl", async () => true));
+  assert.throws(() => readOntologies(hostile));
+
+  // Required behavior: source-specific bounded evidence, current drafts and error propagation.
+  // Production: queryOntologies/readOntologies. Detect wrong source, lost draft edits or silent parse failures.
+  const queryDraft = drafts.replace(hostileDraft.revision, "Updated people", "Alice is 43", revised);
+  const result = queryOntologies(root, queryDraft, { mode: "search", question: "How old is Alice?", entities: ["Alice"], limit: 100 });
+  assert.ok(result.sources.find(source => source.id === "file:people.ttl")!.triples.some(triple => triple.object === '"42"^^<http://www.w3.org/2001/XMLSchema#integer>'));
+  assert.ok(result.sources.find(source => source.id === `draft:r${queryDraft.revision}`)!.triples.some(triple => triple.object === '"43"^^<http://www.w3.org/2001/XMLSchema#integer>'));
+  const bounded = queryOntologies(root, queryDraft, { mode: "search", question: "Who knows Alice?", entities: ["Alice"], limit: 1 });
+  assert.equal(bounded.sources.reduce((sum, source) => sum + source.triples.length, 0), 1);
+  assert.equal(bounded.truncated, true);
+  const sourceOnly = queryOntologies(root, queryDraft, { mode: "catalogue", question: "What facts are available?", source_id: "file:people.ttl", limit: 100 });
+  assert.equal(sourceOnly.sources.length, 1);
+  assert.ok(sourceOnly.sources[0].vocabulary!.includes("ex:knows"));
+  assert.throws(() => queryOntologies(root, queryDraft, { mode: "search", question: "Question", entities: [], limit: 100 }));
+  writeFileSync(join(root, "ontologies", "broken.ttl"), "broken syntax");
+  assert.throws(() => queryOntologies(root, queryDraft, { mode: "catalogue", question: "Question", limit: 20 }));
+  rmSync(join(root, "ontologies", "broken.ttl"));
+  writeFileSync(join(root, "ontologies", "invalid-encoding.ttl"), Buffer.concat([Buffer.from('<https://example.org/a> <https://example.org/p> "'), Buffer.from([0xff]), Buffer.from('" .')]));
+  assert.throws(() => readOntologies(root));
+  rmSync(join(root, "ontologies", "invalid-encoding.ttl"));
+  symlinkSync(join(root, "ontologies", "people.ttl"), join(root, "ontologies", "linked.ttl"));
+  assert.throws(() => readOntologies(root));
+  rmSync(join(root, "ontologies", "linked.ttl"));
+
+  // Required behavior: ontology storage coexists with historical knowledge inspection/publication.
+  // Production: inspectMemoryKnowledge/writeContextMinutes. Detect ontology saves blocking the existing OKF route.
+  const configRoot = join(home, ".pi", "agent", "pi-session-memory"); mkdirSync(configRoot, { recursive: true });
+  writeFileSync(join(configRoot, "config.json"), JSON.stringify({ recallLimit: 5, knowledgePath: root }));
+  const { inspectMemoryKnowledge } = await import("../src/knowledge/memory-knowledge.ts");
+  const { writeContextMinutes } = await import("../src/knowledge/meeting-minutes.ts");
+  assert.deepEqual(inspectMemoryKnowledge().meetings, []);
+  mkdirSync(join(root, "unlisted"));
+  assert.throws(() => inspectMemoryKnowledge());
+  rmSync(join(root, "unlisted"), { recursive: true });
+  const malformedRoot = join(home, "malformed-root"); mkdirSync(malformedRoot);
+  writeFileSync(join(malformedRoot, "ontologies"), "A file cannot replace the ontology directory");
+  writeFileSync(join(configRoot, "config.json"), JSON.stringify({ recallLimit: 5, knowledgePath: malformedRoot }));
+  assert.throws(() => inspectMemoryKnowledge());
+  writeFileSync(join(configRoot, "config.json"), JSON.stringify({ recallLimit: 5, knowledgePath: root }));
+  const meeting = writeContextMinutes({ id: "ontology-coexistence", question: "Save current context", context: "A context snapshot", knowledgePath: root }, {
+    ...knowledgeFields, description: "Coexistence", findings: "None", decisions: "None", unverified_inferences: "None", disagreements: "None", open_questions: "None", actions: "None",
+  });
+  assert.ok(existsSync(meeting.path));
+  assert.equal(inspectMemoryKnowledge().directories[0].directory, "meetings");
+  assert.equal(readFileSync(join(root, "ontologies", "people.ttl"), "utf8"), turtle);
+
+  // Required behavior: command dispatches a natural-language question, tools expose intermediate evidence,
+  // and drafts survive context compaction but clear on session changes.
+  // Production: registered handlers + MemoryContext. Detect fixed-keyword command behavior, evidence loss or draft leakage.
+  const memory = new MemoryContext();
+  const tools = new Map<string, any>(); const commands = new Map<string, any>();
+  const events = new Map<string, Array<(...args: any[]) => any>>(); const sent: string[] = [];
+  const pi = {
+    on(name: string, handler: (...args: any[]) => any) { events.set(name, [...events.get(name) ?? [], handler]); },
+    registerTool(tool: any) { tools.set(tool.name, tool); },
+    registerCommand(name: string, command: any) { commands.set(name, command); },
+    sendUserMessage(message: string) { sent.push(message); },
+  } as unknown as ExtensionAPI;
+  registerOntologyTools(pi, tool => pi.registerTool(withMemoryContext(tool, memory)));
+  let confirm = false;
+  const ui = { async input() { return undefined; }, async confirm() { return confirm; }, setWidget() {} };
+  const ctx: any = { mode: "tui", hasUI: true, ui };
+  const question = "爱丽丝多大？她认识谁？";
+  await commands.get("search-ontology").handler(question, ctx);
+  assert.ok(sent[0].includes(question));
+  const beforeCancellation = sent.length;
+  await commands.get("search-ontology").handler("", ctx);
+  assert.equal(sent.length, beforeCancellation);
+  const built = await tools.get("build_ontology").execute("draft", { action: "draft", revision: 0, title: "People", context: "Context", turtle: revised }, undefined, undefined, ctx);
+  const revision = built.details.revision;
+  const project = events.get("context")![0]({ messages: [] }).messages;
+  assert.ok(JSON.stringify(project).includes(revised.split("\n")[3].slice(0, 20)));
+  assert.equal(project[0].display, false);
+  const search = await tools.get("search_ontology").execute("search", { mode: "search", question, entities: ["爱丽丝"], limit: 100 }, undefined, undefined, ctx);
+  assert.equal(search.details.memory_context, "transient");
+  const restored = memory.inject([{ role: "toolResult", toolCallId: "search", toolName: "search_ontology", content: search.content, details: search.details, timestamp: 1, isError: false }]);
+  assert.ok(JSON.stringify(restored).includes(`draft:r${revision}`));
+  assert.ok(JSON.stringify(restored).includes("43"));
+  const rendered = tools.get("search_ontology").renderResult(search, { expanded: true }, { fg(_role: string, text: string) { return text; } }, {});
+  assert.ok(rendered.render(120).join("\n").includes("爱丽丝"), "intermediate RDF evidence must reach the display renderer");
+  // Error propagation must reach the renderer without requiring successful result details.
+  const parseError = await tools.get("build_ontology").execute("invalid", { action: "draft", revision, title: "People", context: "Context", turtle: "invalid Turtle" }, undefined, undefined, ctx).catch((error: Error) => error);
+  assert.ok(parseError instanceof Error);
+  for (const name of ["build_ontology", "search_ontology"]) {
+    const display = tools.get(name).renderResult({ content: [{ type: "text", text: parseError.message }] }, { expanded: false }, { fg(_role: string, text: string) { return text; } }, { isError: true });
+    assert.ok(display.render(200).join("\n").includes(parseError.message));
+  }
+  const cancelled = await tools.get("build_ontology").execute("save", { action: "save", revision, filename: "from-tool.ttl" }, undefined, undefined, ctx);
+  assert.equal(cancelled.details.status, "cancelled");
+  assert.equal(existsSync(join(root, "ontologies", "from-tool.ttl")), false);
+  confirm = true;
+  await tools.get("build_ontology").execute("save", { action: "save", revision, filename: "from-tool.ttl" }, undefined, undefined, ctx);
+  assert.equal(readFileSync(join(root, "ontologies", "from-tool.ttl"), "utf8"), revised);
+  events.get("session_start")![0]({}, ctx);
+  assert.equal(events.get("context")![0]({ messages: [] }), undefined);
+  await assert.rejects(tools.get("build_ontology").execute("show", { action: "show", revision }, undefined, undefined, ctx));
+  console.log("ontology behavior tests passed: RDF parsing, query evidence, approval, cancellation, concurrency, storage isolation and command/tool integration");
+} finally { rmSync(home, { recursive: true, force: true }); }

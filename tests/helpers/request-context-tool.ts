@@ -1,5 +1,16 @@
 import assert from "node:assert/strict";
 
+/** Apply every request-context listener in registration order, as the Pi SDK does. */
+export function registerContextHandler(events: Map<string, any>, handler: (event: any) => any): void {
+  const previous = events.get("context");
+  events.set("context", async (event: any) => {
+    let messages = event.messages;
+    if (previous) messages = (await previous(event)).messages;
+    const result = await handler({ ...event, messages });
+    return { messages: result === undefined ? messages : result.messages };
+  });
+}
+
 /** Drive both extension boundaries: lightweight persisted result, then request-local context restoration. */
 export function requestContextTool<T extends { execute: (...args: any[]) => Promise<any> }>(tool: T, context: () => (event: any) => any): T {
   return {

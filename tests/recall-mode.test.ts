@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { selectRecallMode } from "../src/recall/recall-mode.ts";
-import { requestContextTool } from "./helpers/request-context-tool.ts";
+import { registerContextHandler, requestContextTool } from "./helpers/request-context-tool.ts";
 import { knowledgeFields } from "./helpers/knowledge-fixture.ts";
 
 const home = mkdtempSync(join(tmpdir(), "pi-recall-mode-"));
@@ -86,7 +86,7 @@ try {
   };
   const build = (answer?: number, hasUI = true) => {
     const events = new Map<string, any>(); const tools = new Map<string, any>();
-    extension({ on(name: string, handler: any) { events.set(name, handler); }, registerCommand() {},
+    extension({ on(name: string, handler: any) { if (name === "context") registerContextHandler(events, handler); else events.set(name, handler); }, registerCommand() {},
       registerTool(tool: any) { tools.set(tool.name, requestContextTool(tool, () => events.get("context"))); },
     } as any);
     const updates: any[] = []; const menus: any[] = [];

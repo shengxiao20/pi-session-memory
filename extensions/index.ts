@@ -12,6 +12,7 @@ import { MemoryOutput, OKF_OUTPUT_NOTICE } from "../src/presentation/memory-outp
 import { deleteSessionsByTurnCount, SESSION_DELETION_LABEL, showDatabaseSessionManagement } from "../src/presentation/database-session-management.ts";
 import { MemoryContext, withMemoryContext } from "../src/presentation/memory-context.ts";
 import { registerMemoryKnowledgeTools } from "../src/knowledge/memory-knowledge-tools.ts";
+import { registerOntologyTools } from "../src/ontology/ontology-tools.ts";
 import { registerSetupTools } from "../src/setup/setup-tools.ts";
 import { editMemoryConfiguration } from "../src/setup/config-editor.ts";
 import { SETUP_REQUEST } from "../src/setup/setup.ts";
@@ -74,6 +75,7 @@ export function registerMemoryExtension(pi: ExtensionAPI, consultationRuntime: C
   registerConsultationTools(registerTool, consultationRuntime, consultationPresentation, output);
   registerSetupTools((tool) => pi.registerTool(withMemoryContext(tool, memory)));
   registerMemoryKnowledgeTools(registerTool, output);
+  registerOntologyTools(pi, (tool) => pi.registerTool(withMemoryContext(tool, memory)));
 
   pi.registerCommand("pi-session-memory", {
     description: COMMAND_DESCRIPTION,

@@ -1,8 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { resolveKnowledgePath } from "./knowledge-storage.ts";
 import { knowledgePath, listMeetingLocations, validateMeetingId, type MeetingLocation } from "./knowledge-layout.ts";
 import { readDirectoryIndex, validateDirectoryEntries, type IndexEntry } from "./knowledge-index.ts";
 import { readConceptMetadata } from "./okf-frontmatter.ts";
+import { ONTOLOGY_DIRECTORY } from "../ontology/ontology-names.ts";
 
 export interface KnowledgeEntry extends MeetingLocation {
   frontmatter: Record<string, unknown>;
@@ -25,6 +26,11 @@ export function inspectMemoryKnowledge(directory = ""): KnowledgeCatalogue {
   const path = knowledgePath(root, directory);
   const result: KnowledgeCatalogue = { knowledge_root: root, directory, directories: [], meetings: [], documents: [] };
   if (!existsSync(path) && directory === "") return result;
+  // Saving an ontology before the first meeting creates only the ontology namespace.
+  if (directory === "" && !existsSync(knowledgePath(root, "index.md")) && existsSync(knowledgePath(root, ONTOLOGY_DIRECTORY)) && lstatSync(knowledgePath(root, ONTOLOGY_DIRECTORY)).isDirectory()) {
+    validateDirectoryEntries(root, "", { title: "Session memory knowledge", entries: [] });
+    return result;
+  }
   const index = readDirectoryIndex(root, directory);
   validateDirectoryEntries(root, directory, index);
   const locations = listMeetingLocations(root);

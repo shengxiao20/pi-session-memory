@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { knowledgeFields } from "./helpers/knowledge-fixture.ts";
 import { readConceptMetadata } from "../src/knowledge/okf-frontmatter.ts";
-import { requestContextTool } from "./helpers/request-context-tool.ts";
+import { registerContextHandler, requestContextTool } from "./helpers/request-context-tool.ts";
 import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -398,7 +398,7 @@ const extensionEvents = new Map<string, (...args: any[]) => any>();
 const extensionTools = new Map<string, any>();
 const extension = (await import("../extensions/index.ts")).default;
 extension({
-  on(name: string, handler: (...args: any[]) => any) { extensionEvents.set(name, handler); },
+  on(name: string, handler: (...args: any[]) => any) { if (name === "context") registerContextHandler(extensionEvents, handler); else extensionEvents.set(name, handler); },
   registerTool(tool: any) { extensionTools.set(tool.name, requestContextTool(tool, () => extensionEvents.get("context")!)); }, registerCommand() {},
   setActiveTools() { throw new Error("Consultation must not change main-agent tools"); },
 } as any);

@@ -134,7 +134,7 @@ const { session } = await createAgentSession({ cwd: home, model, modelRuntime, s
 const { KeybindingsManager, TUI_KEYBINDINGS } = await import("@earendil-works/pi-tui");
 try {
   await session.bindExtensions({ mode: "tui", onError(error) { throw new Error(JSON.stringify(error)); }, uiContext: {
-    notify() {}, async custom(build: any) {
+    notify() {}, setWidget() {}, async custom(build: any) {
       let selected: unknown;
       const component = build({ terminal: { rows: 30 }, requestRender() {} }, { fg(_role: string, text: string) { return text; }, bg(_role: string, text: string) { return text; } }, new KeybindingsManager(TUI_KEYBINDINGS), (value: unknown) => { selected = value; });
       component.handleInput("\r"); component.dispose(); return selected;

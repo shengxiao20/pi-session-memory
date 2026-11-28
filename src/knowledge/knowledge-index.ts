@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { knowledgePath, readKnowledgeText, requireSummary, type TopicSummary } from "./knowledge-layout.ts";
 import { MEETING_EVIDENCE_TYPES, parseMetadata, readConceptMetadata, type OkfSource } from "./okf-frontmatter.ts";
+import { ONTOLOGY_DIRECTORY } from "../ontology/ontology-names.ts";
 
 export interface IndexEntry { title: string; description: string; target: string; }
 export interface DirectoryIndex { title: string; entries: IndexEntry[]; }
@@ -86,6 +87,8 @@ export function validateDirectoryEntries(root: string, directory: string, index:
   for (const entry of children) {
     if (entry.name.startsWith(".") || entry.name === "index.md" || entry.name === "log.md") continue;
     knowledgePath(root, directory ? `${directory}/${entry.name}` : entry.name);
+    // Ontology files have their own query catalogue, separate from meeting indexes.
+    if (directory === "" && entry.name === ONTOLOGY_DIRECTORY && entry.isDirectory()) continue;
     const target = entry.isDirectory() ? `${entry.name}/` : entry.name;
     if ((entry.isDirectory() || entry.name.endsWith(".md")) && !targets.has(target) && !evidenceTargets.has(target)) throw new Error(`Unlisted knowledge index target: ${target}`);
   }
