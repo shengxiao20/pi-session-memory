@@ -26,10 +26,6 @@ interface UsageRow {
   unpriced_usage: readonly { provider: string | undefined; model: string | undefined; reason: string; usage_entries: number; total_tokens: number }[];
 }
 interface UsageView {
-  pricing_as_of: string;
-  pricing_basis: string;
-  pricing_file: string;
-  pricing_sources: readonly string[];
   unpriced_usage_entries: number;
   unpriced_tokens: number;
   workspaces: readonly UsageRow[];
@@ -112,7 +108,7 @@ export async function showWorkspaceUsage(ctx: ExtensionContext, readUsage: () =>
           title,
           `Sessions: ${sessions} | Workspaces: ${entries.length} | Bars: ${METRIC_LABELS[metric]} | JSONL read-only`,
           `Copied: ${snapshot.copied_usage_entries} | Missing usage: ${snapshot.missing_assistant_usage} | External parents: ${snapshot.external_parent_files}`,
-          `Prices: ${snapshot.pricing_as_of} | Unpriced entries: ${snapshot.unpriced_usage_entries} | Unpriced tokens: ${snapshot.unpriced_tokens}`,
+          `Unpriced entries: ${snapshot.unpriced_usage_entries} | Unpriced tokens: ${snapshot.unpriced_tokens}`,
           `  ${theme.fg("muted", truncateToWidth(heading, Math.max(0, width - 2), ""))}`,
         ].join("\n"), 0, 0).render(width);
         visibleRows = Math.max(1, tui.terminal.rows - header.length - controls.length - 2);
@@ -191,8 +187,6 @@ function _details(entry: UsageRow, snapshot: UsageView): string {
     `Recorded cost ($): ${entry.recorded_cost}`,
     "", "Estimates are priced subtotals. Unpriced usage appears separately.",
     "— means this currency has no priced usage. USD and CNY remain separate.",
-    _safeText(snapshot.pricing_basis),
-    `Price snapshot: ${_safeText(snapshot.pricing_as_of)} | Edit prices: ${_safeText(snapshot.pricing_file)}`,
     "OpenAI cache writes use default 30m prices. Recorded 12h writes use 12h prices.",
     "Claude cache writes use default 5m prices. Recorded 1h writes use 1h prices.",
     "Proxy, subscription and promotional charges have separate terms.",
@@ -204,7 +198,6 @@ function _details(entry: UsageRow, snapshot: UsageView): string {
     `All-workspace source assistant entries without usage: ${snapshot.missing_assistant_usage}`,
     `All-workspace parent files outside snapshot: ${snapshot.external_parent_files}`,
     `All-workspace cost source entries: provider ${snapshot.provider_cost_entries}; non-provider ${snapshot.non_provider_cost_entries}; unspecified ${snapshot.unknown_cost_entries}.`,
-    "", "Price sources:", ...snapshot.pricing_sources.map(_safeText),
     "", "Workspace paths:", ...entry.cwd_paths.map(_safeText),
   ].join("\n");
 }

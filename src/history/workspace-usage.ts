@@ -2,7 +2,7 @@ import type { Dirent } from "node:fs";
 import { open, readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { createCostEstimator, PRICING_AS_OF, PRICING_BASIS, PRICING_FILE, PRICING_SOURCES } from "./model-pricing.ts";
+import { createCostEstimator } from "./model-pricing.ts";
 
 interface UsageTotals {
   input: number;
@@ -38,10 +38,6 @@ export interface WorkspaceUsage extends UsageTotals {
 
 export interface WorkspaceUsageSnapshot {
   history_root: string;
-  pricing_as_of: string;
-  pricing_basis: string;
-  pricing_file: string;
-  pricing_sources: readonly string[];
   unpriced_usage_entries: number;
   unpriced_tokens: number;
   workspaces: WorkspaceUsage[];
@@ -103,7 +99,6 @@ export async function getWorkspaceUsage(
   const seen = new Map<string, string>();
   const snapshot: WorkspaceUsageSnapshot = {
     history_root: resolve(historyRoot), workspaces: [], copied_usage_entries: 0,
-    pricing_as_of: PRICING_AS_OF, pricing_basis: PRICING_BASIS, pricing_file: PRICING_FILE, pricing_sources: PRICING_SOURCES,
     unpriced_usage_entries: 0, unpriced_tokens: 0,
     missing_assistant_usage: 0,
     external_parent_files: new Set(sessions.flatMap(session => session.parent !== undefined && !byPath.has(session.parent) ? [session.parent] : [])).size,
