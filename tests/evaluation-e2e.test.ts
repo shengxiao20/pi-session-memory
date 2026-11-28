@@ -64,7 +64,6 @@ const reportRoot = mkdtempSync(join(tmpdir(), "pi-e2e-report-"));
 try {
   const save = (name: string, value: unknown) => writeFileSync(join(reportRoot, name), JSON.stringify(value));
   mkdirSync(join(reportRoot, "steps/review"), { recursive: true });
-  mkdirSync(join(reportRoot, "judge/review"), { recursive: true });
   save("scenario.json", historyReview);
   save("summary.json", { status: "ERROR", agent: "test/agent", judge: "test/reviewer", error: "Review interrupted" });
   save("steps/review/input.json", { prompt: "The actual submitted question" });
@@ -74,7 +73,7 @@ try {
     { id: "tool:recall_memory", passed: true, evidence: "Actual successful execution" },
     { id: "final-is-saved-document", passed: false, evidence: "Saved file differs" },
   ]);
-  save("judge/review/response.json", { response: { content: [{ type: "text", text: "Partial review answer" }], errorMessage: "Provider rejected the request" } });
+  save("steps/review/judge-response.json", { response: { content: [{ type: "text", text: "Partial review answer" }], errorMessage: "Provider rejected the request" } });
   const report = loadReportScenario(reportRoot);
   assert.equal(report.steps[0]!.question, "The actual submitted question");
   assert.equal(report.steps[0]!.answer, answer);

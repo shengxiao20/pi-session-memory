@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readSavedArtifact, snapshotKnowledge } from "../evaluation/e2e/src/artifacts.ts";
+import { readSavedArtifact, snapshotKnowledge, writeStepTraces } from "../evaluation/e2e/src/artifacts.ts";
 import { checkStep, type SavedArtifact, type ToolTrace } from "../evaluation/e2e/src/checks.ts";
 import { currentContextSave, okfUpdate } from "../evaluation/e2e/config/scenarios.ts";
 import { validateScenario } from "../evaluation/e2e/src/scenario.ts";
@@ -107,5 +107,23 @@ try {
   assert.equal(passed(misplaced, "single-meeting"), false);
 } finally {
   rmSync(updateRoot, { recursive: true });
+}
+// Required: interrupted steps retain observed calls before grading completes.
+// Executes writeStepTraces against real files; catches lost incomplete calls,
+// discarded restored results, or earlier executions leaking into another step.
+const traceRoot = mkdtempSync(join(tmpdir(), "pi-e2e-live-traces-"));
+try {
+  mkdirSync(join(traceRoot, "steps/save"), { recursive: true });
+  const call: ToolTrace = { stepId: "save", callId: "observed", name: "write_okf", args: { context: fixture.context }, start: 1 };
+  const unrelated: ToolTrace = { ...call, stepId: "discuss", callId: "earlier" };
+  const read = () => JSON.parse(readFileSync(join(traceRoot, "steps/save/traces.json"), "utf8")) as ToolTrace[];
+  writeStepTraces(traceRoot, "save", [unrelated, call]);
+  assert.deepEqual(read(), [call]);
+  Object.assign(call, { end: 2, isError: false, result: { content: [] }, restoredResult: { content: [{ type: "text", text: "Actual saved result" }], details: { meeting_id: "observed-meeting" } } });
+  writeStepTraces(traceRoot, "save", [unrelated, call]);
+  assert.equal(read()[0]!.end, 2);
+  assert.deepEqual(read()[0]!.restoredResult, call.restoredResult);
+} finally {
+  rmSync(traceRoot, { recursive: true });
 }
 console.log("evaluation E2E storage behavioral checks passed");

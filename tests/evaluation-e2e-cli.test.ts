@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import childProcess, { type SpawnOptions } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +9,7 @@ import { mock } from "node:test";
 import { expectedCheckIds } from "../evaluation/e2e/src/checks.ts";
 import { runEvaluation, type RunOptions } from "../evaluation/e2e/src/runner.ts";
 import { getScenario } from "../evaluation/e2e/src/scenario.ts";
+import { loadReportRun } from "../evaluation/e2e/src/report/report-data.ts";
 
 const root = mkdtempSync(join(tmpdir(), "pi-e2e-cli-"));
 const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
@@ -16,8 +17,10 @@ const previousExitCode = process.exitCode;
 const calls: RunOptions[] = [];
 let failedScenario: string | undefined;
 let nonzeroScenario: string | undefined;
+let missingScenario: string | undefined;
 process.env.PI_CODING_AGENT_DIR = join(root, "credentials");
 mkdirSync(process.env.PI_CODING_AGENT_DIR);
+writeFileSync(join(process.env.PI_CODING_AGENT_DIR, "auth.json"), JSON.stringify({ test: { apiKey: "private-e2e-fixture-secret" } }));
 
 // Mock only the worker subprocess. Supply complete saved results for the real
 // CLI runner and report loader; no Agent or Judge model request is made.
@@ -29,6 +32,11 @@ const worker = mock.method(childProcess, "spawn", (_command: string, args: reado
   assert.equal(options.env?.PI_CODING_AGENT_DIR, join(run.home, ".pi/agent"));
   const child = Object.assign(new childProcess.ChildProcess(), { stdout: new PassThrough(), stderr: new PassThrough() });
   queueMicrotask(() => {
+    if (run.scenario === missingScenario) {
+      child.stderr.write("Worker failed with private-e2e-fixture-secret");
+      child.emit("close", 2);
+      return;
+    }
     const status = run.scenario === failedScenario ? "ERROR" : "PASS";
     writeFileSync(join(run.output, "summary.json"), JSON.stringify({ status, agent: run.agent, judge: run.judge }));
     if (status === "PASS") {
@@ -57,10 +65,20 @@ try {
   await runEvaluation(["run", ...models, "--out", batchOutput]);
   assert.deepEqual(calls.map(run => run.scenario), expectedScenarios);
   assert.equal(new Set(calls.map(run => run.home)).size, 3);
-  assert.deepEqual(calls.map(run => run.output), expectedScenarios.map(id => join(batchOutput, id)));
+  assert.deepEqual(calls.map(run => run.output), expectedScenarios.map(id => join(batchOutput, "raw", id)));
   assert(calls.every(run => !existsSync(run.home)), "Each temporary environment must be removed");
   assert(calls.every(run => JSON.parse(readFileSync(join(run.output, "scenario.json"), "utf8")).id === run.scenario));
   assert.equal(process.exitCode, 0);
+  // Required: the retained raw data rebuilds every selected scenario in order.
+  // Executes the real runner and loader; catches misplaced output, lost batch
+  // selection, changed answers, and regeneration that starts worker requests.
+  assert.deepEqual(readdirSync(batchOutput).sort(), ["raw", "report.html"]);
+  assert.deepEqual(loadReportRun(batchOutput).map(report => report.id), expectedScenarios);
+  const originalHtml = readFileSync(join(batchOutput, "report.html"), "utf8");
+  const rebuiltHtml = join(root, "rebuilt.html");
+  await runEvaluation(["report", batchOutput, "--out", rebuiltHtml]);
+  assert.equal(readFileSync(rebuiltHtml, "utf8"), originalHtml);
+  assert.equal(calls.length, 3);
 
   // Required: an explicit ID still runs only that scenario and preserves its
   // output directory. Executes runEvaluation; catches selection being ignored.
@@ -68,7 +86,8 @@ try {
   const singleOutput = join(root, "single");
   await runEvaluation(["run", ...models, "--scenario", "okf-update", "--out", singleOutput]);
   assert.deepEqual(calls.map(run => run.scenario), ["okf-update"]);
-  assert.equal(calls[0]!.output, singleOutput);
+  assert.equal(calls[0]!.output, join(singleOutput, "raw", "okf-update"));
+  assert.deepEqual(loadReportRun(singleOutput).map(report => report.id), ["okf-update"]);
   assert.equal(process.exitCode, 0);
 
   // Required: a scenario error still allows the remaining scenarios to run,
@@ -87,6 +106,32 @@ try {
   nonzeroScenario = "history-review";
   await runEvaluation(["run", ...models, "--out", join(root, "nonzero")]);
   assert.equal(process.exitCode, 1);
+
+  // Required: worker failure remains readable after the sandbox is removed,
+  // while credentials stay private. Executes real failure persistence and the
+  // report loader; catches discarded stderr or unredacted error artifacts.
+  calls.length = 0;
+  nonzeroScenario = undefined;
+  missingScenario = "history-review";
+  const missingOutput = join(root, "missing");
+  await runEvaluation(["run", ...models, "--scenario", "history-review", "--out", missingOutput]);
+  const missingReport = loadReportRun(missingOutput)[0]!;
+  assert.equal(missingReport.status, "ERROR");
+  assert(missingReport.error?.includes("Worker failed with [REDACTED]"));
+  assert(!readFileSync(join(missingOutput, "report.html"), "utf8").includes("private-e2e-fixture-secret"));
+  assert(calls.every(run => !existsSync(run.home)));
+  assert.equal(process.exitCode, 1);
+
+  // Required: offline reading rejects missing, duplicate, and escaping index
+  // entries. Executes loadReportRun; catches silently inventing runs or reading
+  // a scenario outside raw/. These are runtime path-validation checks.
+  const index = join(singleOutput, "raw/index.json");
+  writeFileSync(index, JSON.stringify(["../all"]));
+  assert.throws(() => loadReportRun(singleOutput));
+  writeFileSync(index, JSON.stringify(["okf-update", "okf-update"]));
+  assert.throws(() => loadReportRun(singleOutput));
+  writeFileSync(index, JSON.stringify(["missing"]));
+  assert.throws(() => loadReportRun(singleOutput));
 } finally {
   worker.mock.restore();
   syncBuiltinESMExports();

@@ -57,17 +57,18 @@ export async function runEvaluation(args: string[]): Promise<void> {
   const output = values.out ? resolve(values.out) : mkdtempSync(join(repository, `evaluation/e2e/runs/${values.scenario}-`));
   if (values.out) mkdirSync(output, { mode: 0o700 });
   chmodSync(output, 0o700);
-  const directories: string[] = [];
+  const raw = join(output, "raw");
+  mkdirSync(raw, { mode: 0o700 });
+  writeFileSync(join(raw, "index.json"), JSON.stringify(selected.map(scenario => scenario.id), null, 2));
   let passed = true;
   for (const scenario of selected) {
-    const directory = batch ? join(output, scenario.id) : output;
-    if (batch) mkdirSync(directory, { mode: 0o700 });
-    directories.push(directory);
+    const directory = join(raw, scenario.id);
+    mkdirSync(directory, { mode: 0o700 });
     console.log(`Running ${scenario.id}: ${directory}`);
     const scenarioPassed = await runScenario({ repository, output: directory, agent, judge, timeoutMs, scenario: scenario.id });
     passed = passed && scenarioPassed;
   }
-  const html = writeHtmlReport(directories, join(output, "report.html"));
+  const html = writeHtmlReport([output]);
   console.log(`HTML: ${html}`);
   process.exitCode = passed ? 0 : 1;
 }
@@ -104,8 +105,11 @@ async function runScenario(options: Omit<RunOptions, "home">): Promise<boolean> 
       child.on("error", error => { clearTimeout(timer); reject(error); });
       child.on("close", code => { clearTimeout(timer); resolveChild({ code, stdout, stderr, timedOut }); });
     });
-    writeFileSync(join(output, "process.json"), redact(JSON.stringify(result, null, 2)));
-    // Apply credential redaction to text artifacts before retaining the report.
+    if (result.timedOut || !existsSync(join(output, "summary.json"))) {
+      const error = result.timedOut ? "Scenario subprocess timed out" : "Scenario worker did not produce a report";
+      writeFileSync(join(output, "summary.json"), JSON.stringify({ scenario: scenario.id, status: "ERROR", error: `${error}\n${result.stderr}\n${result.stdout}`, agent, judge }, null, 2));
+    }
+    // Apply credential redaction to every retained result, including worker errors.
     const { readdirSync } = await import("node:fs");
     const redactTree = (directory: string): void => {
       for (const item of readdirSync(directory, { withFileTypes: true })) {
@@ -115,9 +119,6 @@ async function runScenario(options: Omit<RunOptions, "home">): Promise<boolean> 
       }
     };
     redactTree(output);
-    if (result.timedOut || !existsSync(join(output, "summary.json"))) {
-      writeFileSync(join(output, "summary.json"), JSON.stringify({ scenario: scenario.id, status: "ERROR", error: result.timedOut ? "Scenario subprocess timed out" : "Scenario worker did not produce a report", agent, judge }, null, 2));
-    }
     const summary = JSON.parse(readFileSync(join(output, "summary.json"), "utf8")) as { status: string };
     console.log(`${summary.status}: ${output}`);
     return summary.status === "PASS" && result.code === 0;

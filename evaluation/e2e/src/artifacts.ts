@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { listMeetingLocations } from "../../../src/knowledge/knowledge-layout.ts";
-import { readFrontmatter, type KnowledgeSnapshot, type SavedArtifact } from "./checks.ts";
+import { readFrontmatter, type KnowledgeSnapshot, type SavedArtifact, type ToolTrace } from "./checks.ts";
+
+/** Keep observed executions readable even when the worker is interrupted. */
+export function writeStepTraces(output: string, stepId: string, traces: readonly ToolTrace[]): void {
+  writeFileSync(join(output, "steps", stepId, "traces.json"), JSON.stringify(traces.filter(trace => trace.stepId === stepId), null, 2));
+}
 
 function inside(root: string, path: string): string {
   const resolved = realpathSync(path);

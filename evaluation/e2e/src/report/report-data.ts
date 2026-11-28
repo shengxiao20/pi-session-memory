@@ -37,7 +37,7 @@ export interface ReportScenario {
 }
 type StepDefinition = ScenarioStep;
 type ScenarioDefinition = Pick<Scenario, "id" | "description" | "steps">;
-interface Summary { status: ReportStatus; agent: string; judge: unknown; durationMs?: number; error?: string; errorStep?: string; }
+interface Summary { status: ReportStatus; agent: string; judge: string; durationMs?: number; error?: string; errorStep?: string; }
 
 const rules = {
   "executions-completed": "Every tool call completes with a successful execution result.",
@@ -78,15 +78,26 @@ function ruleDescription(id: string, definition: StepDefinition): string {
 function json<T>(path: string): T { return JSON.parse(readFileSync(path, "utf8")) as T; }
 function optionalJson<T>(path: string): T | undefined { return existsSync(path) ? json<T>(path) : undefined; }
 
-/** Read persisted run evidence only. Missing artifacts in interrupted runs remain pending. */
+/** Read selected scenarios in their recorded order without model calls. */
+export function loadReportRun(directory: string): ReportScenario[] {
+  const raw = join(directory, "raw");
+  const ids = json<string[]>(join(raw, "index.json"));
+  assert(Array.isArray(ids) && ids.length > 0 && ids.every(id => typeof id === "string" && /^[a-z0-9-]+$/.test(id)), "Invalid run scenario index");
+  assert.equal(new Set(ids).size, ids.length, "Duplicate indexed scenarios");
+  return ids.map(id => {
+    const scenario = loadReportScenario(join(raw, id));
+    assert.equal(scenario.id, id, "Scenario differs from the run index");
+    return { ...scenario, run: basename(directory) };
+  });
+}
+
+/** Read persisted scenario evidence only. Interrupted results remain pending. */
 export function loadReportScenario(directory: string): ReportScenario {
   const definition = json<ScenarioDefinition>(join(directory, "scenario.json"));
   const summary = json<Summary>(join(directory, "summary.json"));
   assert(typeof definition.id === "string" && typeof definition.description === "string" && Array.isArray(definition.steps), "Invalid saved scenario");
   assert(["PASS", "FAIL", "ERROR"].includes(summary.status), "Invalid run status");
-  const metadata = optionalJson<{ agent: string; judge: string }>(join(directory, "metadata.json"));
-  const judge = metadata?.judge ?? (typeof summary.judge === "string" ? summary.judge : undefined);
-  assert(typeof summary.agent === "string" && typeof judge === "string", "Missing model identities");
+  assert(typeof summary.agent === "string" && typeof summary.judge === "string", "Missing model identities");
   const steps = definition.steps.map((step: StepDefinition) => {
     assert(typeof step.id === "string" && /^[a-z0-9-]+$/.test(step.id) && typeof step.prompt === "string", "Invalid step definition");
     const stepDir = join(directory, "steps", step.id);
@@ -111,7 +122,7 @@ export function loadReportScenario(directory: string): ReportScenario {
       const result = reviewCriteria?.find(item => item.id === criterion.id);
       return { id: criterion.id, rule: criterion.requirement, status: result ? result.passed ? "PASS" : "FAIL" : "PENDING", evidence: result?.evidence ?? "The Judge has no valid verdict yet." } as ReportRule;
     });
-    const rawReview = optionalJson<{ response: { content: { type: string; text?: string }[]; errorMessage?: string } }>(join(directory, "judge", step.id, "response.json"));
+    const rawReview = optionalJson<{ response: { content: { type: string; text?: string }[]; errorMessage?: string } }>(join(stepDir, "judge-response.json"));
     const reviewAnswer = rawReview ? rawReview.response.content.filter(part => part.type === "text").map(part => part.text ?? "").join("\n") + (rawReview.response.errorMessage ? `\n${rawReview.response.errorMessage}` : "") : undefined;
     const rows = [...checkRows, ...reviewRows];
     const status: ReportStatus = summary.errorStep === step.id ? "ERROR" : rows.some(row => row.status === "FAIL") ? "FAIL" : rows.every(row => row.status === "PASS") && input && existsSync(answerPath) ? "PASS" : "PENDING";
@@ -121,5 +132,5 @@ export function loadReportScenario(directory: string): ReportScenario {
     return { id: step.id, status, sessionId: input?.sessionId, dialogue: optionalJson<ConversationTurn[]>(join(stepDir, "dialogue.json")), question: input?.prompt ?? step.prompt, submitted: !!input, answer: existsSync(answerPath) ? readFileSync(answerPath, "utf8") : undefined, checks: checkRows, reviews: reviewRows, reviewAnswer, traces, tracesRecorded: recordedTraces !== undefined, requiredOrder: step.expectations.order, artifact: optionalJson<SavedArtifact>(join(stepDir, "artifact.json")), storage: optionalJson<StorageState>(join(stepDir, "storage.json")) };
   });
   if (summary.status === "PASS") assert(steps.length > 0 && steps.every(step => step.status === "PASS"), "Passing scenario requires every step to pass");
-  return { id: definition.id, description: definition.description, run: basename(directory), status: summary.status, agent: metadata?.agent ?? summary.agent, judge, durationMs: summary.durationMs, error: summary.error, steps };
+  return { id: definition.id, description: definition.description, run: basename(directory), status: summary.status, agent: summary.agent, judge: summary.judge, durationMs: summary.durationMs, error: summary.error, steps };
 }

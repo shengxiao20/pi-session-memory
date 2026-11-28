@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadReportScenario, type ReportRule, type ReportScenario, type ReportStatus, type ReportStep } from "./report-data.ts";
+import { loadReportRun, type ReportRule, type ReportScenario, type ReportStatus, type ReportStep } from "./report-data.ts";
 import { checkEvidence, judgeEvidence, type EvidenceView } from "./report-evidence.ts";
 import type { FileDifference } from "./report-diff.ts";
 
@@ -78,7 +78,7 @@ export function renderHtmlReport(scenarios: ReportScenario[]): string {
 }
 
 export function writeHtmlReport(directories: string[], destination = join(directories[0]!, "report.html")): string {
-  const html = renderHtmlReport(directories.map(loadReportScenario));
+  const html = renderHtmlReport(directories.flatMap(loadReportRun));
   writeFileSync(destination, html, { mode: 0o600 });
   return destination;
 }
