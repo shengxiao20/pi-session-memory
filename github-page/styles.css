@@ -55,6 +55,7 @@ h1 span { color: var(--accent); }
 .source-intro, .source-detail { font: 11px/1.5 var(--mono); color: var(--muted); }
 .source-detail { margin-left: auto; }
 .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 100px; }
+.core-features { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .feature { display: flex; flex-direction: column; padding: 32px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
 .feature:nth-child(2) { background: #21272a; }
 .feature:nth-child(3) { background: #242921; }
@@ -152,6 +153,7 @@ q { font-style: italic; }
   .frame { padding: 0 32px; }
   .hero { gap: 28px; padding-top: 52px; }
   h1 { font-size: 43px; }
+  .core-features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .feature { padding: 24px; }
   .architecture { gap: 32px; padding: 32px; }
   .source-detail { width: 100%; margin-left: 0; }
@@ -170,6 +172,7 @@ q { font-style: italic; }
   .source-strip { margin: 20px 0 32px; gap: 16px 24px; justify-content: flex-start; }
   .source-intro { width: 100%; }
   .features { grid-template-columns: 1fr; gap: 16px; margin-bottom: 64px; }
+  .core-features { grid-template-columns: 1fr; }
   .feature { padding: 28px; }
   .feature-number { margin-bottom: 22px; }
   .source-architecture { margin-bottom: 64px; }

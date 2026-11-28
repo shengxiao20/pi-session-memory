@@ -2,7 +2,7 @@
 
 **Current version: 2.0.11**
 
-Search your Pi conversation history, compare historical perspectives, and save cited knowledge for later work.
+Search Pi history, compare historical perspectives, save cited knowledge, and build ontologies from supplied context.
 
 [Project website](https://shengxiao20.github.io/pi-session-memory/) · [npm](https://www.npmjs.com/package/pi-session-memory) · [CHANGELOG.md](CHANGELOG.md)
 
@@ -11,6 +11,7 @@ Search your Pi conversation history, compare historical perspectives, and save c
 - **Find past decisions.** Search original user and assistant text across Pi sessions using case-insensitive literal keyword and phrase matching.
 - **Compare historical perspectives.** Consult selected historical Pi agents through optional multi-agent Discussion, then ask private follow-up questions.
 - **Keep reusable knowledge.** Save cited findings or current context as draft Open Knowledge Format (OKF) Markdown documents. Reuse saved knowledge in later reviews.
+- **Build ontologies.** Model entities and relationships from supplied context. Review constraints, validate the draft, preview the graph, and save after explicit approval.
 
 The plugin complements Pi's context compaction by preserving access to source transcripts.
 
@@ -98,6 +99,19 @@ Set `recallMode` during setup or through **Edit configuration**:
 **Edit configuration** saves each valid field immediately.
 The command menu also provides database session management, usage statistics, and indexed-tool-turn cleanup.
 See the [setup reference](prompts/setup.md) for configuration details.
+
+## Build ontologies
+
+An ontology models entities and their relationships as a graph. Ask Pi to build one from the context you supply:
+
+> Build an ontology of the teams and projects described in this conversation. Propose validation rules for review and show the draft graph.
+
+Pi asks you to approve validation rules before building the draft. The graph uses RDF (Resource Description Framework) data in Turtle format.
+SHACL (Shapes Constraint Language) Core checks the approved constraints. Review the validation report before saving.
+Ask Pi to open the read-only browser preview in interactive mode.
+
+Saving requires a separate explicit request and confirmation of the draft and destination. The draft must pass validation.
+Saved graphs use `ontologyPath`, or `knowledgePath/ontologies`. Existing files are preserved.
 
 ## Data and model use
 
