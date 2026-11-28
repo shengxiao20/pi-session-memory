@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Find Pi conversation history with SQLite-backed search instead of relying on lossy summaries. Use multi-agent discussion for deeper analysis and save reusable, evidence-based knowledge.">
+    <meta name="description" content="Search Pi conversation history, compare historical perspectives, and save cited OKF knowledge. Reuse saved records or append current dialogue and new historical evidence.">
     <meta name="theme-color" content="#101719">
     <meta property="og:title" content="pi-session-memory — Find scattered history. Analyze it together.">
-    <meta property="og:description" content="Find Pi conversation history with SQLite-backed search instead of relying on lossy summaries. Use multi-agent discussion for deeper analysis and save reusable, evidence-based knowledge.">
+    <meta property="og:description" content="Search Pi conversation history, compare historical perspectives, and save cited OKF knowledge. Reuse saved records or append current dialogue and new historical evidence.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://shengxiao20.github.io/pi-session-memory/">
     <title>pi-session-memory — Find scattered history. Analyze it together.</title>
@@ -61,19 +61,19 @@
             <span class="feature-number" aria-hidden="true">01 /</span>
             <h2>Find scattered context</h2>
             <p>Ask to review earlier work. Pi searches native session history with SQLite-backed keyword and phrase matching. One session format keeps retrieval aligned with Discussion.</p>
-            <a href="https://github.com/shengxiao20/pi-session-memory#core-workflow">Explore retrieval <span aria-hidden="true">↗</span></a>
+            <a href="https://github.com/shengxiao20/pi-session-memory#use-your-history">Explore retrieval <span aria-hidden="true">↗</span></a>
           </article>
           <article class="feature">
             <span class="feature-number" aria-hidden="true">02 /</span>
             <h2>Multi-agent Discussion</h2>
             <p>Activate every user-confirmed native Pi session above the returned-turn threshold. The default requires at least 6 unique hits. Agents answer privately and sequentially without changing source history.</p>
-            <a href="https://github.com/shengxiao20/pi-session-memory#discussion-private-historical-session-consultation">Explore Discussion <span aria-hidden="true">↗</span></a>
+            <a href="https://github.com/shengxiao20/pi-session-memory#compare-historical-perspectives">Explore Discussion <span aria-hidden="true">↗</span></a>
           </article>
           <article class="feature">
             <span class="feature-number" aria-hidden="true">03 /</span>
             <h2>Portable knowledge</h2>
-            <p>Save cited findings as typed draft Open Knowledge Format (OKF) Markdown. Browse explicit topic directories. Use one default or custom <code>knowledgePath</code>, independent of consultation settings.</p>
-            <a href="https://github.com/shengxiao20/pi-session-memory#saved-okf-knowledge">Explore saved knowledge <span aria-hidden="true">↗</span></a>
+            <p>Save cited findings or current dialogue as draft Open Knowledge Format (OKF) Markdown. Reuse saved records or append new evidence.</p>
+            <a href="#save-update">Explore saved knowledge <span aria-hidden="true">↓</span></a>
           </article>
         </section>
         <section class="source-architecture" id="architecture" aria-labelledby="source-architecture-title">
@@ -104,9 +104,9 @@
           <div class="architecture-intro">
             <p class="eyebrow">Historical-review routing · separate from source dependencies</p>
             <h2 id="architecture-title">One main agent.<br><span>Multiple historical perspectives.</span></h2>
-            <p>Discussion routes one recall request through user-confirmed native Pi sessions. Pi-only history avoids external formats that Discussion cannot activate directly. The main agent keeps its tools and independently checks persisted evidence.</p>
+            <p>Discussion routes one recall request through user-confirmed native Pi sessions. Pi loads selected histories into memory. The main agent keeps its tools and can inspect persisted evidence for a specific gap.</p>
             <p><code>recallMode</code> selects <code>normal</code>, <code>discussion</code>, or <code>choice</code> (default). Choice asks after each completed global/project search and shows unique-turn counts. The selection applies only to that call; Esc cancels. Non-interactive use needs a fixed mode.</p>
-            <a class="text-link" href="https://github.com/shengxiao20/pi-session-memory#architecture-decision-independent-evidence-routing">Read evidence-routing boundaries <span aria-hidden="true">↗</span></a>
+            <a class="text-link" href="https://github.com/shengxiao20/pi-session-memory#compare-historical-perspectives">Read evidence-routing boundaries <span aria-hidden="true">↗</span></a>
           </div>
           <dl class="architecture-facts" aria-label="Multi-agent architecture facts">
             <div><dt>1</dt><dd>current main agent</dd></div>
@@ -139,32 +139,58 @@
               </article>
             </div>
             <aside class="source-verification">
-              <span class="independent-tag">Independent verification lane</span>
-              <div><h3><code>fetch_session</code> stays with the main agent</h3><p>Inspect exact persisted context during Discussion. Fetching never starts automatically and never silently replaces consultation.</p></div>
+              <span class="independent-tag">Source-checking tools</span>
+              <div><h3><code>fetch_session</code> stays with the main agent</h3><p>Inspect persisted context for a specific evidence gap during Discussion. Keep each private answer within its historical session. Fetching starts through an explicit tool call.</p></div>
             </aside>
             <div class="routing-arrow" aria-hidden="true">↓</div>
             <div class="routing-outcome routing-node"><span class="node-kicker">Compared by the main agent</span><strong>Cited conclusion</strong><small>findings · decisions · uncertainty · actions</small></div>
-            <p class="route-principle"><span aria-hidden="true">✓</span> Multiple perspectives for interpretation. Persisted transcripts for verification.</p>
+            <p class="route-principle"><span aria-hidden="true">✓</span> Multiple perspectives for interpretation. Persisted transcripts for source checks.</p>
           </figure>
         </section>
         <section class="workflow section-grid" id="workflow" aria-labelledby="workflow-title">
           <div class="section-intro">
             <p class="eyebrow">The review workflow</p>
             <h2 id="workflow-title">Evidence first. Conclusions second.</h2>
-            <p>Historical review starts only when you ask for it. Ordinary questions do not trigger transcript recall.</p>
-            <a class="text-link" href="https://github.com/shengxiao20/pi-session-memory#retrieval-model">Read the retrieval contract <span aria-hidden="true">↗</span></a>
+            <p>Historical review starts only when you ask for it. Choose Normal transcript review or Discussion with confirmed historical sessions.</p>
+            <a class="text-link" href="https://github.com/shengxiao20/pi-session-memory#use-your-history">Read the history workflow <span aria-hidden="true">↗</span></a>
           </div>
           <ol class="workflow-steps">
-            <li><span class="step-number" aria-hidden="true">01</span><div><h3>Check saved knowledge</h3><p>Inspect meeting descriptions. Reuse an existing OKF document when its description clearly matches.</p></div></li>
-            <li><span class="step-number" aria-hidden="true">02</span><div><h3>Retrieve historical evidence</h3><p>Search global history and entity-matched project sessions. Expand exact turns when more context is needed.</p></div></li>
-            <li><span class="step-number" aria-hidden="true">03</span><div><h3>Review or consult</h3><p>Compare retrieved evidence directly, or activate user-confirmed native Pi sessions for optional private Discussion.</p></div></li>
-            <li><span class="step-number" aria-hidden="true">04</span><div><h3>Save a cited conclusion</h3><p>Write draft minutes and portable evidence. Keep uncertainty explicit. Participant agreement is not verification.</p></div></li>
+            <li><span class="step-number" aria-hidden="true">01</span><div><h3>Check saved knowledge</h3><p>Start at the knowledge root and follow relevant child directories. Each result covers one level. Reuse a clearly matching saved OKF.</p></div></li>
+            <li><span class="step-number" aria-hidden="true">02</span><div><h3>Retrieve historical evidence</h3><p>Search global history and entity-matched project sessions. Historical appends retrieve fresh evidence. Expand exact turns for a specific context gap.</p></div></li>
+            <li><span class="step-number" aria-hidden="true">03</span><div><h3>Review or consult</h3><p>Compare answers within their historical sessions. Record explicit decision replacements. Cite timestamps or an explicit session relationship before assigning session order.</p></div></li>
+            <li><span class="step-number" aria-hidden="true">04</span><div><h3>Save a cited conclusion</h3><p>Write draft minutes and portable evidence. Keep recorded decisions, deployment verification, uncertainty, and open questions separate. Check source evidence beyond participant agreement.</p></div></li>
           </ol>
+        </section>
+        <section class="workflow saved-knowledge" id="save-update" aria-labelledby="save-update-title">
+          <div class="section-intro">
+            <p class="eyebrow">Saved knowledge</p>
+            <h2 id="save-update-title">Choose what to save or append.</h2>
+            <p>New saves use current dialogue directly. For either append, Pi follows relevant topic directories to locate the original meeting metadata.</p>
+            <p>Appends preserve the original <code>meeting_id</code>, topic path, earlier text, and evidence. The writer renumbers new citations and returns the complete updated document.</p>
+            <a class="text-link" href="https://github.com/shengxiao20/pi-session-memory#save-or-update-knowledge">Read save and append examples <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="features">
+            <article class="feature">
+              <span class="feature-number" aria-hidden="true">01 /</span>
+              <h3>New current-context save</h3>
+              <p>Ask Pi to save the current conversation as OKF. Pi calls <code>write_okf</code> directly with an Agent-supplied snapshot of visible dialogue.</p>
+            </article>
+            <article class="feature">
+              <span class="feature-number" aria-hidden="true">02 /</span>
+              <h3>Current-context append</h3>
+              <p>Ask Pi to append the revised plan using only this conversation. Pi calls <code>write_okf</code> with the current dialogue as evidence.</p>
+            </article>
+            <article class="feature">
+              <span class="feature-number" aria-hidden="true">03 /</span>
+              <h3>Historical append</h3>
+              <p>Ask Pi to append newly available historical evidence. Pi retrieves fresh evidence, then saves through the Normal or Discussion finish tool.</p>
+            </article>
+          </div>
         </section>
         <aside class="boundaries" aria-labelledby="boundaries-title">
           <h2 id="boundaries-title">Local storage. Explicit model choices.</h2>
           <p>Literal retrieval and SQLite storage run locally. Optional relevance filtering sends transcript fragments to your configured service. Discussion uses your configured Pi model.</p>
-          <a class="text-link" href="https://github.com/shengxiao20/pi-session-memory#optional-system-one-filtering">Review model settings <span aria-hidden="true">↗</span></a>
+          <a class="text-link" href="https://github.com/shengxiao20/pi-session-memory#data-and-model-use">Review model use <span aria-hidden="true">↗</span></a>
         </aside>
         <section class="getting-started section-grid" id="get-started" aria-labelledby="get-started-title">
           <div class="section-intro">
@@ -175,9 +201,9 @@
           </div>
           <ol class="setup-steps">
             <li><h3>Install from npm</h3><p>Use the command above. Restart Pi or run <code>/reload</code> to load the extension.</p></li>
-            <li><h3>Choose your settings</h3><p>Ask Pi: <q>Set up pi-session-memory.</q> The guide explains one option at a time and saves only after your approval.</p></li>
+            <li><h3>Choose your settings</h3><p>Open <code>/pi-session-memory</code> and select <q>Agentic setup</q>. The guide explains one option at a time. Review the proposed settings and approve the final save.</p></li>
             <li><h3>Edit your configuration</h3><p>Open <code>/pi-session-memory</code> and select <q>Edit configuration</q>. Aligned rows show variable names with required/optional and <code>now: value</code> labels. Saved fields show current values; unset fields show defaults. Select a field to see its input rules. Enter saves immediately; Esc goes back.</p></li>
-            <li><h3>Import your existing history</h3><p>Ask Pi: <q>Import my Pi conversation history.</q> You can also use the <code>/pi-session-memory</code> menu.</p></li>
+            <li><h3>Import your existing history</h3><p>Approve the separate import after setup, or select <q>Import history</q> from the command menu. Full import can restore sessions manually deleted from SQLite.</p></li>
             <li><h3>Ask for an explicit review</h3><p>For example: <q>Review our earlier work on offline eval and summarize the decisions and open questions.</q></p></li>
           </ol>
         </section>

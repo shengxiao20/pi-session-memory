@@ -38,18 +38,50 @@ Ask Pi explicitly to look back at earlier work:
 
 > Look back at our OAuth renewal conversations. What did we decide, and which questions remain?
 
-Pi checks saved knowledge first. It searches source transcripts when no saved description matches your request.
-New reviews save conclusions with source citations and return the saved OKF document.
+Pi checks saved knowledge first. It starts at the knowledge root and follows relevant child directories.
+Each catalogue result covers one directory level. Pi checks relevant branches before reporting a missing document.
+It searches source transcripts when no saved description matches your request.
+New reviews save conclusions with source citations and return the complete saved OKF document.
 
-To compare historical agents' perspectives, select **Discussion** when prompted:
+## Compare historical perspectives
+
+Choose **Discussion** when prompted, or set `recallMode` to `discussion`:
 
 > Review our earlier OAuth renewal conversations with historical agents and compare their answers.
 
 Pi opens a checklist of eligible sessions. Confirm the sessions that you want to consult.
+Pi can ask private follow-up questions before it saves the conclusion and releases the participants.
 
-You can also save the current context directly:
+Pi compares each answer within its historical session and records explicit decision replacements.
+Claims about session order require cited timestamps or an explicit relationship between those sessions.
+A session that reports only a proposal can coexist with another session that records a final decision.
+Recorded decisions and evidence of production deployment remain separate.
 
-> Save the current context as OKF.
+## Save or update knowledge
+
+Choose the evidence source in your request:
+
+- **New current-context save.** Pi calls `write_okf` directly with an Agent-supplied snapshot of the visible dialogue.
+- **Current-context append.** Pi locates the original meeting metadata, then calls `write_okf` with the current dialogue only.
+- **Historical append.** Pi locates the original meeting metadata and retrieves fresh historical evidence, even when the saved document already matches.
+  Normal uses `finish_memory_recall`; Discussion uses `finish_session_consultation`.
+
+For a new current-context save:
+
+> Save the current context as OKF. Use only this conversation.
+
+To append a revision from the current conversation:
+
+> Append the revised plan we just confirmed to the original rollout OKF. Use only this conversation, without retrieving historical conversations.
+
+To append new historical evidence:
+
+> Append new historical evidence to the original OAuth renewal OKF. Review the newly available conversations and record the latest decision and its reasons.
+
+For either append, Pi follows relevant catalogue directories to locate the target.
+It copies the existing `meeting_id` and reuses the topic path and directory summaries.
+The writer preserves earlier content and evidence, adds the update, and renumbers new source citations.
+The final answer returns the complete updated document.
 
 Saved knowledge uses your configured `knowledgePath`, or `~/.pi/agent/pi-session-memory/knowledge` by default.
 
