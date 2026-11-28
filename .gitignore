@@ -1,7 +1,12 @@
 node_modules/
 .codegraph/
+
+# local files and package archives
+.DS_Store
 *.tgz
 quick-notes/
+
+# test results and datasets
 evaluation/data/
 evaluation/*
 !evaluation/locomo/
@@ -11,6 +16,8 @@ evaluation/e2e/*
 !evaluation/e2e/*.ts
 !evaluation/e2e/report-template.html
 !evaluation/e2e/README.md
+evaluation/e2e/runs/
+evaluation/e2e/example/
 evaluation/locomo/*
 !evaluation/locomo/*.ts
 !evaluation/locomo/.env.example

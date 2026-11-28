@@ -38,12 +38,16 @@ Changes since the published npm release `pi-session-memory@2.0.10`.
   graphs in Turtle format, with previews and interactive graph browsing.
 - Keeps draft state across turns and compaction within the active process.
   Session changes, tree navigation, shutdown, and reload clear drafts.
-- Saves new `.ttl` files under `knowledgePath/ontologies` after a user request
-  and native confirmation of the exact revision. Existing files stay intact.
+- Saves new `.ttl` files under `ontologyPath`, or `knowledgePath/ontologies`,
+  after a user request and native confirmation of the exact revision.
+  Existing files stay intact.
 - Adds `/search-ontology` and `search_ontology` for Agent-led vocabulary
   discovery and source-cited queries over saved graphs and the current draft.
   Turtle parsing checks syntax and absolute identifiers.
-  Semantic validation and inference require external tooling.
+- Validates drafts against approved Shapes Constraint Language (SHACL) Core
+  rules. Rule approval and save confirmation are separate steps.
+  Failed validation blocks publication; zero targets check no data nodes.
+  RDF inference requires external tooling.
 - Keeps search evidence in request-local memory and excludes ontology-tool
   turns from SQLite indexing.
 
