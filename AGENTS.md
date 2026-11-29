@@ -34,6 +34,16 @@
 - Keep the source-editable model-price table in `src/history/model-pricing.ts`.
   This table is separate from the user's runtime configuration file.
 
+## New feature follow-up
+
+- After adding each new feature, ask the user whether to update:
+  - The npm version in `package.json`, with matching `package-lock.json` versions.
+  - `CHANGELOG.md`.
+  - `README.md`.
+  - `github-page/`.
+- Wait for explicit approval before updating these version and documentation
+  files. Apply only the updates that the user approves.
+
 ## Verification
 
 - Run `npm run typecheck` and `npm run lint` after prompt extraction.
