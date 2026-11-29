@@ -63,16 +63,47 @@ const main = SessionManager.create(root, join(root, "main"));
 const probePath = join(root, "main-tool-probe.txt");
 writeFileSync(probePath, "main tools remain usable");
 const calls: any[] = [];
+const historyProbe: { reference?: any; pages: string[] } = { pages: [] };
+const assertConsultantTools = (context: any) => {
+  assert.deepEqual(context.tools.map((tool: any) => tool.name).sort(),
+    ["read_compacted_history", "search_compacted_history"],
+    "historical consultants must have only the two read-only history tools");
+};
+const toolCall = (name: string, arguments_: any) => ({
+  ...assistant(""), content: [{ type: "toolCall" as const,
+    id: `probe-${calls.length}`, name, arguments: arguments_ }],
+  stopReason: "toolUse" as const,
+});
 const provider: any = {
   id: model.provider, name: "Test", auth: { apiKey: { name: "Test", resolve: async () => ({ auth: { apiKey: "test" } }) } },
   getModels: () => [model],
   streamSimple(_model: any, context: any) {
-    calls.push(context);
+    calls.push(JSON.parse(JSON.stringify(context)));
     const stream = createAssistantMessageEventStream();
     const last = context.messages.at(-1);
-    const message = last?.role === "user" && JSON.stringify(last.content).includes("main tool probe")
-      ? { ...assistant(""), content: [{ type: "toolCall", id: `probe-${calls.length}`, name: "read", arguments: { path: probePath } }], stopReason: "toolUse" as const }
-      : assistant(`private answer ${calls.length}`);
+    let message: any = assistant(`private answer ${calls.length}`);
+    if (last?.role === "user" && JSON.stringify(last.content).includes("main tool probe")) {
+      message = toolCall("read", { path: probePath });
+    } else if (last?.role === "user" && JSON.stringify(last.content).includes("historical decompaction probe")) {
+      historyProbe.pages = [];
+      message = toolCall("search_compacted_history", { query: "batch size", limit: 1 });
+    } else if (last?.role === "toolResult" && last.toolName === "search_compacted_history") {
+      assert.equal(last.isError, false);
+      const found = JSON.parse(last.content[0].text);
+      assert.equal(found.total_matches, 1);
+      historyProbe.reference = { session_id: found.session_id,
+        compaction_id: found.compaction_id, entry_id: found.matches[0].entry_id };
+      message = toolCall("read_compacted_history", { ...historyProbe.reference, limit: 200 });
+    } else if (last?.role === "toolResult" && last.toolName === "read_compacted_history") {
+      assert.equal(last.isError, false);
+      const page = JSON.parse(last.content[0].text);
+      assert.ok(Array.from(page.text).length <= 200);
+      historyProbe.pages.push(page.text);
+      message = page.next_offset === null
+        ? assistant(`Recovered batch size 17 [${page.entry_id}]`)
+        : toolCall("read_compacted_history", { ...historyProbe.reference,
+          offset: page.next_offset, limit: 200 });
+    }
     queueMicrotask(() => { stream.push({ type: "start", partial: message }); stream.push({ type: "done", reason: message.stopReason, message }); });
     return stream;
   },
@@ -127,21 +158,61 @@ const answer = await realAgent.ask("private test");
 assert.equal(answer.answer, "private answer 1");
 assert.ok(answer.messageIds.length >= 2);
 assert.ok(calls[0].messages.some((message: any) => message.role === "user" && JSON.stringify(message.content).includes("historical-0")));
-assert.equal(calls[0].tools?.length ?? 0, 0);
+assertConsultantTools(calls[0]);
 assert.equal(readFileSync(managers[0].getSessionFile(), "utf8"), originalBytes, "consultation must not append to the original session");
 await realAgent.abort(); realAgent.dispose();
 const branchManager = managers[1];
 const oldUserId = turns[1].user_message_id;
 branchManager.branch(oldUserId);
+branchManager.appendMessage({ ...assistant(""), stopReason: "toolUse",
+  content: [{ type: "toolCall", id: "archived-call", name: "bash",
+    arguments: { command: "historical batch inspection" } }] });
+const archivedPayload = `batch size: 17\n${"工具🙂".repeat(200)}\nEND_PAYLOAD`;
+const archivedResultId = branchManager.appendMessage({ role: "toolResult",
+  toolCallId: "archived-call", toolName: "bash", isError: false,
+  content: [{ type: "text", text: archivedPayload }], timestamp: Date.now() });
 const activeUserId = branchManager.appendMessage({ role: "user", content: "active-branch-evidence", timestamp: Date.now() });
 branchManager.appendMessage(assistant("active branch reply"));
-branchManager.appendCompaction("retained-compaction-evidence", activeUserId, 100);
+const branchCompactionId = branchManager.appendCompaction("retained-compaction-evidence", activeUserId, 100);
+const branchBytes = readFileSync(branchManager.getSessionFile(), "utf8");
+const mainEntriesBefore = structuredClone(main.getEntries());
 const branchAgent = await createHistoricalAgent([turns[1]], ctx);
 await branchAgent.ask("Check restored branch");
 const restored = JSON.stringify(calls[1].messages);
 assert.match(restored, /active-branch-evidence/);
 assert.match(restored, /retained-compaction-evidence/);
 assert.doesNotMatch(restored, /old answer 1/);
+assert.doesNotMatch(restored, /batch size: 17/);
+
+// Real SDK tools read the consultant's branch, page Unicode, and retain evidence for follow-up.
+const historyCallsBefore = calls.length;
+const recovered = await branchAgent.ask("historical decompaction probe");
+assert.deepEqual(historyProbe.reference, { session_id: branchManager.getSessionId(),
+  compaction_id: branchCompactionId, entry_id: archivedResultId });
+assert.ok(historyProbe.pages.length > 1);
+assert.ok(historyProbe.pages.join("").endsWith(archivedPayload), "all source text must survive paging without missing or repeated characters");
+assert.equal(recovered.answer, `Recovered batch size 17 [${archivedResultId}]`);
+assert.ok(calls.slice(historyCallsBefore).every(call => {
+  assertConsultantTools(call);
+  return !JSON.stringify(call.messages).includes("old answer 1");
+}), "decompaction must stay on the loaded historical branch");
+const followUpCall = calls.length;
+await branchAgent.ask("Check the recovered value again");
+assert.ok(calls[followUpCall].messages.some((message: any) => message.role === "toolResult"
+  && message.toolName === "read_compacted_history"
+  && JSON.stringify(message.content).includes("batch size: 17")), "follow-up must retain decompaction evidence in the consultant's memory");
+
+// A requested file tool remains unavailable to the consultant, even when the main agent has it.
+const deniedCall = calls.length;
+await branchAgent.ask("main tool probe from historical consultant");
+const deniedResult = calls[deniedCall + 1].messages.at(-1);
+assert.equal(deniedResult.role, "toolResult");
+assert.equal(deniedResult.toolName, "read");
+assert.equal(deniedResult.isError, true);
+assert.ok(!JSON.stringify(calls[deniedCall + 1].messages).includes("main tools remain usable"));
+assert.equal(readFileSync(probePath, "utf8"), "main tools remain usable");
+assert.equal(readFileSync(branchManager.getSessionFile(), "utf8"), branchBytes, "search, read and follow-up must leave the original historical file intact");
+assert.deepEqual(main.getEntries(), mainEntriesBefore, "consultant tools must leave the main session unchanged");
 await branchAgent.abort(); branchAgent.dispose();
 // Legacy-format migration happens only in memory. Malformed JSON must throw without changing source bytes.
 const legacyBytes = originalBytes.replace('"version":3', '"version":2');
@@ -428,7 +499,7 @@ const startDiscussion = async () => {
   const result = await extensionTools.get("recall_memory").execute("discussion", discussionOptions, undefined, () => {}, picker);
   assert.equal(choices.length, configuredMode === "choice" ? 1 : 0);
   assert.equal(result.details.recallMode, "discussion");
-  assert.ok(calls.slice(callsBefore).every(call => (call.tools?.length ?? 0) === 0 && /historical session consultant/.test(call.systemPrompt)), "only historical consultants must be tool-free");
+  for (const call of calls.slice(callsBefore)) assertConsultantTools(call);
   assert.equal(result.details.consultation.answers.length, 4);
   assert.deepEqual(mainAgent.getActiveToolNames(), mainTools);
   assert.equal(mainAgent.systemPrompt, mainPrompt);

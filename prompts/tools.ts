@@ -5,8 +5,42 @@ import {
   SAVED_OKF_FINAL_NOTICE,
   COMPACTED_HISTORY_NOTICE,
   HISTORY_ROUTING_NOTICE,
+  HISTORICAL_COMPACTED_HISTORY_NOTICE,
 } from "./guidance.ts";
 import { TOOL_NAMES as tools } from "./tool-names.ts";
+
+export const HISTORICAL_COMPACTED_TOOL_PROMPTS = {
+  [tools.searchCompactedHistory]: {
+    description:
+      "Search this loaded historical session for a specific detail " +
+      "omitted by compaction. Searches stored text and tool arguments " +
+      "only on its active compacted branch, with current context edits " +
+      "applied. Matching is literal and case-insensitive. An empty query " +
+      "lists readable entries. Returns bounded excerpts, session and " +
+      "compaction IDs, entry IDs and match-page continuation.",
+    promptSnippet: "Find missing evidence in the loaded historical session.",
+    promptGuidelines: [
+      HISTORICAL_COMPACTED_HISTORY_NOTICE,
+      COMPACTED_HISTORY_NOTICE,
+    ],
+  },
+  [tools.readCompactedHistory]: {
+    description:
+      "Read a missing detail from this loaded historical session, using " +
+      `an entry found by ${tools.searchCompactedHistory}. Copy ` +
+      "session_id, compaction_id and entry_id from search. Returns a " +
+      "Unicode-character page and optional neighbors on its active " +
+      "compacted branch. Copy next_offset to continue the same window. " +
+      "Text, tool arguments and results retain their stored content, " +
+      "subject to current context edits. Source entries stay intact.",
+    promptSnippet:
+      "Read messages and tool payloads from the loaded historical session.",
+    promptGuidelines: [
+      HISTORICAL_COMPACTED_HISTORY_NOTICE,
+      COMPACTED_HISTORY_NOTICE,
+    ],
+  },
+};
 
 // Schemas, handlers and rendering stay in registration modules.
 export const TOOL_PROMPTS = {

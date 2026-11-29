@@ -3,6 +3,9 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import type { RecallTurnResult } from "../contracts/recall.ts";
 import type { ConsultationAnswer } from "../contracts/consultation.ts";
 import { HISTORICAL_CONSULTANT_SYSTEM_PROMPT } from "../../prompts/models.ts";
+import { HISTORICAL_COMPACTED_TOOL_PROMPTS } from "../../prompts/tools.ts";
+import { TOOL_NAMES } from "../../prompts/tool-names.ts";
+import { createCompactedHistoryTools } from "../history/compacted-history-tools.ts";
 export interface HistoricalAgent {
   ask(question: string, signal?: AbortSignal): Promise<ConsultationAnswer>;
   abort(): Promise<void>;
@@ -46,7 +49,11 @@ export const createHistoricalAgent: HistoricalAgentFactory = async (turns, conte
   if (providerConfig) runtime.registerProvider(context.model.provider, providerConfig);
   const { session, modelFallbackMessage } = await createAgentSession({
     cwd: stored.session.cwd, model: context.model, modelRuntime: runtime, sessionManager: manager,
-    resourceLoader: loader, tools: [], noTools: "all", thinkingLevel: context.thinkingLevel,
+    resourceLoader: loader,
+    tools: [TOOL_NAMES.searchCompactedHistory, TOOL_NAMES.readCompactedHistory],
+    noTools: "builtin",
+    customTools: createCompactedHistoryTools(HISTORICAL_COMPACTED_TOOL_PROMPTS),
+    thinkingLevel: context.thinkingLevel,
     settingsManager: SettingsManager.inMemory({ retry: { enabled: false, provider: { maxRetries: 0 } }, compaction: { enabled: false } }),
   });
   if (modelFallbackMessage) { session.dispose(); throw new Error(modelFallbackMessage); }
