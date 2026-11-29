@@ -4,6 +4,7 @@ import {
   OKF_OUTPUT_NOTICE,
   SAVED_OKF_FINAL_NOTICE,
   COMPACTED_HISTORY_NOTICE,
+  HISTORY_ROUTING_NOTICE,
 } from "./guidance.ts";
 import { TOOL_NAMES as tools } from "./tool-names.ts";
 
@@ -11,23 +12,34 @@ import { TOOL_NAMES as tools } from "./tool-names.ts";
 export const TOOL_PROMPTS = {
   [tools.searchCompactedHistory]: {
     description:
-      "Search text and tool arguments in the active branch's compacted " +
-      "messages. Uses SessionManager directly, with current context " +
-      "edits applied. Matching is literal and case-insensitive. An empty " +
-      "query lists readable entries. Returns bounded excerpts, session " +
-      "and compaction IDs, entry IDs and match-page continuation.",
-    promptSnippet: "Find details omitted from the current compaction summary.",
-    promptGuidelines: [COMPACTED_HISTORY_NOTICE],
+      "Decompaction search: use when you remember something from the " +
+      "active session or its summary and need details omitted by " +
+      "compaction. Searches stored text and tool arguments only on the " +
+      "current compacted branch through SessionManager, with current " +
+      "context edits applied. For unfamiliar historical information or " +
+      `cross-session discovery, use ${tools.recallMemory} after saved ` +
+      "knowledge inspection. Matching is literal and case-insensitive. " +
+      "An empty query lists readable entries. Returns bounded excerpts, " +
+      "session and compaction IDs, entry IDs and match-page continuation.",
+    promptSnippet:
+      "Find remembered current-session details omitted by compaction.",
+    promptGuidelines: [HISTORY_ROUTING_NOTICE, COMPACTED_HISTORY_NOTICE],
   },
   [tools.readCompactedHistory]: {
     description:
-      "Read a Unicode-character page of a compacted entry and optional " +
-      "neighbors on the active branch. Copy session_id, compaction_id " +
-      "and entry_id from search. Copy next_offset to continue the same " +
-      "window. Text, tool arguments and results retain their stored " +
-      "content, subject to current context edits. Source entries stay intact.",
-    promptSnippet: "Page through compacted message text and tool payloads.",
-    promptGuidelines: [COMPACTED_HISTORY_NOTICE],
+      "Decompaction read: recover a remembered current-session detail " +
+      `from an entry found by ${tools.searchCompactedHistory}. Read a ` +
+      "Unicode-character page and optional neighbors on the active " +
+      "compacted branch. For an indexed hit from SQLite history search, " +
+      `use ${tools.fetchSession} instead. Copy session_id, compaction_id ` +
+      "and entry_id from decompaction search. Copy next_offset to " +
+      "continue the same window. Text, tool arguments and results retain " +
+      "their stored content, subject to current context edits. Source " +
+      "entries stay intact.",
+    promptSnippet:
+      "Read stored messages and tool payloads for a remembered " +
+      "current-session detail.",
+    promptGuidelines: [HISTORY_ROUTING_NOTICE, COMPACTED_HISTORY_NOTICE],
   },
   [tools.followUpSession]: {
     description:
@@ -69,13 +81,16 @@ export const TOOL_PROMPTS = {
   },
   [tools.inspectMemoryKnowledge]: {
     description:
-      "Read directory summaries and immediate meeting frontmatter " +
-      "for an explicit look-back request or append. Start at the " +
-      "bundle root and follow returned catalogue paths. A missing " +
+      "Inspect saved knowledge before SQLite historical research, " +
+      "including unfamiliar topics and cross-session requests, or for " +
+      "an explicit append. Read directory summaries and immediate " +
+      "meeting frontmatter. Start at the bundle root and follow returned " +
+      "catalogue paths. A missing " +
       "knowledge root returns an empty catalogue. Optional metadata " +
       "gaps and changed summaries are reported for review.",
-    promptSnippet: "Inspect saved knowledge metadata before historical recall.",
-    promptGuidelines: [KNOWLEDGE_FIRST_NOTICE],
+    promptSnippet:
+      "Inspect saved knowledge before SQLite historical research or appends.",
+    promptGuidelines: [HISTORY_ROUTING_NOTICE, KNOWLEDGE_FIRST_NOTICE],
   },
   [tools.readMemoryKnowledge]: {
     description:
@@ -85,8 +100,14 @@ export const TOOL_PROMPTS = {
   },
   [tools.recallMemory]: {
     description:
-      "Retrieve new evidence for an explicit look-back request after " +
-      "saved knowledge inspection. One call searches global turns, " +
+      "SQLite history search: use for unfamiliar historical information, " +
+      "when you have no current-session recollection, or for any " +
+      "cross-session request. For something you remember from the " +
+      "active session but need to inspect in detail, use " +
+      `${tools.searchCompactedHistory} and ${tools.readCompactedHistory}. ` +
+      "Retrieve new evidence after saved knowledge inspection. Searches " +
+      "indexed conversation turns rather than complete message entries " +
+      "or tool payloads. One call searches global turns, " +
       "then sessions whose stored directory names match the supplied " +
       "entities. Each stage ranks and limits results before Jev " +
       "filtering; project results are deduplicated against global " +
@@ -99,23 +120,35 @@ export const TOOL_PROMPTS = {
       "Only when none qualify, this call uses normal with the same " +
       "evidence. Cancellation and errors keep their own outcomes. " +
       "Consultation uses in-memory copies; source JSONL stays unchanged.",
-    promptSnippet: "Retrieve historical evidence using literal topic entities.",
-    promptGuidelines: [KNOWLEDGE_FIRST_NOTICE, OKF_OUTPUT_NOTICE],
+    promptSnippet:
+      "Discover unfamiliar or cross-session conversation history " +
+      "through SQLite.",
+    promptGuidelines: [
+      HISTORY_ROUTING_NOTICE,
+      KNOWLEDGE_FIRST_NOTICE,
+      OKF_OUTPUT_NOTICE,
+    ],
   },
   [tools.reviewJevFiltered]: {
     description:
-      "Audit possible Jev false negatives after recall. Reuse the " +
-      "original entities, primary_entity and complete question. Returns " +
-      "only filtered-out turns with their maximum Jev noul relevance.",
+      "Audit possible Jev false negatives after SQLite history recall. " +
+      "Reuse the original entities, primary_entity and complete question. " +
+      "Returns only filtered-out turns with their maximum Jev noul relevance.",
     promptSnippet: "Audit transcript evidence omitted by Jev filtering.",
   },
   [tools.fetchSession]: {
     description:
-      "Read ordered transcript context around a returned Fetch turn ID " +
-      "when an excerpt lacks context. Copy the exact ID and use the " +
-      "smallest useful before/after window. Both zero reads the target.",
-    promptSnippet: "Expand a recalled excerpt with surrounding turns.",
-    promptGuidelines: [OKF_OUTPUT_NOTICE],
+      "SQLite history read: expand a hit returned by " +
+      `${tools.recallMemory} or ${tools.reviewJevFiltered} with ordered ` +
+      "indexed turns when an excerpt lacks context. For a remembered " +
+      "detail in the active session's compacted messages, use " +
+      `${tools.searchCompactedHistory} and ${tools.readCompactedHistory} ` +
+      "instead. This reads indexed turn text rather than complete " +
+      "message entries or tool payloads. Copy the exact Fetch turn ID " +
+      "and use the smallest useful before/after window. Both zero reads " +
+      "the target.",
+    promptSnippet: "Expand SQLite search hits with indexed turn context.",
+    promptGuidelines: [HISTORY_ROUTING_NOTICE, OKF_OUTPUT_NOTICE],
   },
   [tools.finishMemoryRecall]: {
     description:
