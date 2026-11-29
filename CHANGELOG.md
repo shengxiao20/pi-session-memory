@@ -1,5 +1,52 @@
 # Changelog
 
+## [2.0.13]
+
+### Current-session decompaction
+
+- Adds `search_compacted_history` and `read_compacted_history` to recover
+  remembered details from the active session's compacted branch.
+- Reads `SessionManager` directly, before the latest compaction boundary.
+  Readback requires no SQLite import or synchronization.
+- Includes stored text, tool arguments, and tool results.
+  Current context edits apply: omitted entries stay omitted, and replacements
+  return their effective text.
+- Supports case-insensitive literal search, bounded neighboring entries,
+  and Unicode-character paging. Reads validate session, compaction, and entry
+  IDs returned by search.
+- Returns selected evidence as ordinary tool results without restoring all
+  history, starting historical review, or saving minutes.
+  Native compaction and source entries stay unchanged.
+- Keeps thinking, image data, context-hook content, and external observation
+  files outside the readback view.
+
+### Historical Discussion
+
+- Gives historical agents only the two read-only decompaction tools.
+  Agents use reconstructed context and supplied indexed evidence first,
+  then recover specific gaps from their own active compacted branch.
+- Reads an in-memory historical session copy without changing source JSONL.
+  File tools, cross-session search, and main-session access remain outside
+  each historical agent's permissions.
+
+### Retrieval guidance and documentation
+
+- Separates remembered current-session details from unfamiliar history and
+  cross-session requests. SQLite handles unfamiliar and cross-session history,
+  including remembered discussions from other sessions.
+- Keeps saved-knowledge inspection, evidence comparison, and conclusion saving
+  in the SQLite historical-review workflow.
+  `fetch_session` expands indexed turns rather than complete message entries.
+- Updates README and GitHub Pages with route comparisons, tool sequences,
+  examples, readback limits, and historical-agent permissions.
+
+## [2.0.12]
+
+### Installation
+
+- Adds `@tpluscode/rdf-ns-builders` as a direct runtime dependency for
+  Shapes Constraint Language (SHACL) validation.
+
 ## [2.0.11]
 
 Changes since the published npm release `pi-session-memory@2.0.10`.
