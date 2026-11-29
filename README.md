@@ -1,7 +1,5 @@
 # pi-session-memory
 
-**Current version: 2.0.11**
-
 Recover compacted session details, search Pi history with SQLite, compare historical perspectives, save cited knowledge, and build ontologies from supplied context.
 
 [Project website](https://shengxiao20.github.io/pi-session-memory/) · [npm](https://www.npmjs.com/package/pi-session-memory) · [CHANGELOG.md](CHANGELOG.md)
