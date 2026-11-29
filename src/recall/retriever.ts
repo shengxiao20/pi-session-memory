@@ -12,11 +12,11 @@ export function recallTurns(options: RecallOptions | string[]): RecallTurnResult
     throw new Error("primary_entity must be non-empty and included in entities");
   }
   if (terms.length === 0) return [];
-  const matchExpression = "instr(lower(turns.user_text || ' ' || turns.reply_text), ?) > 0";
+  const matchExpression = "instr(memory_lower(turns.user_text || ' ' || turns.reply_text), ?) > 0";
   const scoreExpression = terms.map(() => `CASE WHEN ${matchExpression} THEN 1 ELSE 0 END`).join(" + ")
     + (primary === undefined ? "" : ` + CASE WHEN ${matchExpression} THEN 10 ELSE 0 END`);
   const scoreParameters = primary === undefined ? terms : [...terms, primary];
-  const filters = ["(" + terms.map(() => "instr(lower(turns.user_text || ' ' || turns.reply_text), ?) > 0").join(" OR ") + ")"];
+  const filters = ["(" + terms.map(() => matchExpression).join(" OR ") + ")"];
   const scopedParameters: Array<string | number> = [];
   if (normalized.sources?.length) { filters.push(`sessions.source IN (${normalized.sources.map(() => "?").join(", ")})`); scopedParameters.push(...normalized.sources); }
   if (normalized.cwd !== undefined) { filters.push("sessions.cwd = ?"); scopedParameters.push(normalized.cwd); }

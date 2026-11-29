@@ -56,6 +56,12 @@ try {
     const results = recallTurns({ ...query, sources: [source] });
     assert.deepEqual(results.map(turn => [turn.turn_id.split(":").at(-1), turn.score]), [["reply", 13], ["phrase", 13], ["punctuation", 2], ["loose", 2], ["single", 1]]);
     assert.deepEqual(recallTurns({ ...query, entities: [...query.entities, "JOULE", " joule engagement layer "], sources: [source] }), results, "duplicates must not inflate base score or bonus");
+    add("unicode-user", 0, "CAFÉ");
+    add("unicode-reply", 0, "Where?", "ΑΘΗΝΑ");
+    for (const [entity, id] of [["café", "unicode-user"], ["ΑΘΗΝΑ", "unicode-reply"]]) {
+      const literal = recallTurns({ entities: [entity!], primary_entity: entity, sessionIds: [session_id] });
+      assert.deepEqual(literal.map(turn => [turn.turn_id, turn.score]), [[`${session_id}:${id}`, 11]], "Unicode case conversion matches both transcript roles and awards the primary bonus");
+    }
   }
   assert.throws(() => recallTurns({ entities: ["joule"], primary_entity: "engagement" }));
   writeFileSync(configPath, JSON.stringify({ recallLimit: 1 }));

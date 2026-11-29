@@ -38,7 +38,7 @@ for (const value of [{ ...enabled, enableEnv: "TEST_CONSULTATION" }, { ...enable
   configure(value); assert.throws(() => getSessionMemoryConfig());
 }
 configure(enabled);
-const { SessionManager, ModelRuntime, ModelRegistry, createAgentSession, createExtensionRuntime, SettingsManager } = await import("@earendil-works/pi-coding-agent");
+const { SessionManager, ModelRuntime, ModelRegistry, createAgentSession, createExtensionRuntime, SettingsManager, withFileMutationQueue } = await import("@earendil-works/pi-coding-agent");
 const aiPath = new URL("../node_modules/@earendil-works/pi-ai/dist/index.js", import.meta.resolve("@earendil-works/pi-coding-agent")).href;
 const { createAssistantMessageEventStream } = await import(aiPath);
 const { upsertSession, upsertTurn } = await import("../src/history/db.ts");
@@ -423,7 +423,32 @@ const { ConsultationPresentation, cleanDisplayText } = await import("../src/pres
 assert.equal(cleanDisplayText("\u001b[31m安全文本\u001b[0m\u0007"), "安全文本");
 const presentation = new ConsultationPresentation();
 const { MemoryOutput } = await import("../src/presentation/memory-output.ts");
-registerConsultationTools((tool: any) => { registered.push(tool); }, runtime, presentation, new MemoryOutput());
+const consultationOutput = new MemoryOutput();
+registerConsultationTools((tool: any) => { registered.push(tool); }, runtime, presentation, consultationOutput);
+const cancelledFinish = await runtime.start(turns, "Cancel queued consultation save", ctx);
+consultationOutput.startDiscussion();
+const logBeforeCancel = readFileSync(join(knowledgePath, "log.md"), "utf8");
+const topicsBeforeCancel = readdirSync(join(knowledgePath, "meetings", conclusion.topic_path));
+let enterFinishQueue!: () => void;
+let releaseFinishQueue!: () => void;
+const finishQueueEntered = new Promise<void>(resolve => { enterFinishQueue = resolve; });
+const finishQueueWaiting = new Promise<void>(resolve => { releaseFinishQueue = resolve; });
+const heldFinishQueue = withFileMutationQueue(join(knowledgePath, "log.md"), async () => { enterFinishQueue(); await finishQueueWaiting; });
+await finishQueueEntered;
+const finishController = new AbortController();
+const finishReason = new Error("Cancel queued consultation save");
+const pendingFinish = registered.find(tool => tool.name === "finish_session_consultation").execute("cancel-finish", {
+  consultation_id: cancelledFinish.consultation_id, conclusion,
+}, finishController.signal, undefined, ctx);
+finishController.abort(finishReason);
+const rejectedFinish = assert.rejects(pendingFinish, error => error === finishReason);
+releaseFinishQueue();
+await Promise.all([heldFinishQueue, rejectedFinish]);
+assert.equal(readFileSync(join(knowledgePath, "log.md"), "utf8"), logBeforeCancel);
+assert.deepEqual(readdirSync(join(knowledgePath, "meetings", conclusion.topic_path)), topicsBeforeCancel);
+assert.equal(consultationOutput.finalize(assistant("No saved result")).stopReason, "error");
+await runtime.followUp(cancelledFinish.consultation_id!, turns[3].session_id, "Still available after cancelled save", ctx);
+await runtime.cancel(cancelledFinish.consultation_id!, ctx);
 const { initTheme } = await import("@earendil-works/pi-coding-agent");
 const { getThemeByName } = await import(new URL("modes/interactive/theme/theme.js", import.meta.resolve("@earendil-works/pi-coding-agent")).href);
 const { stripVTControlCharacters } = await import("node:util");

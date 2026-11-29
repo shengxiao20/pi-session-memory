@@ -202,6 +202,36 @@ try {
   assert.match(newDocument.details.meeting_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.equal(readMemoryKnowledge(newDocument.details.meeting_id).markdown, newDocument.details.markdown);
 
+  for (const [tool, params, queuePath] of [
+    [writeOkf, { question: "Cancelled context", context: "Visible snapshot", conclusion, meeting_id: null }, join(knowledgeRoot, "log.md")],
+    [finishRecall, { question: "Cancelled recall", conclusion, meeting_id: "joule" }, saved.path],
+  ] as const) {
+    output.reset();
+    if (tool === finishRecall) output.addTranscript([]);
+    else output.reuse(newDocument.details.markdown);
+    const meetingBefore = readFileSync(saved.path, "utf8");
+    const logBefore = readFileSync(join(knowledgeRoot, "log.md"), "utf8");
+    const meetingsBefore = readdirSync(join(knowledgeRoot, topic));
+    let entered!: () => void;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { entered = resolve; });
+    const waiting = new Promise<void>(resolve => { release = resolve; });
+    const nativeEdit = withFileMutationQueue(queuePath, async () => { entered(); await waiting; });
+    await held;
+    const controller = new AbortController();
+    const reason = new Error("Cancel queued save");
+    const pending = tool.execute("cancel-queued", params, controller.signal);
+    controller.abort(reason);
+    const rejected = assert.rejects(pending, error => error === reason);
+    release();
+    await Promise.all([nativeEdit, rejected]);
+    assert.equal(readFileSync(saved.path, "utf8"), meetingBefore);
+    assert.equal(readFileSync(join(knowledgeRoot, "log.md"), "utf8"), logBefore);
+    assert.deepEqual(readdirSync(join(knowledgeRoot, topic)), meetingsBefore, "cancelled creation adds no meeting directory");
+    if (tool === finishRecall) assert.equal(output.finalize(final).stopReason, "error");
+    else assert.equal(output.finalize(final), final, "a cancelled save clears the previous completed output");
+  }
+
   const vault = join(home, "vault"); mkdirSync(vault);
   writeFileSync(join(vault, "index.md"), "User index");
   const vaultRoot = join(vault, "pi-session-memory");

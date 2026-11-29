@@ -90,13 +90,15 @@ export class ConsultationRuntime {
     });
   }
 
-  async finish(id: string, conclusion: MeetingConclusion, context: ExtensionContext, meetingId?: string) {
+  async finish(id: string, conclusion: MeetingConclusion, context: ExtensionContext, meetingId?: string, signal?: AbortSignal) {
     this.require(id, context);
     if (this.busy) throw new Error("Consultation is still running");
+    signal?.throwIfAborted();
     const record = this.record!;
     this.busy = true;
     try {
       const result = await withKnowledgeMutation(record.knowledgePath, meetingId, () => {
+        signal?.throwIfAborted();
         this.require(id, context);
         return writeMeetingMinutes(record, conclusion, meetingId);
       });

@@ -49,9 +49,9 @@ export function registerMemoryKnowledgeTools(registerTool: ExtensionAPI["registe
         Type.Null(),
       ])),
     }),
-    async execute(_id, params) {
+    async execute(_id, params, signal) {
       const meetingId = params.meeting_id ?? undefined;
-      return _saveDocument(output, meetingId, root => output.save(params.question, params.conclusion, meetingId, root));
+      return _saveDocument(output, meetingId, root => output.save(params.question, params.conclusion, meetingId, root), signal);
     },
   });
   registerTool({
@@ -68,17 +68,21 @@ export function registerMemoryKnowledgeTools(registerTool: ExtensionAPI["registe
         Type.Null(),
       ])),
     }),
-    async execute(_id, params) {
+    async execute(_id, params, signal) {
       const meetingId = params.meeting_id ?? undefined;
-      return _saveDocument(output, meetingId, root => output.saveContext(params.question, params.context, params.conclusion, meetingId, root));
+      return _saveDocument(output, meetingId, root => output.saveContext(params.question, params.context, params.conclusion, meetingId, root), signal);
     },
   });
 }
 
-function _saveDocument<T extends { markdown: string }>(output: SavedKnowledgeOutput, meetingId: string | undefined, operation: (root: string) => T) {
+function _saveDocument<T extends { markdown: string }>(output: SavedKnowledgeOutput, meetingId: string | undefined, operation: (root: string) => T, signal?: AbortSignal) {
   output.invalidateSave();
+  signal?.throwIfAborted();
   const root = resolveKnowledgePath();
-  return withKnowledgeMutation(root, meetingId, () => _documentResult(operation(root)));
+  return withKnowledgeMutation(root, meetingId, () => {
+    signal?.throwIfAborted();
+    return _documentResult(operation(root));
+  });
 }
 
 function _documentResult<T extends { markdown: string }>(result: T) {

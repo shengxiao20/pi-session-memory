@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, statSync } from "node:fs";
 import { installMemoryTurnExclusion, isMemoryToolTurn } from "./memory-index-policy.ts";
 
 const DB_PATH = process.env.MEMORY_DB_PATH ?? join(homedir(), ".pi", "agent", "memory.db");
@@ -40,6 +40,7 @@ export function getDb(): DatabaseSync {
     _migrate(db);
     db.exec(SCHEMA);
     installMemoryTurnExclusion(db);
+    db.function("memory_lower", { deterministic: true }, text => (text as string).toLowerCase());
     _db = db;
     return db;
   } catch (error) {
@@ -106,6 +107,13 @@ export function replaceSourceFile(sourceFile: SourceFileRow, stored?: StoredSess
   const db = getDb();
   db.exec("BEGIN");
   try {
+    if (stored) {
+      const previous = db.prepare("SELECT jsonl_path FROM sessions WHERE session_id = ?").get(stored.session.session_id) as Pick<SessionRow, "jsonl_path"> | undefined;
+      if (previous && previous.jsonl_path !== sourceFile.jsonl_path && statSync(previous.jsonl_path, { throwIfNoEntry: false }) === undefined) {
+        db.prepare("UPDATE sessions SET jsonl_path = ? WHERE session_id = ?").run(sourceFile.jsonl_path, stored.session.session_id);
+        db.prepare("DELETE FROM source_files WHERE jsonl_path = ?").run(previous.jsonl_path);
+      }
+    }
     db.prepare("DELETE FROM turns WHERE session_id IN (SELECT session_id FROM sessions WHERE jsonl_path = ?)").run(sourceFile.jsonl_path);
     db.prepare("DELETE FROM sessions WHERE jsonl_path = ?").run(sourceFile.jsonl_path);
     if (stored) {
