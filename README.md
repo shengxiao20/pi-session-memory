@@ -2,18 +2,19 @@
 
 **Current version: 2.0.11**
 
-Search Pi history, compare historical perspectives, save cited knowledge, and build ontologies from supplied context.
+Recover compacted session details, search Pi history with SQLite, compare historical perspectives, save cited knowledge, and build ontologies from supplied context.
 
 [Project website](https://shengxiao20.github.io/pi-session-memory/) · [npm](https://www.npmjs.com/package/pi-session-memory) · [CHANGELOG.md](CHANGELOG.md)
 
 ## Core features
 
-- **Find past decisions.** Search original user and assistant text across Pi sessions using case-insensitive literal keyword and phrase matching.
+- **Recover remembered details.** Search and read compacted messages on the active Pi session branch, including stored tool arguments and results.
+- **Find past decisions.** Search indexed user and assistant text across Pi sessions using case-insensitive literal keyword and phrase matching.
 - **Compare historical perspectives.** Consult selected historical Pi agents through optional multi-agent Discussion, then ask private follow-up questions.
 - **Keep reusable knowledge.** Save cited findings or current context as draft Open Knowledge Format (OKF) Markdown documents. Reuse saved knowledge in later reviews.
 - **Build ontologies.** Model entities and relationships from supplied context. Review constraints, validate the draft, preview the graph, and save after explicit approval.
 
-The plugin complements Pi's context compaction by preserving access to source transcripts.
+Pi's native context compaction stays in place. Readback adds selected stored messages to model context when a remembered detail is missing.
 
 ## Get started
 
@@ -33,16 +34,47 @@ The plugin complements Pi's context compaction by preserving access to source tr
 
 To update the package, run `pi update`.
 
+## Choose the history retrieval route
+
+**Decompaction** reads selected stored messages that Pi replaced with a summary in model context.
+**SQLite history search** retrieves indexed conversation turns for unfamiliar history or requests across sessions.
+
+| Aspect | Current-session decompaction | SQLite history search |
+| --- | --- | --- |
+| Use when | You remember a detail from the active session or its summary and need the omitted text. | You need unfamiliar historical information or evidence from other sessions. |
+| Source | The active `SessionManager` branch, before the latest compaction boundary. | The local SQLite turn index across Pi sessions. |
+| Tools | `search_compacted_history`, then `read_compacted_history`. | `inspect_memory_knowledge`, then `recall_memory` when fresh evidence is needed; `fetch_session` expands indexed hits. |
+| Workflow | Read small windows into ordinary tool results. | Check saved knowledge, retrieve and compare evidence, then save a cited conclusion for new reviews. |
+
+Cross-session requests use SQLite even when you remember the discussion.
+Use SQLite for unfamiliar history, including information that might belong to the active session.
+
+### Recover a remembered current-session detail
+
+> In this session, we agreed on a retry limit before compaction. Search the compacted history and read that original discussion.
+
+Pi searches with `search_compacted_history`, then reads a small window with `read_compacted_history`.
+Search results identify the session, compaction, and message entry. Readback uses those IDs and continuation offsets for paging.
+This route uses `SessionManager` directly, without a SQLite import or synchronization step.
+Readback returns ordinary tool results; it does not start historical review or save minutes.
+
+Readback covers the active compacted branch only. It applies current context edits: omitted messages stay omitted, and replacements return their effective text.
+It includes stored text, tool arguments, and tool results. Thinking, image data, context-hook content, and external observation files remain outside this view.
+The tools leave source entries intact and keep native compaction in place.
+
 ## Use your history
 
-Ask Pi explicitly to look back at earlier work:
+For unfamiliar history or requests across sessions, ask Pi to look back through SQLite:
 
 > Look back at our OAuth renewal conversations. What did we decide, and which questions remain?
 
 Pi checks saved knowledge first. It starts at the knowledge root and follows relevant child directories.
 Each catalogue result covers one directory level. Pi checks relevant branches before reporting a missing document.
-It searches source transcripts when no saved description matches your request.
+When fresh evidence is needed, `recall_memory` searches indexed conversation turns.
+Use `fetch_session` to expand an exact indexed hit with neighboring turns when its excerpt needs more context.
+The turn index contains user and assistant text, rather than complete message entries or tool payloads.
 New reviews save conclusions with source citations and return the complete saved OKF document.
+A clearly matching saved document can be returned directly, without a new review.
 
 ## Compare historical perspectives
 
@@ -52,6 +84,12 @@ Choose **Discussion** when prompted, or set `recallMode` to `discussion`:
 
 Pi opens a checklist of eligible sessions. Confirm the sessions that you want to consult.
 Pi can ask private follow-up questions before it saves the conclusion and releases the participants.
+
+Each historical agent uses its reconstructed session context and supplied indexed evidence first.
+For a specific evidence gap, it can use only `search_compacted_history` and `read_compacted_history`.
+These tools read that agent's active compacted branch in an in-memory historical session copy.
+File tools, cross-session search, and access to the main agent's session remain outside its permissions.
+Source transcript files stay unchanged.
 
 Pi compares each answer within its historical session and records explicit decision replacements.
 Claims about session order require cited timestamps or an explicit relationship between those sessions.
@@ -88,7 +126,8 @@ Saved knowledge uses your configured `knowledgePath`, or `~/.pi/agent/pi-session
 
 ## Choose how Pi reviews evidence
 
-Set `recallMode` during setup or through **Edit configuration**:
+`recallMode` controls SQLite historical review, separately from current-session decompaction.
+Set it during setup or through **Edit configuration**:
 
 | Mode | Behavior |
 | --- | --- |
@@ -115,8 +154,10 @@ Saved graphs use `ontologyPath`, or `knowledgePath/ontologies`. Existing files a
 
 ## Data and model use
 
-SQLite search and storage run locally. History import starts through your explicit approval or menu selection.
-Optional relevance filtering uses your configured model service. Discussion uses your Pi model and in-memory session copies.
+Current-session readback and SQLite search run locally. History import starts through your explicit approval or menu selection.
+Decompaction reads the active session branch directly; SQLite retrieval uses the local turn index.
+Retrieved evidence enters model context. Optional relevance filtering uses your configured model service.
+Discussion uses your Pi model and in-memory session copies.
 Consultation leaves the original historical transcript files unchanged.
 Review cited evidence before treating findings as verified.
 

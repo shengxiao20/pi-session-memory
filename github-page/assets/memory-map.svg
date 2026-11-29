@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 480" fill="none">
-  <title>Multi-agent historical review routing</title>
-  <desc>One current main agent routes one recall request to transcript evidence or all user-confirmed historical Pi agents above the unique returned-turn threshold (default 5), without a session-count cap. recallMode supports normal, discussion, and choice (default). Choice asks after retrieval and applies only to this request. The main agent can independently use fetch_session to verify persisted source context.</desc>
+  <title>SQLite historical review routing</title>
+  <desc>After SQLite retrieval, the main agent reviews indexed turns or consults confirmed historical Pi agents above the unique returned-turn threshold (default 5). recallMode supports normal, discussion, and choice (default). Choice asks after retrieval and applies only to this request. Historical agents can use only search_compacted_history and read_compacted_history to recover a specific gap from their own active compacted branch in an in-memory session copy. The main agent can use fetch_session to expand indexed turns. Source sessions stay unchanged.</desc>
   <defs>
     <marker id="arrow-mint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0l10 5-10 5z" fill="#98c8b3"/></marker>
     <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0l10 5-10 5z" fill="#efbc71"/></marker>
@@ -41,7 +41,7 @@
       <text x="513" y="274" fill="#c2d0c8" font-size="10" text-anchor="middle">Agent N</text>
       <path d="M356 270h17M454 270h17" stroke="#efbc71" marker-end="url(#arrow-amber)"/>
     </g>
-    <text x="415" y="303" fill="#adbab6" font-size="8" text-anchor="middle">user-confirmed · sequential · private · tool-free</text>
+    <text x="415" y="303" fill="#adbab6" font-size="8" text-anchor="middle">private · sequential · read-only decompaction</text>
 
     <path d="M135 311v28h330v-28M300 339v25" stroke="#5b7368"/>
     <rect x="190" y="365" width="220" height="48" rx="9" fill="#24352b" stroke="#81966b"/>
@@ -50,7 +50,7 @@
 
     <rect x="28" y="432" width="544" height="30" rx="7" fill="#efbc7109" stroke="#9c7542" stroke-dasharray="4 4"/>
     <text x="46" y="451" fill="#efbc71" font-size="10">fetch_session</text>
-    <text x="145" y="451" fill="#adbab6" font-size="9">independent source check stays available · never automatic fallback</text>
+    <text x="145" y="451" fill="#adbab6" font-size="9">indexed-turn context · main agent only · explicit call</text>
     <path d="M515 432v-16H410" stroke="#efbc71" stroke-dasharray="3 4" marker-end="url(#arrow-amber)"/>
   </g>
 </svg>
