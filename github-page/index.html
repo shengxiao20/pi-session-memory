@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Recover compacted session details, search Pi history with SQLite, compare historical perspectives, save cited knowledge, and build ontologies from supplied context.">
+    <meta name="description" content="Read remembered details from this compacted Pi session with decompaction. Search unfamiliar or cross-session history with SQLite and save cited review findings as OKF.">
     <meta name="theme-color" content="#101719">
-    <meta property="og:title" content="pi-session-memory — Find scattered history. Analyze it together.">
-    <meta property="og:description" content="Recover compacted session details, search Pi history with SQLite, compare historical perspectives, save cited knowledge, and build ontologies from supplied context.">
+    <meta property="og:title" content="pi-session-memory — Read this session. Search past sessions.">
+    <meta property="og:description" content="Read remembered details from this compacted Pi session with decompaction. Search unfamiliar or cross-session history with SQLite and save cited review findings as OKF.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://shengxiao20.github.io/pi-session-memory/">
-    <title>pi-session-memory — Find scattered history. Analyze it together.</title>
+    <title>pi-session-memory — Read this session. Search past sessions.</title>
     <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./styles.css">
     <script src="./main.js" defer></script>
@@ -23,8 +23,8 @@
           pi-session-memory
         </a>
         <nav class="nav-links" aria-label="Main navigation">
+          <a href="#history-retrieval">Use cases</a>
           <a href="#architecture">Source map</a>
-          <a href="#history-retrieval">History retrieval</a>
           <a href="#workflow">Workflow</a>
           <a href="https://github.com/shengxiao20/pi-session-memory#readme">Docs</a>
           <a class="repository-link" href="https://github.com/shengxiao20/pi-session-memory">GitHub <span aria-hidden="true">↗</span></a>
@@ -33,12 +33,12 @@
       <main id="main">
         <section class="hero" aria-labelledby="hero-title">
           <div class="hero-copy">
-            <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Decompaction. SQLite search. Discussion.</p>
-            <h1 id="hero-title">Find scattered history.<br><span>Analyze it together.</span></h1>
-            <p class="lede">Recover remembered details from the current compacted session. Search unfamiliar or cross-session history with SQLite. Compare historical perspectives through Discussion, then save cited findings as reusable knowledge.</p>
+            <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Current-session readback. SQLite history search.</p>
+            <h1 id="hero-title">Read this session.<br><span>Search past sessions.</span></h1>
+            <p class="lede">Remember a detail that compaction left out? Read it from this session with decompaction. Need unfamiliar history or evidence from other sessions? Search SQLite, compare findings, and save a cited conclusion.</p>
             <div class="actions">
               <a class="button button-primary" href="https://www.npmjs.com/package/pi-session-memory">Install from npm <span aria-hidden="true">→</span></a>
-              <a class="button" href="https://github.com/shengxiao20/pi-session-memory#readme">Read the docs</a>
+              <a class="button" href="#history-retrieval">Choose your use case <span aria-hidden="true">↓</span></a>
             </div>
             <div class="install">
               <code id="install-command">pi install npm:pi-session-memory</code>
@@ -49,11 +49,24 @@
             <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
             <p class="release-note">Version 2.0.11 · Install from npm.</p>
           </div>
-          <div class="hero-visual">
-            <div class="ledger-heading"><span class="ledger-indicator" aria-hidden="true"></span><p class="diagram-label">SQLite evidence routing</p><span class="ledger-tag">1 MAIN + 3 HISTORY</span></div>
-            <img class="memory-map" src="./assets/memory-map.svg" width="600" height="480" alt="The main agent routes SQLite history retrieval to transcript review or confirmed historical agents. Historical agents can read their own compacted branch with two read-only tools. The main agent can use fetch_session to expand indexed turns.">
-            <div class="diagram-caption"><span aria-hidden="true">✓</span> Discussion changes one recall result, not the main agent. Source transcripts remain unchanged.</div>
-          </div>
+          <aside class="hero-visual" aria-labelledby="scenario-preview-title">
+            <div class="ledger-heading"><span class="ledger-indicator" aria-hidden="true"></span><h2 class="diagram-label" id="scenario-preview-title">Which history do you need?</h2></div>
+            <article class="scenario-preview">
+              <p class="scenario-kicker">01 / Current-session decompaction</p>
+              <h3>A detail missing from the summary</h3>
+              <p>You remember discussing it in this session. Read selected stored messages from the current compacted branch.</p>
+              <p class="scenario-path">Search branch <span aria-hidden="true">→</span> Read entries <span aria-hidden="true">→</span> Continue</p>
+              <a class="scenario-result" href="#current-session-readback">Adds context · Keeps native compaction <span aria-hidden="true">↓</span></a>
+            </article>
+            <article class="scenario-preview">
+              <p class="scenario-kicker">02 / SQLite history search</p>
+              <h3>A decision from other sessions</h3>
+              <p>You need unfamiliar history or cross-session evidence. Search indexed turns and compare findings through Normal or Discussion.</p>
+              <p class="scenario-path">Check knowledge <span aria-hidden="true">→</span> Search SQLite <span aria-hidden="true">→</span> Review</p>
+              <a class="scenario-result" href="#sqlite-history">New review · Cited OKF conclusion <span aria-hidden="true">↓</span></a>
+            </article>
+            <p class="diagram-caption">Both routes read recorded conversations. Current-session readback adds selected evidence to context; new historical reviews save cited findings.</p>
+          </aside>
         </section>
         <div class="source-strip" aria-label="History retrieval sources"><span class="source-intro">Pi-native by design.</span><span>Two retrieval scopes</span><span class="source-detail">Current-branch readback · Indexed history search · Cited knowledge</span></div>
         <section class="features core-features" aria-label="Core capabilities">
@@ -84,29 +97,38 @@
         </section>
         <section class="workflow" id="history-retrieval" aria-labelledby="history-retrieval-title">
           <div class="section-intro">
-            <p class="eyebrow">Current session or indexed history</p>
-            <h2 id="history-retrieval-title">Choose the history retrieval route.</h2>
-            <p>Decompaction reads selected stored messages that Pi replaced with a summary in model context. SQLite searches indexed conversation turns across sessions.</p>
+            <p class="eyebrow">Choose by scenario</p>
+            <h2 id="history-retrieval-title">One remembered detail, or a historical review?</h2>
+            <p>Choose by what you need to recover. A remembered detail from the active session uses decompaction. Unfamiliar or cross-session history uses SQLite.</p>
           </div>
           <div class="features history-routes">
-            <article class="feature">
-              <h2>Current-session decompaction</h2>
-              <p>Use this route when you remember a detail from the active session or its summary and need the omitted text.</p>
+            <article class="feature" id="current-session-readback">
+              <p class="scenario-kicker">01 / Current-session decompaction</p>
+              <h2>A remembered detail from this session</h2>
+              <blockquote class="scenario-example">In this session, we agreed on a retry limit before compaction. Read that original discussion.</blockquote>
+              <p><strong>When:</strong> you remember a detail from the active session or its summary and need the omitted text.</p>
               <p><strong>Source:</strong> the active <code>SessionManager</code> branch, before the latest compaction boundary. Readback uses stored entries directly, without a SQLite import or synchronization step.</p>
               <p><strong>Tools:</strong> <code>search_compacted_history</code>, then <code>read_compacted_history</code>. Search returns session, compaction, and entry IDs. Read small windows and continue with returned offsets.</p>
-              <p><strong>Result:</strong> ordinary tool results add selected evidence to model context. Current-session readback keeps native compaction and source entries intact, without starting historical review or saving minutes.</p>
-              <p><strong>Example:</strong> <q>In this session, we agreed on a retry limit before compaction. Search the compacted history and read that original discussion.</q></p>
+              <p><strong>Outcome:</strong> selected text and tool payloads enter context as ordinary tool results. Continue the conversation with native compaction and source entries intact.</p>
+              <p class="route-outcome"><strong>OKF:</strong> readback itself ends with recovered context. Saving minutes requires a separate request.</p>
             </article>
-            <article class="feature">
-              <h2>SQLite history search</h2>
-              <p>Use this route for unfamiliar historical information or requests across sessions. Cross-session requests use SQLite even when you remember the discussion.</p>
+            <article class="feature" id="sqlite-history">
+              <p class="scenario-kicker">02 / SQLite history search</p>
+              <h2>Unfamiliar or cross-session history</h2>
+              <blockquote class="scenario-example">Review our earlier OAuth renewal sessions. What did we decide, and which questions remain?</blockquote>
+              <p><strong>When:</strong> you need unfamiliar historical information or evidence across sessions. Even a remembered discussion from another session uses SQLite.</p>
               <p><strong>Source:</strong> the local SQLite turn index. It contains user and assistant text rather than complete message entries or tool payloads.</p>
               <p><strong>Tools:</strong> <code>inspect_memory_knowledge</code> first, then <code>recall_memory</code> when fresh evidence is needed. <code>fetch_session</code> expands exact indexed hits with neighboring turns.</p>
-              <p><strong>Result:</strong> reuse clearly matching saved knowledge, or retrieve and compare new evidence. New reviews save a cited conclusion through Normal or Discussion.</p>
-              <p><strong>Example:</strong> <q>Review our earlier OAuth renewal sessions. What did we decide, and which questions remain?</q></p>
+              <p><strong>Outcome:</strong> reuse clearly matching saved knowledge, or retrieve and compare new evidence through Normal or Discussion.</p>
+              <p class="route-outcome"><strong>OKF:</strong> new historical reviews save a cited conclusion. Reusing a matching saved document returns that document directly.</p>
               <a href="#review-routing">Compare historical perspectives <span aria-hidden="true">↓</span></a>
             </article>
           </div>
+          <aside class="route-boundary" aria-labelledby="route-boundary-title">
+            <h3 id="route-boundary-title">Saving is a separate choice for current-session readback.</h3>
+            <p>Decompaction recovers context without starting a historical review. If you explicitly ask to save the current conversation, Pi uses <code>write_okf</code> directly. Open Knowledge Format (OKF) supports both current-context saves and historical-review conclusions.</p>
+            <p>A Discussion participant may use decompaction inside its own historical session copy. The overall request still follows the historical-review route and saves OKF.</p>
+          </aside>
           <p class="source-map-note">Decompaction covers the active compacted branch and applies current context edits: omitted messages stay omitted; replacements return their effective text. Readback includes stored text, tool arguments, and tool results. Thinking, image data, context-hook content, and external observation files remain outside this view. Use SQLite for unfamiliar history, including information that might belong to the active session.</p>
         </section>
         <section class="source-architecture" id="architecture" aria-labelledby="source-architecture-title">
