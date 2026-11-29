@@ -2,6 +2,7 @@ import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@e
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { writeTurn } from "../src/history/writer.ts";
+import { registerCompactedHistoryTools } from "../src/history/compacted-history-tools.ts";
 import { getHistoryStats, getSessionTurnDistribution } from "../src/history/db.ts";
 import { getWorkspaceUsage } from "../src/history/workspace-usage.ts";
 import { showWorkspaceUsage, WORKSPACE_USAGE_LABEL } from "../src/presentation/workspace-usage.ts";
@@ -75,6 +76,7 @@ export function registerMemoryExtension(pi: ExtensionAPI, consultationRuntime: C
   registerConsultationTools(registerTool, consultationRuntime, consultationPresentation, output);
   registerSetupTools((tool) => pi.registerTool(withMemoryContext(tool, memory)));
   registerMemoryKnowledgeTools(registerTool, output);
+  registerCompactedHistoryTools((tool) => pi.registerTool(tool));
   const ontology = registerOntologyTools(pi, (tool) => pi.registerTool(withMemoryContext(tool, memory)));
 
   pi.registerCommand("pi-session-memory", {

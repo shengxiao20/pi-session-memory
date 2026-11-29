@@ -4,6 +4,8 @@ export const TOOL_NAMES = {
   readMemoryKnowledge: "read_memory_knowledge",
   recallMemory: "recall_memory",
   fetchSession: "fetch_session",
+  searchCompactedHistory: "search_compacted_history",
+  readCompactedHistory: "read_compacted_history",
   reviewJevFiltered: "review_jev_filtered",
   followUpSession: "follow_up_session",
   finishSessionConsultation: "finish_session_consultation",

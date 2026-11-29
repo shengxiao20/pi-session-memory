@@ -3,11 +3,32 @@ import {
   KNOWLEDGE_FIRST_NOTICE,
   OKF_OUTPUT_NOTICE,
   SAVED_OKF_FINAL_NOTICE,
+  COMPACTED_HISTORY_NOTICE,
 } from "./guidance.ts";
 import { TOOL_NAMES as tools } from "./tool-names.ts";
 
 // Schemas, handlers and rendering stay in registration modules.
 export const TOOL_PROMPTS = {
+  [tools.searchCompactedHistory]: {
+    description:
+      "Search text and tool arguments in the active branch's compacted " +
+      "messages. Uses SessionManager directly, with current context " +
+      "edits applied. Matching is literal and case-insensitive. An empty " +
+      "query lists readable entries. Returns bounded excerpts, session " +
+      "and compaction IDs, entry IDs and match-page continuation.",
+    promptSnippet: "Find details omitted from the current compaction summary.",
+    promptGuidelines: [COMPACTED_HISTORY_NOTICE],
+  },
+  [tools.readCompactedHistory]: {
+    description:
+      "Read a Unicode-character page of a compacted entry and optional " +
+      "neighbors on the active branch. Copy session_id, compaction_id " +
+      "and entry_id from search. Copy next_offset to continue the same " +
+      "window. Text, tool arguments and results retain their stored " +
+      "content, subject to current context edits. Source entries stay intact.",
+    promptSnippet: "Page through compacted message text and tool payloads.",
+    promptGuidelines: [COMPACTED_HISTORY_NOTICE],
+  },
   [tools.followUpSession]: {
     description:
       "Privately clarify one active historical participant's answer. " +
@@ -137,6 +158,27 @@ export const TOOL_PROMPTS = {
   string,
   { description: string; promptSnippet?: string; promptGuidelines?: string[] }
 >;
+
+export function formatCompactedEntry(
+  entryId: string,
+  role: string,
+  timestamp: string,
+  view: string,
+  text: string,
+): string {
+  return `### Entry ${entryId} · ${role} · ${timestamp} · ${view}\n${text}`;
+}
+
+export function formatCompactedCommand(
+  command: string,
+  output: string,
+): string {
+  return `Command: ${command}\n${output}`;
+}
+
+export function formatCompactedImage(mimeType: string): string {
+  return `[Image: ${mimeType}]`;
+}
 
 export const COMMAND_DESCRIPTION =
   "Open ontology search and preview, configuration editing or setup, " +

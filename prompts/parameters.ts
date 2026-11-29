@@ -6,6 +6,23 @@ const COMPLETE_REQUEST_HELP =
   "append instructions.";
 
 export const PARAMETER_HELP = {
+  compacted: {
+    query:
+      "Literal case-insensitive text. Use an empty string to list " +
+      "readable compacted entries.",
+    searchOffset:
+      "Match offset; 0 starts the search. Copy next_offset to continue.",
+    searchLimit: "Maximum returned matches; 1 to 20, default 10.",
+    sessionId: `Copy session_id from ${tools.searchCompactedHistory}.`,
+    compactionId: `Copy compaction_id from ${tools.searchCompactedHistory}.`,
+    entryId: `Copy an entry_id from ${tools.searchCompactedHistory}.`,
+    before: "Readable compacted entries before the target; 0 to 3, default 0.",
+    after: "Readable compacted entries after the target; 0 to 3, default 0.",
+    readOffset:
+      "Unicode-character offset in the same entry window; default 0. " +
+      "Copy next_offset without changing entry_id, before or after.",
+    readLimit: "Maximum returned text characters; 1 to 12000, default 8000.",
+  },
   meeting: {
     title: "Single-line title for the saved minutes.",
     topicPath:
