@@ -72,6 +72,7 @@
     "typebox": "*"
   },
   "dependencies": {
+    "@tpluscode/rdf-ns-builders": "^7.0.0",
     "@typesafe-ai/sdk": "^0.6.0",
     "cytoscape": "^3.35.0",
     "n3": "^2.13.12",
