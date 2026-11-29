@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.14]
+
+### Ontology search
+
+- Guides Agents to select tools by the question and available evidence.
+  Verified identifiers can be queried directly; catalogue discovery and
+  additional pages are used only when needed.
+- Removes the unused `question` parameter from all five ontology query tools.
+  `/search-ontology` still forwards the original question to the Agent.
+  Calls containing the removed parameter fail strict argument validation.
+
 ## [2.0.13]
 
 ### Current-session decompaction
@@ -119,13 +130,6 @@ Changes since the published npm release `pi-session-memory@2.0.10`.
 - Keeps model rates in editable `src/history/model-pricing.ts`.
   Estimates use exact model aliases and per-request token tiers.
 
-### Evaluation and package resources
+### Package resources
 
-- Adds real-Agent evaluation for Normal review, Discussion, current-context
-  saving, and OKF updates. Deterministic checks and model judging verify
-  execution, evidence, saved documents, and final replies.
-- Adds auditable HTML reports with requests, tool traces, evidence, and
-  document diffs. Failed runs and their artifacts remain available.
-- Adds an isolated LoCoMo evaluation harness and full-conversation baseline.
-  Ollama runs use explicit thinking settings and aligned model contexts.
 - Moves the project website to `github-page/` and updates package resources.

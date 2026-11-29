@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { parse } from "yaml";
 import { isAppend, isHistorical, resultTool, type ScenarioStep } from "./scenario.ts";
 import { checkHistorical, historyCheckIds, type HistoryRuntimeEvidence } from "./history-checks.ts";
+import { checkOntology } from "./ontology-checks.ts";
 
 export interface ToolTrace {
   stepId: string;
@@ -33,6 +34,7 @@ export interface StorageState {
 const appendCheckIds = ["target-from-catalogue", "same-meeting-location", "prior-content-preserved", "prior-evidence-preserved", "single-meeting"];
 const routeChecks = {
   conversation: ["knowledge-unchanged"],
+  ontology: ["knowledge-unchanged", "ontology-query-evidence", "ontology-source-citation"],
   transcript: ["inspect-root-first", "literal-search-inputs", "real-cross-session-retrieval", "save-after-last-evidence", "transcript-provenance", "both-fixtures-retrieved"],
   consultation: ["inspect-root-first", "literal-search-inputs", "real-consultation", "consultation-target", "save-after-last-evidence", "consultation-provenance", "both-fixtures-retrieved", "real-historical-agents", "private-follow-up", "participant-privacy", "participants-released"],
   knowledge: ["inspect-root-first", "target-from-catalogue", "knowledge-unchanged", "reused-saved-document"],
@@ -45,7 +47,7 @@ export function expectedCheckIds(step: ScenarioStep): string[] {
   return [...new Set([
     ...step.expectations.requiredTools.map(tool => `tool:${tool}`), ...step.expectations.forbiddenTools.map(tool => `forbidden:${tool}`),
     "executions-completed", "tool-order", "conversation-continuity",
-    ...(step.expectations.route === "conversation" ? [] : [...(step.expectations.route === "knowledge" ? [] : ["complete-original-question"]), "persisted-okf", "final-is-saved-document"]),
+    ...(["conversation", "ontology"].includes(step.expectations.route) ? [] : [...(step.expectations.route === "knowledge" ? [] : ["complete-original-question"]), "persisted-okf", "final-is-saved-document"]),
     ...routeChecks[step.expectations.route], ...historyCheckIds(step),
     ...(isAppend(step) ? appendCheckIds : []),
     ...(isHistorical(step) && step.expectations.operation === "create" ? ["new-meeting"] : []), "extension-errors",
@@ -66,8 +68,12 @@ export function checkStep(step: ScenarioStep, allTraces: ToolTrace[], finalAnswe
   add("executions-completed", traces.every(trace => trace.end !== undefined && trace.isError === false), traces.map(({ callId, name, isError, end }) => ({ callId, name, isError, end })));
   const ordered = step.expectations.order.map(name => successful(name)[0]);
   add("tool-order", ordered.every((trace, index) => !!trace && (index === 0 || trace.start > ordered[index - 1]!.end!)), ordered.map(trace => trace && { name: trace.name, start: trace.start, end: trace.end }));
-  if (route === "conversation" || route === "knowledge") {
+  if (route === "conversation" || route === "knowledge" || route === "ontology") {
     add("knowledge-unchanged", !!storage?.before && !!storage.after && JSON.stringify(storage.before) === JSON.stringify(storage.after), { before: storage?.before, after: storage?.after });
+    if (route === "ontology") {
+      checkOntology(step, traces, finalAnswer, add);
+      return checks;
+    }
     if (route === "conversation") return checks;
   }
   const save = successful(resultTool(step)).at(-1);

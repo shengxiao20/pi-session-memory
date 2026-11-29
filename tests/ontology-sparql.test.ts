@@ -10,7 +10,7 @@ ex:Alice ex:age 42 ; ex:knows ex:Bob ; rdfs:label "Alice" ; ex:note _:same . _:s
 const other = `@prefix ex: <https://example.org/> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 ex:Carol ex:age 24 ; ex:note _:same . _:same ex:text "two" . ex:Bob ex:knows ex:Alice . ex:knows rdfs:domain ex:Person ; rdfs:range ex:Person .`;
 writeFileSync(join(directory, "people.ttl"), people); writeFileSync(join(directory, "other.ttl"), other);
-const run = (options: Partial<OntologySearchOptions> & Pick<OntologySearchOptions, "mode">) => queryOntologies(directory, undefined, { question: "What relationships are recorded?", limit: 100, ...options });
+const run = (options: Partial<OntologySearchOptions> & Pick<OntologySearchOptions, "mode">) => queryOntologies(directory, undefined, { limit: 100, ...options });
 const raw = (sparql: string) => run({ mode: "query", sparql: `PREFIX ex: <https://example.org/> ${sparql}` });
 try {
   // Required: discovery, details, directional relations and paging execute the real local engine with source provenance.
@@ -81,7 +81,7 @@ try {
   await assert.rejects(run({ mode: "catalogue", limit: 0 }));
   await assert.rejects(run({ mode: "catalogue", ...{ source_id: "file:people.ttl" } }));
   const abort = new AbortController();
-  const cancelled = queryOntologies(directory, undefined, { mode: "query", question: "Question", sparql: "SELECT * WHERE {?s ?p ?o}", limit: 100 }, abort.signal);
+  const cancelled = queryOntologies(directory, undefined, { mode: "query", sparql: "SELECT * WHERE {?s ?p ?o}", limit: 100 }, abort.signal);
   abort.abort(); await assert.rejects(cancelled);
   writeFileSync(join(directory, "large.ttl"), `<https://example.org/large> <https://example.org/value> "${"x".repeat(9_000)}" .`);
   await assert.rejects(raw(`SELECT ?value ?index WHERE { ex:large ex:value ?value VALUES ?index { ${Array.from({ length: 30 }, (_, index) => index).join(" ")} } }`));

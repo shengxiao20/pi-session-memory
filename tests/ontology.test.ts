@@ -90,20 +90,20 @@ try {
   // Required behavior: source-specific bounded evidence, current drafts and error propagation.
   // Production: queryOntologies/readOntologies. Detect wrong source, lost draft edits or silent parse failures.
   const queryDraft = await drafts.replace(hostileDraft.revision, "Updated people", "Alice is 43", revised);
-  const result = await queryOntologies(directory, queryDraft, { mode: "describe", question: "How old is Alice?", entity: "ex:Alice", limit: 100 });
+  const result = await queryOntologies(directory, queryDraft, { mode: "describe", entity: "ex:Alice", limit: 100 });
   assert.ok(result.rows!.some((row, index) => result.row_sources[index].includes("file:people.ttl") && row.p.value.endsWith("age") && row.o.value === "42"));
   assert.ok(result.rows!.some((row, index) => result.row_sources[index].includes(`draft:r${queryDraft.revision}`) && row.p.value.endsWith("age") && row.o.value === "43"));
-  const bounded = await queryOntologies(directory, queryDraft, { mode: "describe", question: "Who knows Alice?", entity: "ex:Alice", limit: 1 });
+  const bounded = await queryOntologies(directory, queryDraft, { mode: "describe", entity: "ex:Alice", limit: 1 });
   assert.equal(bounded.returned, 1);
   assert.equal(bounded.truncated, true);
-  const catalogue = await queryOntologies(directory, queryDraft, { mode: "catalogue", question: "What facts are available?", limit: 100 });
+  const catalogue = await queryOntologies(directory, queryDraft, { mode: "catalogue", limit: 100 });
   const namedGraph = catalogue.sources.find(source => source.id === "file:people.ttl")!.named_graph;
-  const sourceOnly = await queryOntologies(directory, queryDraft, { mode: "query", question: "What facts are available?", sparql: `SELECT ?s ?p ?o WHERE { GRAPH <${namedGraph}> { ?s ?p ?o } }`, limit: 100 });
+  const sourceOnly = await queryOntologies(directory, queryDraft, { mode: "query", sparql: `SELECT ?s ?p ?o WHERE { GRAPH <${namedGraph}> { ?s ?p ?o } }`, limit: 100 });
   assert.equal(sourceOnly.rows!.filter(row => row.p.value.endsWith("age"))[0].o.value, "42");
   assert.ok(catalogue.rows!.some(row => row.entity.value.endsWith("knows")));
-  await assert.rejects(queryOntologies(directory, queryDraft, { mode: "find", question: "Question", entities: [], limit: 100 }));
+  await assert.rejects(queryOntologies(directory, queryDraft, { mode: "find", entities: [], limit: 100 }));
   writeFileSync(join(root, "ontologies", "broken.ttl"), "broken syntax");
-  await assert.rejects(queryOntologies(directory, queryDraft, { mode: "catalogue", question: "Question", limit: 20 }));
+  await assert.rejects(queryOntologies(directory, queryDraft, { mode: "catalogue", limit: 20 }));
   rmSync(join(root, "ontologies", "broken.ttl"));
   writeFileSync(join(root, "ontologies", "invalid-encoding.ttl"), Buffer.concat([Buffer.from('<https://example.org/a> <https://example.org/p> "'), Buffer.from([0xff]), Buffer.from('" .')]));
   assert.throws(() => readOntologies(directory));
@@ -147,20 +147,21 @@ try {
     sendUserMessage(message: string) { sent.push(message); },
   } as unknown as ExtensionAPI;
   registerOntologyTools(pi, tool => pi.registerTool(withMemoryContext(tool, memory)));
-  // Required: native OpenAI strict serialization accepts each minimal operation without unrelated fields.
-  // Production: convertResponsesTools and Pi validateToolArguments. Detect forced query offsets or incompatible object unions.
+  // Required: native OpenAI strict serialization accepts minimal operations without question metadata.
+  // Production: convertResponsesTools and Pi validateToolArguments. Detect required question fields or incompatible object unions.
   const aiPath = new URL("../node_modules/@earendil-works/pi-ai/dist/index.js", import.meta.resolve("@earendil-works/pi-coding-agent")).href;
   const { convertResponsesTools } = await import(new URL("api/openai-responses-shared.js", aiPath).href);
   const { validateToolArguments } = await import(aiPath);
   const strictTools = JSON.parse(JSON.stringify(convertResponsesTools([...tools.values()], { strict: true })));
   const validate = (name: string, args: Record<string, unknown>) => validateToolArguments(strictTools.find((tool: any) => tool.name === name), { type: "toolCall", id: "schema", name, arguments: args });
-  const queryArgs = { question: "How old is Alice?", sparql: "SELECT ?age WHERE { <https://example.org/Alice> <https://example.org/age> ?age } LIMIT 1 OFFSET 0", limit: 1 };
+  const queryArgs = { sparql: "SELECT ?age WHERE { <https://example.org/Alice> <https://example.org/age> ?age } LIMIT 1 OFFSET 0", limit: 1 };
   assert.doesNotThrow(() => validate("search_ontology", queryArgs));
+  assert.throws(() => validate("search_ontology", { ...queryArgs, question: "How old is Alice?" }));
   assert.throws(() => validate("search_ontology", { ...queryArgs, offset: 0 }));
-  assert.throws(() => validate("search_ontology", { question: queryArgs.question, limit: 1 }));
-  assert.doesNotThrow(() => validate("search_ontology_catalogue", { question: queryArgs.question, offset: 0, limit: 10 }));
-  assert.throws(() => validate("search_ontology_describe", { question: queryArgs.question, entity: "ex:Alice", offset: 0, limit: 10, predicate: "ex:age" }));
-  const relationArgs = { question: queryArgs.question, entity: "ex:Alice", direction: "out", predicate: null, offset: 0, limit: 10 };
+  assert.throws(() => validate("search_ontology", { limit: 1 }));
+  assert.doesNotThrow(() => validate("search_ontology_catalogue", { offset: 0, limit: 10 }));
+  assert.throws(() => validate("search_ontology_describe", { entity: "ex:Alice", offset: 0, limit: 10, predicate: "ex:age" }));
+  const relationArgs = { entity: "ex:Alice", direction: "out", predicate: null, offset: 0, limit: 10 };
   assert.equal(validate("search_ontology_relations", relationArgs).predicate, null);
   assert.doesNotThrow(() => validate("search_ontology_relations", { ...relationArgs, predicate: "ex:knows" }));
   assert.equal(validate("propose_ontology_constraints", { revision: 0, summary: "The user requests no rules.", shapes: null }).shapes, null);
@@ -195,7 +196,10 @@ try {
   const project = events.get("context")![0]({ messages: [] }).messages;
   assert.ok(JSON.stringify(project).includes(revised.split("\n")[3].slice(0, 20)));
   assert.equal(project[0].display, false);
-  const search = await tools.get("search_ontology_describe").execute("search", { question, entity: "ex:Alice", offset: 0, limit: 100 }, undefined, undefined, ctx);
+  // Required: queries execute without question and return evidence without its redundant echo.
+  // Production: the registered search handler and queryOntologies. Detect stale question access or result echoing.
+  const search = await tools.get("search_ontology_describe").execute("search", { entity: "ex:Alice", offset: 0, limit: 100 }, undefined, undefined, ctx);
+  assert.equal(Object.hasOwn(search.details, "question"), false);
   assert.equal(search.details.memory_context, "transient");
   const restored = memory.inject([{ role: "toolResult", toolCallId: "search", toolName: "search_ontology_describe", content: search.content, details: search.details, timestamp: 1, isError: false }]);
   assert.ok(JSON.stringify(restored).includes(`draft:r${revision}`));

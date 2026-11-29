@@ -32,17 +32,17 @@ const provider: any = {
     contexts.push(JSON.parse(JSON.stringify(context)));
     const previous = context.messages.filter((message: any) => message.role === "toolResult" && message.toolName.startsWith("search_ontology")).at(-1);
     let message;
-    if (!previous) message = assistant([{ type: "toolCall", id: "catalogue", name: "search_ontology_catalogue", arguments: { question, offset: 0, limit: 20 } }], "toolUse");
+    if (!previous) message = assistant([{ type: "toolCall", id: "catalogue", name: "search_ontology_catalogue", arguments: { offset: 0, limit: 20 } }], "toolUse");
     else {
       const evidence = JSON.parse(previous.content[0].text);
       if (evidence.mode === "catalogue") message = assistant([{ type: "toolCall", id: "find", name: "search_ontology_find", arguments: {
-        question, entities: [evidence.rows.find((row: any) => row.entity.value.endsWith("Alice")).entity.value], offset: 0, limit: 20,
+        entities: [evidence.rows.find((row: any) => row.entity.value.endsWith("Alice")).entity.value], offset: 0, limit: 20,
       } }], "toolUse");
       else if (evidence.mode === "find") message = assistant([{ type: "toolCall", id: "describe", name: "search_ontology_describe", arguments: {
-        question, entity: evidence.rows[0].entity.value, offset: 0, limit: 20,
+        entity: evidence.rows[0].entity.value, offset: 0, limit: 20,
       } }], "toolUse");
       else if (evidence.mode === "describe") message = assistant([{ type: "toolCall", id: "query", name: "search_ontology", arguments: {
-        question, sparql: "SELECT ?s ?p ?o WHERE { ?s ?p ?o } ORDER BY ?s ?p ?o LIMIT 20 OFFSET 0", limit: 20,
+        sparql: "SELECT ?s ?p ?o WHERE { ?s ?p ?o } ORDER BY ?s ?p ?o LIMIT 20 OFFSET 0", limit: 20,
       } }], "toolUse");
       else {
         const ageIndex = evidence.rows.findIndex((row: any) => row.p.value.endsWith("age"));

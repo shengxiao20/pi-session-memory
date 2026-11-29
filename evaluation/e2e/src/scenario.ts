@@ -4,10 +4,11 @@ export interface ScenarioStep {
   id: string;
   prompt: string;
   expectations: {
-    route: "transcript" | "consultation" | "knowledge" | "context" | "append" | "conversation";
+    route: "transcript" | "consultation" | "knowledge" | "context" | "append" | "conversation" | "ontology";
     operation?: "create" | "append" | "reuse";
     followUpFixture?: string;
     primaryEntity: string;
+    ontologySource?: string;
     requiredTools: readonly string[];
     forbiddenTools: readonly string[];
     order: readonly string[];
@@ -26,11 +27,12 @@ export interface Scenario {
   description: string;
   recallMode: "normal" | "discussion";
   fixtures: readonly HistoryFixture[];
+  ontologyFiles?: readonly string[];
   steps: readonly ScenarioStep[];
 }
 
 export function resultTool(step: ScenarioStep): string | undefined {
-  return { transcript: "finish_memory_recall", consultation: "finish_session_consultation", knowledge: "read_memory_knowledge", context: "write_okf", append: "write_okf", conversation: undefined }[step.expectations.route];
+  return { transcript: "finish_memory_recall", consultation: "finish_session_consultation", knowledge: "read_memory_knowledge", context: "write_okf", append: "write_okf", conversation: undefined, ontology: undefined }[step.expectations.route];
 }
 
 export function isHistorical(step: ScenarioStep): boolean {
@@ -61,6 +63,7 @@ export function validateScenario(scenario: Scenario): void {
     if (!/^[a-z0-9-]+$/.test(step.id) || !step.prompt.trim()) throw new Error("Invalid step ID or prompt");
     if (!step.expectations.primaryEntity || !step.prompt.includes(step.expectations.primaryEntity)) throw new Error("Primary entity must occur verbatim in the prompt");
     const { route, operation } = step.expectations;
+    if (route === "ontology" && !scenario.ontologyFiles?.some(file => `file:${file}` === step.expectations.ontologySource)) throw new Error("Ontology search requires its declared source fixture");
     if ((route === "knowledge") !== (operation === "reuse") || (operation === "create" && !isHistorical(step) && route !== "context") || (operation === "append" && !isHistorical(step) && route !== "append")) throw new Error("Operation conflicts with the evidence route");
     const available = scenario.fixtures.filter(fixture => scenario.steps.findIndex(item => item.id === fixture.beforeStep) <= index);
     if (isHistorical(step) && available.length < 2) throw new Error("History review requires two historical fixtures");

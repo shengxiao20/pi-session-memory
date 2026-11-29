@@ -6,14 +6,16 @@ node_modules/
 *.tgz
 quick-notes/
 
-# test results and datasets
-coverage/
-evaluation/data/
-evaluation/e2e/runs/
+# evaluation results and datasets
+evaluation/**/data/
+evaluation/**/runs/
+evaluation/**/.env
 
-# under development
-evaluation/locomo
+# private ontology evaluation
+evaluation/e2e/config/ontology-search.ts
+evaluation/e2e/config/register-ontology.ts
+evaluation/e2e/fixtures/ontologies/
+tests/evaluation-e2e-ontology.test.ts
 
 # local config
 codegraph.json
-.githooks

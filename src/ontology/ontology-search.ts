@@ -7,7 +7,6 @@ import type { EvidenceTerm } from "./ontology-constraints.ts";
 interface OntologySource { id: string; name: string; path?: string; revision?: number; graph: OntologyGraph; }
 export interface OntologySearchOptions {
   mode: "catalogue" | "find" | "describe" | "relations" | "query";
-  question: string;
   entities?: string[];
   entity?: string;
   predicate?: string | null;
@@ -18,7 +17,6 @@ export interface OntologySearchOptions {
 }
 export interface OntologySearchResult extends Omit<SparqlResult, "rows"> {
   mode: OntologySearchOptions["mode"];
-  question: string;
   entities: string[];
   entity?: string;
   returned: number;
@@ -42,7 +40,6 @@ const DEFINITIONS = ["http://www.w3.org/2000/01/rdf-schema#domain", "http://www.
 export async function queryOntologies(directory: string, draft: OntologyDraft | undefined, options: OntologySearchOptions, signal?: AbortSignal): Promise<OntologySearchResult> {
   signal?.throwIfAborted();
   if ("source_id" in options) throw new Error("Source IDs are returned citations; use GRAPH in query mode to select a named graph");
-  if (!options.question.trim()) throw new Error("Provide the complete ontology question");
   if (!Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > 100) throw new Error("Ontology result limit must be 1 to 100");
   const offset = options.offset ?? 0;
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1_000_000) throw new Error("Ontology offset must be 0 to 1000000");
@@ -99,7 +96,7 @@ export async function queryOntologies(directory: string, draft: OntologyDraft | 
   const rowSources = rows.map(row => options.mode === "query" ? scope : metadata.filter(source => source.named_graph === row.source?.value).map(source => source.id));
   const kinds = rows.filter(row => row.p).map(row => DEFINITIONS.includes(row.p.value) || (row.p.value === TYPE && DECLARATIONS.includes(row.o.value)) ? "definition" as const :
     METADATA.includes(row.p.value) || row.p.value.startsWith("http://purl.org/dc/") ? "metadata" as const : "assertion" as const);
-  const evidence: OntologySearchResult = { ...result, mode: options.mode, question: options.question, entities, entity: options.entity, sources: metadata,
+  const evidence: OntologySearchResult = { ...result, mode: options.mode, entities, entity: options.entity, sources: metadata,
     source_ids: options.mode === "query" ? scope : [...new Set(rowSources.flat())], row_sources: rowSources,
     provenance: options.mode === "query" ? "query-scope" : "per-row-named-graph", relation_kinds: kinds,
     returned: result.kind === "ask" ? 1 : rows.length + (result.triples?.length ?? 0), offset, truncated: result.has_more ?? false };
