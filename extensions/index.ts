@@ -35,6 +35,7 @@ import type { RecallTurnResult } from "../src/contracts/recall.ts";
 import { COMMAND_DESCRIPTION, TOOL_PROMPTS } from "../prompts/tools.ts";
 import { TOOL_NAMES } from "../prompts/tool-names.ts";
 import { PARAMETER_HELP } from "../prompts/parameters.ts";
+import { injectOkfContext } from "../src/knowledge/okf-context.ts";
 
 /** Register local Pi cross-session transcript retrieval features. */
 export default function (pi: ExtensionAPI) {
@@ -44,7 +45,7 @@ export default function (pi: ExtensionAPI) {
 export function registerMemoryExtension(pi: ExtensionAPI, consultationRuntime: ConsultationRuntime): void {
   const output = new MemoryOutput();
   const memory = new MemoryContext();
-  pi.on("context", (event) => ({ messages: memory.inject(event.messages) }));
+  pi.on("context", (event) => ({ messages: injectOkfContext(memory.inject(event.messages)) }));
   pi.on("message_end", (event) => {
     if (event.message.role === "assistant") return { message: memory.finalize(output.finalize(event.message)) };
   });

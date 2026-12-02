@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { knowledgeFields } from "./helpers/knowledge-fixture.ts";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const home = mkdtempSync(join(tmpdir(), "pi-transient-history-"));
 process.env.HOME = home; process.env.USERPROFILE = home;
@@ -11,9 +11,10 @@ const configRoot = join(home, ".pi", "agent", "pi-session-memory");
 mkdirSync(configRoot, { recursive: true });
 // This lifecycle fixture has one returned hit; threshold boundaries have separate consultation tests.
 process.env.PI_SESSION_MEMORY_DISCUSSION_TURN_THRESHOLD = "0";
-const configure = (discussion = false) => writeFileSync(join(configRoot, "config.json"), JSON.stringify({ recallLimit: 20, recallMode: discussion ? "discussion" : "normal", consultation: { timeoutMs: 5000 } }));
+const configure = (discussion = false, knowledgePath?: string) => writeFileSync(join(configRoot, "config.json"), JSON.stringify({ recallLimit: 20, recallMode: discussion ? "discussion" : "normal", consultation: { timeoutMs: 5000 }, knowledgePath }));
 configure();
 const { MemoryContext, withMemoryContext } = await import("../src/presentation/memory-context.ts");
+const { injectOkfContext } = await import("../src/knowledge/okf-context.ts");
 const { SessionManager, ModelRuntime, DefaultResourceLoader, createAgentSession, SettingsManager } = await import("@earendil-works/pi-coding-agent");
 const { upsertSession, upsertTurn, getDb, getSession } = await import("../src/history/db.ts");
 const aiPath = new URL("../node_modules/@earendil-works/pi-ai/dist/index.js", import.meta.resolve("@earendil-works/pi-coding-agent")).href;
@@ -59,6 +60,9 @@ const plain = assistant("ordinary answer");
 assert.equal(memory.finalize(plain), plain);
 const unrelated: any = withMemoryContext({ name: "get_memory_stats", label: "Stats", description: "Stats", parameters: {}, async execute() { return { content: [{ type: "text", text: "2 turns" }], details: { count: 2 } }; } }, memory);
 assert.deepEqual((await unrelated.execute()).details, { count: 2 });
+// A first request without saved meetings must leave storage and messages unchanged.
+assert.deepEqual(injectOkfContext([plain]), [plain]);
+assert.ok(!existsSync(join(configRoot, "knowledge")));
 
 const historical = SessionManager.create(home, join(home, "historical"));
 const userId = historical.appendMessage({ role: "user", content: "Earlier historytopic work", timestamp: 1 });
@@ -132,8 +136,13 @@ const resources = new DefaultResourceLoader({ cwd: home, agentDir: join(home, ".
 await resources.reload();
 const { session } = await createAgentSession({ cwd: home, model, modelRuntime, sessionManager: mainManager, resourceLoader: resources, settingsManager: settings, tools: ["inspect_memory_knowledge", "read_memory_knowledge", "recall_memory", "fetch_session", "review_jev_filtered", "finish_memory_recall", "write_okf", "follow_up_session", "finish_session_consultation"], thinkingLevel: "off" });
 const { KeybindingsManager, TUI_KEYBINDINGS } = await import("@earendil-works/pi-tui");
+let expectContextError = false;
+const contextErrors: Array<{ event: string }> = [];
 try {
-  await session.bindExtensions({ mode: "tui", onError(error) { throw new Error(JSON.stringify(error)); }, uiContext: {
+  await session.bindExtensions({ mode: "tui", onError(error) {
+    if (expectContextError && error.event === "context") { contextErrors.push(error); return; }
+    throw new Error(JSON.stringify(error));
+  }, uiContext: {
     notify() {}, setWidget() {}, async custom(build: any) {
       let selected: unknown;
       const component = build({ terminal: { rows: 30 }, requestRender() {} }, { fg(_role: string, text: string) { return text; }, bg(_role: string, text: string) { return text; } }, new KeybindingsManager(TUI_KEYBINDINGS), (value: unknown) => { selected = value; });
@@ -199,5 +208,67 @@ try {
   mode = "ordinary";
   await session.prompt("An unrelated question after compaction");
   assert.equal(session.getLastAssistantText(), "ordinary answer");
-  console.log("memory-context tests passed: real SDK tool/context boundaries, JSONL isolation, original-file immutability, independent current-context writing, final OKF persistence, indexing and compaction");
+  // Real SDK requests load every topic from the current global root without a tool call.
+  const automaticRoot = join(home, "global-okf");
+  configure(false, automaticRoot);
+  const bodyMarker = "AUTO_OKF_BODY_ONLY";
+  const evidenceMarker = "AUTO_OKF_EVIDENCE_ONLY";
+  function writeAutomaticMinutes(relative: string, title: string): string {
+    const path = join(automaticRoot, relative);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, `---\ntype: Meeting Minutes\ntitle: ${title}\ndescription: Automatic memory summary\ntags: [memory, runtime]\nproducer_data:\n  enabled: true\n  count: 7\n  notes: |\n    first line\n    second line\n---\n\n${bodyMarker}\n`);
+    return path;
+  }
+  const firstRelative = "meetings/operations/deep/auto-first/minutes.md";
+  const secondRelative = "meetings/research/auto-second/minutes.md";
+  const firstPath = writeAutomaticMinutes(firstRelative, "AUTO_OKF_FIRST");
+  const secondPath = writeAutomaticMinutes(secondRelative, "AUTO_OKF_SECOND");
+  writeFileSync(join(dirname(firstPath), "evidence-1.md"), evidenceMarker);
+  function latestAutomaticCatalogues(): any[] {
+    return calls.at(-1)!.context.messages.flatMap((message: any) => message.content)
+      .filter((block: any) => block.type === "text" && block.text.startsWith('{"notice":'))
+      .map((block: any) => JSON.parse(block.text))
+      .filter((value: any) => value.knowledge_root === automaticRoot);
+  }
+  await session.prompt("Use the available memory catalogue without tools");
+  const catalogues = latestAutomaticCatalogues();
+  assert.equal(catalogues.length, 1);
+  assert.equal(catalogues[0].meetings.length, 2);
+  const firstMeeting = catalogues[0].meetings.find((meeting: any) => meeting.meeting_id === "auto-first");
+  assert.equal(firstMeeting.relative_path, firstRelative);
+  assert.deepEqual(firstMeeting.frontmatter, {
+    type: "Meeting Minutes", title: "AUTO_OKF_FIRST", description: "Automatic memory summary",
+    tags: ["memory", "runtime"], producer_data: { enabled: true, count: 7, notes: "first line\nsecond line\n" },
+  });
+  assert.equal(catalogues[0].meetings.find((meeting: any) => meeting.meeting_id === "auto-second").frontmatter.title, "AUTO_OKF_SECOND");
+  assert.doesNotMatch(JSON.stringify(calls.at(-1)!.context), /AUTO_OKF_BODY_ONLY|AUTO_OKF_EVIDENCE_ONLY/);
+
+  // Reprojection replaces a previous catalogue without mutating its input.
+  const projected = injectOkfContext([plain]);
+  const originalProjection = structuredClone(projected);
+  assert.equal(injectOkfContext(projected).filter(message => message.role === "custom").length, 1);
+  assert.deepEqual(projected, originalProjection);
+  writeAutomaticMinutes(firstRelative, "AUTO_OKF_UPDATED");
+  rmSync(secondPath);
+  const thirdRelative = "meetings/new-topic/auto-third/minutes.md";
+  const thirdPath = writeAutomaticMinutes(thirdRelative, "AUTO_OKF_THIRD");
+  await session.prompt("Use the refreshed memory catalogue without tools");
+  const refreshed = latestAutomaticCatalogues();
+  assert.equal(refreshed.length, 1);
+  assert.deepEqual(refreshed[0].meetings.map((meeting: any) => meeting.frontmatter.title).sort(), ["AUTO_OKF_THIRD", "AUTO_OKF_UPDATED"]);
+  assert.doesNotMatch(readFileSync(mainManager.getSessionFile()!, "utf8"), /AUTO_OKF_/);
+  assert.doesNotMatch(JSON.stringify(getSession(`pi:${mainManager.getSessionId()}`).turns), /AUTO_OKF_/);
+
+  // Parsing failures propagate instead of returning a partial or cached catalogue.
+  writeFileSync(firstPath, "---\ntype: [\n---\n");
+  assert.throws(() => injectOkfContext(projected));
+  assert.deepEqual(projected, originalProjection);
+  expectContextError = true;
+  await session.prompt("Report a failed memory catalogue load");
+  expectContextError = false;
+  assert.ok(contextErrors.some(error => error.event === "context"));
+  assert.equal(latestAutomaticCatalogues().length, 0, "Pi reports the failure without injecting a partial or previous catalogue");
+  rmSync(firstPath); rmSync(thirdPath);
+  assert.deepEqual(injectOkfContext(projected), [plain], "removing all meetings also removes the old request catalogue");
+  console.log("memory-context tests passed: SDK evidence boundaries, automatic OKF metadata loading and refresh, request isolation, parsing failures, persistence, indexing and compaction");
 } finally { session.dispose(); getDb().close(); rmSync(home, { recursive: true, force: true }); }
