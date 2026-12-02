@@ -48,7 +48,6 @@ function validateRequest(request: UsageRequest): void {
   if (request.usage) {
     assert(request.stopReason !== undefined && request.estimate, "Completed usage requires an estimate");
     for (const field of ["input", "output", "cacheRead", "cacheWrite", "totalTokens"] as const) tokens(request.usage[field]);
-    tokens(request.usage.input + request.usage.output + request.usage.cacheRead + request.usage.cacheWrite);
     const oneHour = tokens(request.usage.cacheWrite1h ?? 0);
     const twelveHours = tokens(request.usage.cacheWrite12h ?? 0);
     assert(oneHour + twelveHours <= request.usage.cacheWrite, "Invalid metrics cache lifetime subsets");
@@ -73,7 +72,7 @@ export function readStepMetrics(value: unknown, stepId: string): StepMetrics {
   return metrics;
 }
 
-/** Sum request-level estimates. Cache and reasoning subsets stay counted once. */
+/** Aggregate the SDK-reported token fields and saved request-level estimates. */
 export function summarizeUsage(requests: readonly UsageRequest[]): UsageTotals {
   const total: UsageTotals = { requests: requests.length, pendingRequests: 0, failedRequests: 0, missingUsage: 0, unpricedRequests: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, estimatedCost: { USD: 0, CNY: 0 }, pricedRequests: { USD: 0, CNY: 0 } };
   for (const request of requests) {
@@ -82,7 +81,7 @@ export function summarizeUsage(requests: readonly UsageRequest[]): UsageTotals {
     if (request.stopReason === "error" || request.stopReason === "aborted") total.failedRequests++;
     if (!request.usage) { total.missingUsage++; continue; }
     for (const field of ["input", "output", "cacheRead", "cacheWrite"] as const) total[field] = tokens(total[field] + request.usage[field]);
-    total.totalTokens = tokens(total.totalTokens + request.usage.input + request.usage.output + request.usage.cacheRead + request.usage.cacheWrite);
+    total.totalTokens = tokens(total.totalTokens + request.usage.totalTokens);
     if (request.estimate!.status === "priced") {
       const { currency, total: cost } = request.estimate!;
       total.estimatedCost[currency] += cost;

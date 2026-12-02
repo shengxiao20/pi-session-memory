@@ -81,7 +81,7 @@ try {
   assert.equal(total.estimatedCost.CNY, 0);
   assert.equal(total.pendingRequests + total.failedRequests + total.missingUsage + total.unpricedRequests, 0);
   const inconsistentProviderTotal = summarizeUsage([{ ...recorded[0]!.requests[0]!, usage: { ...recorded[0]!.requests[0]!.usage!, totalTokens: 999999 } }]);
-  assert.equal(inconsistentProviderTotal.totalTokens, 135);
+  assert.equal(inconsistentProviderTotal.totalTokens, 999999);
   assert.equal(published[0]!.requests.length, 0);
   assert.equal(published[1]!.requests[0]!.stopReason, undefined);
   assert.equal(recorded[0]!.requests.length, 3);
