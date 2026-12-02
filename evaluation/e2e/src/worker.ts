@@ -14,6 +14,7 @@ import { prepareOntologyFixtures } from "./ontology-fixtures.ts";
 import { judgeStep } from "./judge.ts";
 import { getScenario, resultTool, type ScenarioStep } from "./scenario.ts";
 import type { RunOptions } from "./cli.ts";
+import { MetricsCollector, observeSessionMetrics } from "./metrics.ts";
 
 function saveJson(path: string, value: unknown): void { writeFileSync(path, JSON.stringify(value, null, 2)); }
 
@@ -38,10 +39,11 @@ async function run(options: RunOptions): Promise<void> {
   const start = Date.now();
   const identity = { agent, judge };
   const fixtures: PreparedHistory[] = [];
+  const metrics = new MetricsCollector(value => saveJson(join(output, "steps", value.stepId, "metrics.json"), value));
   const observer = new ConsultationObserver(fixtures, value => {
     assert(activeStep, "Consultation observation requires an active step");
     saveJson(join(output, "steps", activeStep.id, "consultation.json"), value);
-  });
+  }, metrics);
   try {
     if (scenario.ontologyFiles) prepareOntologyFixtures(scenario.ontologyFiles, join(knowledgeRoot, "ontologies"));
     fixtures.push(...prepareScenario(scenario, home));
@@ -72,6 +74,7 @@ async function run(options: RunOptions): Promise<void> {
     const created = await createAgentSession({ cwd: workdir, agentDir, modelRuntime: runtime, model, thinkingLevel: "low", settingsManager, resourceLoader, sessionManager: SessionManager.create(workdir) });
     session = created.session;
     assert(!created.modelFallbackMessage, created.modelFallbackMessage);
+    observeSessionMetrics(session, metrics);
     session.subscribe((event: AgentSessionEvent) => {
       if (event.type !== "tool_execution_start" && event.type !== "tool_execution_end") return;
       const seq = ++sequence;
@@ -94,6 +97,7 @@ async function run(options: RunOptions): Promise<void> {
       before = undefined;
       const stepDir = join(output, "steps", step.id);
       mkdirSync(stepDir, { recursive: true });
+      metrics.beginStep(step.id);
       before = snapshotKnowledge(knowledgeRoot);
       saveJson(join(stepDir, "input.json"), { prompt: step.prompt, sessionId: session!.sessionId });
       writeStepTraces(output, step.id, traces);
@@ -118,8 +122,9 @@ async function run(options: RunOptions): Promise<void> {
       const errors = extensionErrors.filter(error => error.stepId === undefined || error.stepId === step.id);
       checks.push({ id: "extension-errors", passed: errors.length === 0, evidence: JSON.stringify(errors) });
       saveJson(join(stepDir, "checks.json"), checks);
-      const verdict = await judgeStep(runtime, judge, step, { fixtures: scenario.fixtures, consultation, executions: localTraces, dialogue, priorArtifact, savedArtifact: artifact, storage, finalAnswer: answer }, stepDir, timeoutMs);
+      const verdict = await judgeStep(runtime, judge, step, { fixtures: scenario.fixtures, consultation, executions: localTraces, dialogue, priorArtifact, savedArtifact: artifact, storage, finalAnswer: answer }, stepDir, timeoutMs, metrics);
       saveJson(join(stepDir, "judge.json"), verdict);
+      metrics.completeStep();
       const status = stepVerdict(checks, verdict.criteria);
       results.push({ id: step.id, status });
       if (artifact) priorArtifact = artifact;

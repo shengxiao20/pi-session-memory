@@ -72,3 +72,4 @@ try {
   rmSync(root, { recursive: true });
 }
 console.log("evaluation E2E sequential-step behavioral checks passed");
+await import("./evaluation-e2e-metrics.test.ts");

@@ -5,6 +5,7 @@ import { expectedCheckIds, parseJudge, type Check, type JudgeCriterion, type Sav
 import type { Scenario, ScenarioStep } from "../scenario.ts";
 import type { ConversationTurn } from "../steps.ts";
 import type { ConsultationObservation } from "../consultation-observer.ts";
+import { readStepMetrics, type StepMetrics } from "../metrics.ts";
 
 export type ReportStatus = "PASS" | "FAIL" | "ERROR" | "PENDING";
 export interface ReportRule { id: string; rule: string; status: ReportStatus; evidence: string; }
@@ -24,6 +25,7 @@ export interface ReportStep {
   requiredOrder: readonly string[];
   artifact?: SavedArtifact;
   consultation?: ConsultationObservation;
+  metrics?: StepMetrics;
   storage?: StorageState;
 }
 export interface ReportScenario {
@@ -148,7 +150,9 @@ export function loadReportScenario(directory: string): ReportScenario {
     const recordedTraces = optionalJson<ToolTrace[]>(join(stepDir, "traces.json"));
     const traces = recordedTraces ?? [];
     assert(traces.every(trace => trace.stepId === step.id), "Step traces must belong to the evaluated step");
-    return { id: step.id, status, sessionId: input?.sessionId, dialogue: optionalJson<ConversationTurn[]>(join(stepDir, "dialogue.json")), question: input?.prompt ?? step.prompt, submitted: !!input, answer: existsSync(answerPath) ? readFileSync(answerPath, "utf8") : undefined, checks: checkRows, reviews: reviewRows, reviewAnswer, traces, tracesRecorded: recordedTraces !== undefined, requiredOrder: step.expectations.order, artifact: optionalJson<SavedArtifact>(join(stepDir, "artifact.json")), consultation: optionalJson<ConsultationObservation>(join(stepDir, "consultation.json")), storage: optionalJson<StorageState>(join(stepDir, "storage.json")) };
+    const recordedMetrics = optionalJson<unknown>(join(stepDir, "metrics.json"));
+    const metrics = recordedMetrics === undefined ? undefined : readStepMetrics(recordedMetrics, step.id);
+    return { id: step.id, status, sessionId: input?.sessionId, dialogue: optionalJson<ConversationTurn[]>(join(stepDir, "dialogue.json")), question: input?.prompt ?? step.prompt, submitted: !!input, answer: existsSync(answerPath) ? readFileSync(answerPath, "utf8") : undefined, checks: checkRows, reviews: reviewRows, reviewAnswer, traces, tracesRecorded: recordedTraces !== undefined, metrics, requiredOrder: step.expectations.order, artifact: optionalJson<SavedArtifact>(join(stepDir, "artifact.json")), consultation: optionalJson<ConsultationObservation>(join(stepDir, "consultation.json")), storage: optionalJson<StorageState>(join(stepDir, "storage.json")) };
   });
   if (summary.status === "PASS") assert(steps.length > 0 && steps.every(step => step.status === "PASS"), "Passing scenario requires every step to pass");
   return { id: definition.id, description: definition.description, run: basename(directory), status: summary.status, agent: summary.agent, judge: summary.judge, durationMs: summary.durationMs, error: summary.error, steps };

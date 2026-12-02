@@ -3,11 +3,9 @@ import { join } from "node:path";
 import { loadReportRun, type ReportRule, type ReportScenario, type ReportStatus, type ReportStep } from "./report-data.ts";
 import { checkEvidence, judgeEvidence, type EvidenceView } from "./report-evidence.ts";
 import type { FileDifference } from "./report-diff.ts";
-
-/** Treat all run evidence as text, including model-supplied HTML and scripts. */
-export function escapeHtml(text: string): string {
-  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
-}
+import { escapeHtml } from "./report-html.ts";
+import { renderReportMetrics, renderScenarioMetrics, renderStepMetrics } from "./report-metrics.ts";
+export { escapeHtml } from "./report-html.ts";
 
 function badge(status: ReportStatus): string { return `<span class="badge ${status.toLowerCase()}">${status}</span>`; }
 function textBlock(text: string, className = "evidence", id?: string): string { return `<pre class="${className}"${id ? ` id="${escapeHtml(id)}"` : ""}>${escapeHtml(text)}</pre>`; }
@@ -49,12 +47,14 @@ function scenarioSection(scenario: ReportScenario, index: number): string {
   return `<section class="scenario" id="scenario-${index}">
     <header class="scenario-header"><div><p class="eyebrow">SCENARIO ${index + 1}</p><h2>${escapeHtml(scenario.id)}</h2><p>${escapeHtml(scenario.description)}</p></div>${badge(scenario.status)}</header>
     <dl class="run-info"><div><dt>Run</dt><dd>${escapeHtml(scenario.run)}</dd></div><div><dt>Agent</dt><dd>${escapeHtml(scenario.agent)}</dd></div><div><dt>Judge</dt><dd>${escapeHtml(scenario.judge)}</dd></div><div><dt>Duration</dt><dd>${scenario.durationMs === undefined ? "Pending" : `${(scenario.durationMs / 1000).toFixed(1)} seconds`}</dd></div></dl>
+    ${renderScenarioMetrics(scenario.steps)}
     ${scenario.agent === scenario.judge ? '<p class="model-note">Agent and Judge use the same model. The Judge uses an independent context.</p>' : ""}
     ${scenario.error ? `<div class="error-panel"><h3>Run error</h3>${textBlock(scenario.error)}</div>` : ""}
     ${scenario.steps.map((step, stepIndex) => `<article class="step" id="scenario-${index}-step-${stepIndex}">
       <h3><span class="step-number">${stepIndex + 1}</span>Step · ${escapeHtml(step.id)} ${badge(step.status)}</h3>
       ${step.sessionId ? `<p class="muted">Pi session: <code>${escapeHtml(step.sessionId)}</code></p>` : ""}
       <div class="qa"><section class="question"><h4>Q · ${step.submitted ? "User question" : "Planned question (awaiting submission)"}</h4>${textBlock(step.question, "question-text")}</section><section class="answer"><h4>A · Agent final answer</h4>${step.answer === undefined ? '<p class="empty">The final answer is pending. Review the run error and recorded tool calls.</p>' : textBlock(step.answer, "answer-text")}</section></div>
+      ${renderStepMetrics(step.metrics)}
       <section class="check-group"><div class="section-heading"><h4>Deterministic checks</h4><span>${step.checks.filter(row => row.status === "PASS").length} / ${step.checks.length} passed</span></div>${ruleTable(step.checks, step, `scenario-${index}-step-${stepIndex}`)}</section>
       <section class="check-group"><div class="section-heading"><h4>Judge / review Agent checks</h4><span>${step.reviews.filter(row => row.status === "PASS").length} / ${step.reviews.length} passed</span></div>${ruleTable(step.reviews, step, `scenario-${index}-step-${stepIndex}`, true)}
       <details class="review-answer" open><summary>Judge / review Agent raw answer</summary>${step.reviewAnswer === undefined ? '<p class="empty">The review Agent answer is pending.</p>' : textBlock(step.reviewAnswer, "review-text")}</details></section>
@@ -73,8 +73,8 @@ export function renderHtmlReport(scenarios: ReportScenario[]): string {
   const replacements: Record<string, string> = {
     status: badge(status),
     counts: `<div><strong>${scenarios.length}</strong><span>Scenario</span></div><div><strong>${scenarios.reduce((sum, scenario) => sum + scenario.steps.length, 0)}</strong><span>Step</span></div><div><strong>${scenarios.filter(scenario => scenario.status === "PASS").length}</strong><span>Scenarios passed</span></div>`,
-    navigation: scenarios.map((scenario, index) => `<li><a href="#scenario-${index}">${escapeHtml(scenario.id)} ${badge(scenario.status)}</a><ul>${scenario.steps.map((step, stepIndex) => `<li><a href="#scenario-${index}-step-${stepIndex}">Step ${stepIndex + 1} · ${escapeHtml(step.id)} ${badge(step.status)}</a></li>`).join("")}</ul></li>`).join(""),
-    scenarios: scenarios.map(scenarioSection).join(""),
+    navigation: '<li><a href="#report-metrics">Model usage totals</a></li>' + scenarios.map((scenario, index) => `<li><a href="#scenario-${index}">${escapeHtml(scenario.id)} ${badge(scenario.status)}</a><ul>${scenario.steps.map((step, stepIndex) => `<li><a href="#scenario-${index}-step-${stepIndex}">Step ${stepIndex + 1} · ${escapeHtml(step.id)} ${badge(step.status)}</a></li>`).join("")}</ul></li>`).join(""),
+    scenarios: renderReportMetrics(scenarios.flatMap(scenario => scenario.steps)) + scenarios.map(scenarioSection).join(""),
   };
   return template.replace(/\{\{([a-z]+)\}\}/g, (_match, key: string) => {
     if (!Object.hasOwn(replacements, key)) throw new Error(`Unknown report template field: ${key}`);

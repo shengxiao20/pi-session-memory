@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHistoricalAgent, type HistoricalAgentFactory } from "../../../src/consultation/consultation-agent.ts";
 import { ConsultationRuntime } from "../../../src/consultation/consultation-runtime.ts";
 import type { PreparedHistory } from "./fixtures.ts";
+import type { MetricsCollector } from "./metrics.ts";
 
 export interface ConsultationObservation {
   selected: { sessionId: string; turnIds: string[] }[][];
@@ -19,9 +20,27 @@ export class ConsultationObserver {
   readonly runtime: ConsultationRuntime;
   private observation: ConsultationObservation = { selected: [], agents: [] };
 
-  constructor(histories: readonly PreparedHistory[], private changed: (value: ConsultationObservation) => void) {
+  constructor(histories: readonly PreparedHistory[], private changed: (value: ConsultationObservation) => void, metrics?: MetricsCollector) {
     const factory: HistoricalAgentFactory = async (turns, context) => {
-      const agent = await createHistoricalAgent(turns, context);
+      const participantId = turns[0].session_id;
+      // Keep participant instrumentation local to this factory. The main registry stays unchanged.
+      const modelRegistry = metrics ? new Proxy(context.modelRegistry, {
+        get(target, key) {
+          if (key === "getProvider") return (id: string) => {
+            const provider = target.getProvider(id);
+            return provider && metrics.observeProvider(provider, participantId);
+          };
+          if (key === "getRegisteredProviderConfig") return (id: string) => {
+            const config = target.getRegisteredProviderConfig(id);
+            if (!config?.streamSimple) return config;
+            const stream = config.streamSimple;
+            return { ...config, streamSimple: (...args: Parameters<typeof stream>) => metrics.observeStream("consultation", args[0], () => stream(...args), participantId) };
+          };
+          const value = Reflect.get(target, key);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      }) : context.modelRegistry;
+      const agent = await createHistoricalAgent(turns, { ...context, modelRegistry });
       assert(context.model, "Historical agent requires the main model");
       const entry = { sessionId: turns[0].session_id, model: `${context.model.provider}/${context.model.id}`, turnIds: turns.map(turn => turn.turn_id), released: false, requests: [] as ConsultationObservation["agents"][number]["requests"] };
       this.observation.agents.push(entry);

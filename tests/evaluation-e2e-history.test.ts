@@ -146,7 +146,7 @@ try {
   const provider: any = {
     id: model.provider, name: "Test", auth: { apiKey: { name: "Test", resolve: async () => ({ auth: { apiKey: "test" } }) } }, getModels: () => [model],
     streamSimple() {
-      const message = { role: "assistant", content: [{ type: "text", text: `Private historical answer ${++requests}` }], api: model.api, provider: model.provider, model: model.id, stopReason: "stop", usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }, timestamp: Date.now() };
+      const message = { role: "assistant", content: [{ type: "text", text: `Private historical answer ${++requests}` }], api: model.api, provider: model.provider, model: model.id, stopReason: "stop", usage: { input: 100, output: 20, cacheRead: 5, cacheWrite: 10, totalTokens: 135, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }, timestamp: Date.now() };
       const stream = createAssistantMessageEventStream();
       queueMicrotask(() => { stream.push({ type: "start", partial: message }); stream.push({ type: "done", reason: "stop", message }); });
       return stream;
@@ -159,7 +159,13 @@ try {
   const discussionRoot = join(root, "discussion-knowledge");
   configure("discussion", discussionRoot);
   const selectedHistories = histories.slice(0, 2);
-  const observer = new ConsultationObserver(selectedHistories, () => {});
+  // Required: real in-memory participants and follow-ups retain step-local
+  // usage without counting their copied history. Executes the production
+  // factory through the e2e observer; only model transport is mocked.
+  const { MetricsCollector, summarizeUsage } = await import("../evaluation/e2e/src/metrics.ts");
+  const metrics = new MetricsCollector(() => {});
+  metrics.beginStep("review");
+  const observer = new ConsultationObserver(selectedHistories, () => {}, metrics);
   const step = discussionWorkflow.steps[0]!;
   const calls = traceList(step);
   const discussionBefore = snapshotKnowledge(discussionRoot);
@@ -184,6 +190,12 @@ try {
   assert.equal(frozen.agents.reduce((count, agent) => count + agent.requests.length, 0), 2);
   assert.equal(observed.agents.reduce((count, agent) => count + agent.requests.length, 0), 3);
   assert(observed.agents.every(agent => agent.released));
+  metrics.completeStep();
+  const measured = metrics.snapshot();
+  assert.equal(measured.requests.length, 3);
+  assert(measured.requests.every(request => request.role === "consultation"));
+  assert.deepEqual(measured.requests.map(request => request.participantId).sort(), [histories[0]!.sessionId, histories[0]!.sessionId, histories[1]!.sessionId].sort());
+  assert.equal(summarizeUsage(measured.requests).totalTokens, 405);
   const leaked = structuredClone(observed);
   leaked.agents[0]!.requests[0]!.question += leaked.agents[1]!.requests[0]!.answer;
   assert.equal(passed(checkStep(step, calls.traces, finished.markdown, artifact, storage, { ...nativeState, consultation: leaked }), "participant-privacy"), false);
@@ -200,6 +212,7 @@ try {
   const appendStep = discussionWorkflow.steps[2]!;
   const appendCalls = traceList(appendStep);
   appendCalls.catalogue();
+  metrics.beginStep(appendStep.id);
   const next = await observer.runtime.start(revisedTurns, appendStep.prompt, context);
   appendCalls.add("recall_memory", { entities: ["Atlas audit retention"], primary_entity: "Atlas audit retention", question: appendStep.prompt }, { mode: "consultation", recallMode: "discussion", consultation: next });
   const nextQuestion = "Does the new final decision supersede the earlier final period?";
@@ -213,6 +226,19 @@ try {
   assert(appendChecks.every(check => check.passed), JSON.stringify(appendChecks.filter(check => !check.passed)));
   assert.equal(artifact.evidence.length, 3);
   assert.equal(appendedArtifact.evidence.length, 7);
+  metrics.completeStep();
+  assert.equal(metrics.snapshot().requests.length, 4);
+  assert.equal(measured.requests.length, 3);
+  // Required: a registered extension stream also records each participant
+  // once. This SDK path bypasses the native provider stream.
+  context.modelRegistry.registerProvider(model.provider, { api: model.api, apiKey: "fixture-only", streamSimple: provider.streamSimple.bind(provider) });
+  observer.reset();
+  metrics.beginStep("configured-stream");
+  await observer.runtime.start(revisedTurns, appendStep.prompt, context);
+  await observer.runtime.close();
+  metrics.completeStep();
+  assert.equal(metrics.snapshot().requests.length, 3);
+  assert.equal(summarizeUsage(metrics.snapshot().requests).totalTokens, 405);
 
   // Required: retained observations and exact consultation citations remain
   // usable offline. Executes the report loader and evidence resolver. Detects

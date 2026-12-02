@@ -25,7 +25,15 @@
     .hero-title, .scenario-header, .section-heading, .tool-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
     .eyebrow { color: var(--accent); font-size: 11px; font-weight: 750; letter-spacing: 1.5px; margin-bottom: 6px; }
     .hero-description { color: var(--muted); margin-top: 8px; }
-    .counts { display: flex; gap: 38px; margin-top: 24px; }
+    .counts { display: flex; gap: 38px; margin-top: 24px; flex-wrap: wrap; }
+    .model-metrics { margin-top: 24px; }
+    .report-metrics { padding: 24px 28px; margin-bottom: 24px; background: #fff; border: 1px solid var(--border); border-radius: 12px; scroll-margin-top: 24px; }
+    .metrics-table { table-layout: auto; }
+    .metrics-table th:first-child { width: 23%; }
+    .metrics-table th:nth-child(2) { width: 13%; }
+    .metrics-table tbody tr:last-child { background: #f0f8f7; font-weight: 650; }
+    .metrics-records { margin-top: 12px; }
+    .metrics-warning { margin: 10px 0; padding: 10px 12px; color: #8c4310; background: #fff0da; border-radius: 6px; font-size: 12px; }
     .counts div { display: grid; gap: 2px; }
     .counts strong { font-size: 27px; line-height: 1.2; }
     .counts span { font-size: 12px; color: var(--muted); }
@@ -100,7 +108,8 @@
       h1 { font-size: 24px; }
       .layout { display: block; margin-top: 18px; padding: 0 14px; }
       .navigation { position: static; margin-bottom: 18px; }
-      .scenario-header, .step { padding: 20px 16px; }
+      .scenario-header, .step, .report-metrics { padding: 20px 16px; }
+      .report-metrics > .section-heading { align-items: start; flex-direction: column; gap: 4px; }
       .run-info { margin: 0 16px; grid-template-columns: 1fr; }
       .model-note, .error-panel { margin-left: 16px; margin-right: 16px; }
       table, tbody, tr, td { display: block; width: 100%; }
