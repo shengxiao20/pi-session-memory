@@ -51,8 +51,8 @@ export const TOOL_PROMPTS = {
       "compaction. Searches stored text and tool arguments only on the " +
       "current compacted branch through SessionManager, with current " +
       "context edits applied. For unfamiliar historical information or " +
-      `cross-session discovery, use ${tools.recallMemory} after saved ` +
-      "knowledge inspection. Matching is literal and case-insensitive. " +
+      `cross-session discovery, use ${tools.recallMemory}. Matching is ` +
+      "literal and case-insensitive. " +
       "An empty query lists readable entries. Returns bounded excerpts, " +
       "session and compaction IDs, entry IDs and match-page continuation.",
     promptSnippet:
@@ -115,22 +115,21 @@ export const TOOL_PROMPTS = {
   },
   [tools.inspectMemoryKnowledge]: {
     description:
-      "Inspect saved knowledge before SQLite historical research, " +
-      "including unfamiliar topics and cross-session requests, or for " +
-      "an explicit append. Read directory summaries and immediate " +
-      "meeting frontmatter. Start at the bundle root and follow returned " +
-      "catalogue paths. A missing " +
-      "knowledge root returns an empty catalogue. Optional metadata " +
-      "gaps and changed summaries are reported for review.",
+      "Browse saved knowledge directories or inspect a target for an " +
+      "explicit append. Read directory summaries and immediate meeting " +
+      "frontmatter. Start at the bundle root and follow returned " +
+      "catalogue paths. A missing knowledge root returns an empty " +
+      "catalogue. Optional metadata gaps and changed summaries are " +
+      "reported for review.",
     promptSnippet:
-      "Inspect saved knowledge before SQLite historical research or appends.",
-    promptGuidelines: [HISTORY_ROUTING_NOTICE, KNOWLEDGE_FIRST_NOTICE],
+      "Browse saved knowledge directories and inspect explicit append targets.",
+    promptGuidelines: [KNOWLEDGE_FIRST_NOTICE],
   },
   [tools.readMemoryKnowledge]: {
     description:
       "Read a saved OKF document that clearly matches an explicit " +
-      "look-back request. Copy meeting_id from " +
-      `${tools.inspectMemoryKnowledge}. ${SAVED_OKF_FINAL_NOTICE}`,
+      "look-back request. Use meeting_id from the injected OKF " +
+      `catalogue. ${SAVED_OKF_FINAL_NOTICE}`,
   },
   [tools.recallMemory]: {
     description:
@@ -139,9 +138,8 @@ export const TOOL_PROMPTS = {
       "cross-session request. For something you remember from the " +
       "active session but need to inspect in detail, use " +
       `${tools.searchCompactedHistory} and ${tools.readCompactedHistory}. ` +
-      "Retrieve new evidence after saved knowledge inspection. Searches " +
-      "indexed conversation turns rather than complete message entries " +
-      "or tool payloads. One call searches global turns, " +
+      "Searches indexed conversation turns rather than complete message " +
+      "entries or tool payloads. One call searches global turns, " +
       "then sessions whose stored directory names match the supplied " +
       "entities. Each stage ranks and limits results before Jev " +
       "filtering; project results are deduplicated against global " +
@@ -157,11 +155,7 @@ export const TOOL_PROMPTS = {
     promptSnippet:
       "Discover unfamiliar or cross-session conversation history " +
       "through SQLite.",
-    promptGuidelines: [
-      HISTORY_ROUTING_NOTICE,
-      KNOWLEDGE_FIRST_NOTICE,
-      OKF_OUTPUT_NOTICE,
-    ],
+    promptGuidelines: [HISTORY_ROUTING_NOTICE, OKF_OUTPUT_NOTICE],
   },
   [tools.reviewJevFiltered]: {
     description:
