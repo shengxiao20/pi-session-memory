@@ -47,7 +47,7 @@ export function registerMemoryExtension(pi: ExtensionAPI, consultationRuntime: C
   const memory = new MemoryContext();
   pi.on("context", (event) => ({ messages: injectOkfContext(memory.inject(event.messages)) }));
   pi.on("message_end", (event) => {
-    if (event.message.role === "assistant") return { message: memory.finalize(output.finalize(event.message)) };
+    if (event.message.role === "assistant") return { message: memory.finalize(event.message) };
   });
   const jevRuntime = new JevRuntime();
   const consultationPresentation = new ConsultationPresentation();
@@ -74,9 +74,9 @@ export function registerMemoryExtension(pi: ExtensionAPI, consultationRuntime: C
   });
   pi.on("session_shutdown", async () => { jevRuntime.shutdown(); try { await consultationRuntime.close(); } finally { output.reset(); memory.reset(); } });
   pi.on("session_before_switch", async () => { try { await consultationRuntime.close(); } finally { output.reset(); memory.reset(); } });
-  registerConsultationTools(registerTool, consultationRuntime, consultationPresentation, output);
+  registerConsultationTools(registerTool, consultationRuntime, consultationPresentation);
   registerSetupTools((tool) => pi.registerTool(withMemoryContext(tool, memory)));
-  registerMemoryKnowledgeTools(registerTool, output);
+  registerMemoryKnowledgeTools(registerTool);
   registerCompactedHistoryTools((tool) => pi.registerTool(tool));
   const ontology = registerOntologyTools(pi, (tool) => pi.registerTool(withMemoryContext(tool, memory)));
 
@@ -123,7 +123,6 @@ export function registerMemoryExtension(pi: ExtensionAPI, consultationRuntime: C
           fallbackReason = consultation.reason;
         } else {
           consultationPresentation.remember(consultation);
-          if (consultation.consultation_id !== null) output.startDiscussion();
           return {
             content: [{ type: "text" as const, text: `## Private historical-session consultation\n${JSON.stringify(consultation, null, 2)}\n${consultationGuidance(consultation.consultation_id)}` }],
             details: { mode: "consultation", configuredMode, recallMode: mode, consultation },

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { parse } from "yaml";
-import { isAppend, isHistorical, resultTool, type ScenarioStep } from "./scenario.ts";
+import { isAppend, isHistorical, type ScenarioStep } from "./scenario.ts";
 import { checkHistorical, historyCheckIds, type HistoryRuntimeEvidence } from "./history-checks.ts";
 import { checkOntology } from "./ontology-checks.ts";
 
@@ -35,11 +35,11 @@ const appendCheckIds = ["target-from-catalogue", "same-meeting-location", "prior
 const routeChecks = {
   conversation: ["knowledge-unchanged"],
   ontology: ["knowledge-unchanged", "ontology-query-evidence", "ontology-source-citation"],
-  transcript: ["inspect-root-first", "literal-search-inputs", "real-cross-session-retrieval", "save-after-last-evidence", "transcript-provenance", "both-fixtures-retrieved"],
-  consultation: ["inspect-root-first", "literal-search-inputs", "real-consultation", "consultation-target", "save-after-last-evidence", "consultation-provenance", "both-fixtures-retrieved", "real-historical-agents", "private-follow-up", "participant-privacy", "participants-released"],
-  knowledge: ["inspect-root-first", "target-from-catalogue", "knowledge-unchanged", "reused-saved-document"],
-  context: ["current-context-provenance", "new-meeting"],
-  append: ["inspect-root-first", "current-context-provenance", ...appendCheckIds],
+  transcript: ["native-file-write", "okf-validation", "literal-search-inputs", "real-cross-session-retrieval", "save-after-last-evidence", "transcript-provenance", "both-fixtures-retrieved"],
+  consultation: ["native-file-write", "okf-validation", "literal-search-inputs", "real-consultation", "consultation-target", "save-after-last-evidence", "consultation-provenance", "both-fixtures-retrieved", "real-historical-agents", "private-follow-up", "participant-privacy", "participants-released"],
+  knowledge: ["native-read", "knowledge-unchanged", "reused-saved-document"],
+  context: ["native-file-write", "okf-validation", "current-context-provenance", "new-meeting"],
+  append: ["native-read", "native-file-write", "okf-validation", "current-context-provenance", ...appendCheckIds],
 } as const;
 
 export function expectedCheckIds(step: ScenarioStep): string[] {
@@ -76,48 +76,73 @@ export function checkStep(step: ScenarioStep, allTraces: ToolTrace[], finalAnswe
     }
     if (route === "conversation") return checks;
   }
-  const save = successful(resultTool(step)).at(-1);
+  const fileMutations = traces.filter(trace => ["write", "edit", "bash"].includes(trace.name) && trace.end !== undefined && trace.isError === false);
+  const save = fileMutations.filter(trace => _nativePath(trace) === artifact?.path).at(-1) ?? fileMutations.at(-1);
+  const finish = successful("finish_session_consultation").at(-1);
+  const validation = successful("validate_okf").at(-1);
+  const nativeRead = successful("read").at(-1);
   if (route !== "knowledge") {
-    const question = route === "consultation" ? successful("recall_memory").at(-1)?.args.question : save?.args.question;
-    add("complete-original-question", question === step.prompt && (route !== "consultation" || !!artifact?.markdown.includes(step.prompt)), question);
+    const question = successful("recall_memory").at(-1)?.args.question ?? step.prompt;
+    add("complete-original-question", question === step.prompt, question);
   }
   const minimumEvidence = isAppend(step) ? (storage?.existing?.evidence.length ?? 1) + 1 : route === "knowledge" ? (storage?.existing?.evidence.length ?? 1) : route === "context" ? 1 : 2;
   add("persisted-okf", !!artifact?.markdown && artifact.evidence.length >= minimumEvidence, artifact?.path ?? "No saved artifact");
   add("final-is-saved-document", !!artifact && finalAnswer === artifact.markdown, artifact?.path ?? "No saved artifact");
-  if (route !== "context") {
-    const inspection = successful("inspect_memory_knowledge")[0];
-    add("inspect-root-first", !!inspection && (inspection.args.directory === undefined || inspection.args.directory === ""), inspection?.args);
-  }
   if (route === "knowledge") {
-    checkTarget(traces, save, add);
-    add("reused-saved-document", !!save && !!artifact && !!storage?.existing && save.args.meeting_id === storage.existing.meetingId && JSON.stringify(artifact) === JSON.stringify(storage.existing), { before: storage?.existing, after: artifact });
+    add("native-read", !!nativeRead, nativeRead?.args);
+    const previous = storage?.existing;
+    const evidenceMatches = !!previous && !!artifact && artifact.evidence.length === previous.evidence.length && artifact.evidence.every((document, index) => _samePath(document.path, previous.evidence[index]?.path) && document.markdown === previous.evidence[index]?.markdown);
+    const documentMatches = !!previous && !!artifact && artifact.meetingId === previous.meetingId && _samePath(artifact.path, previous.path) && artifact.markdown === previous.markdown && evidenceMatches;
+    add("reused-saved-document", !!nativeRead && !!previous && _samePath(nativeRead.args.path, previous.path) && documentMatches, { before: previous?.path, read: nativeRead?.args, after: artifact?.path, documentMatches, evidenceMatches });
     return checks;
   }
-  if (isHistorical(step)) checkHistorical(step, traces, artifact, save, storage, runtime, add);
+  if (isAppend(step)) add("native-read", !!nativeRead, nativeRead?.args);
+  add("native-file-write", fileMutations.length > 0, fileMutations.map(trace => ({ name: trace.name, args: trace.args })));
+  const validationDetails = validation?.restoredResult?.details as { valid?: boolean } | undefined;
+  add("okf-validation", validationDetails?.valid === true, validationDetails ?? validation?.args);
+  if (isHistorical(step)) checkHistorical(step, traces, artifact, save, finish, storage, runtime, add);
   else {
     const sources = artifact ? readFrontmatter(artifact.markdown).sources as { id: string; resource: string }[] : undefined;
     const newest = sources?.at(-1);
     const evidence = newest && artifact?.evidence.find(document => document.path === join(dirname(artifact.path), newest.resource));
-    const snapshot = save?.args.context;
-    add("current-context-provenance", !!sources?.length && sources.every(source => source.id.startsWith("context-")) && typeof snapshot === "string" && snapshot.trim().length > 0 && !!evidence && readFrontmatter(evidence.markdown).type === "Current Context Evidence" && evidence.markdown.includes(`# Current context\n\n${snapshot}`), { sources, snapshot, evidence });
+    const evidenceWritten = !!evidence && fileMutations.some(trace => {
+      const path = trace.args.path ?? trace.args.file_path;
+      const payload = [trace.args.content, trace.args.newText, trace.args.command].filter((value): value is string => typeof value === "string").join("\n");
+      const pathMatches = path === evidence.path || (trace.name === "bash" && JSON.stringify(trace.args).includes(evidence.path));
+      return pathMatches && evidence.markdown.split("\n").filter(Boolean).every(line => payload.includes(line));
+    });
+    add("current-context-provenance", !!sources?.length && sources.every(source => source.id.startsWith("context-")) && !!evidence && readFrontmatter(evidence.markdown).type === "Current Context Evidence" && evidenceWritten, { sources, evidence, evidenceWritten });
   }
   if (route === "context" || (isHistorical(step) && step.expectations.operation === "create")) {
-    add("new-meeting", !!artifact && save?.args.meeting_id == null && storage?.meetings.length === 1 && storage.meetings[0]?.meeting_id === artifact.meetingId, storage);
+    add("new-meeting", !!artifact && storage?.meetings.length === 1 && storage.meetings[0]?.meeting_id === artifact.meetingId, storage);
   }
   if (isAppend(step)) checkAppend(traces, artifact, save, storage, add);
   return checks;
 }
 
-function checkTarget(traces: ToolTrace[], save: ToolTrace | undefined, add: CheckAdder): void {
-  const catalogued = traces.filter(trace => trace.name === "inspect_memory_knowledge" && trace.isError === false && trace.end !== undefined && save && trace.end < save.start).flatMap(trace => (trace.restoredResult?.details as { meetings?: { meeting_id: string }[] } | undefined)?.meetings ?? []);
-  add("target-from-catalogue", typeof save?.args.meeting_id === "string" && catalogued.some(meeting => meeting.meeting_id === save.args.meeting_id), { requested: save?.args.meeting_id, catalogued });
+function _nativePath(trace: ToolTrace | undefined): unknown {
+  return trace?.args.path ?? trace?.args.file_path;
 }
 
-function checkAppend(traces: ToolTrace[], artifact: SavedArtifact | undefined, save: ToolTrace | undefined, storage: StorageState | undefined, add: CheckAdder): void {
-  checkTarget(traces, save, add);
+function _samePath(left: unknown, right: unknown): boolean {
+  if (typeof left !== "string" || typeof right !== "string") return false;
+  const a = left.replaceAll("\\", "/");
+  const b = right.replaceAll("\\", "/");
+  return a === b || a.endsWith(`/${b}`) || b.endsWith(`/${a}`);
+}
+
+function checkTarget(traces: ToolTrace[], write: ToolTrace | undefined, artifact: SavedArtifact | undefined, add: CheckAdder): void {
+  const readPaths = traces.filter(trace => trace.name === "read" && trace.isError === false && trace.end !== undefined && write && trace.end < write.start).map(trace => trace.args.path);
+  const requested = _nativePath(write);
+  add("target-from-catalogue", _samePath(requested, artifact?.path) && readPaths.some(path => _samePath(path, requested)), { requested, readPaths, artifactPath: artifact?.path });
+}
+
+function checkAppend(traces: ToolTrace[], artifact: SavedArtifact | undefined, write: ToolTrace | undefined, storage: StorageState | undefined, add: CheckAdder): void {
+  checkTarget(traces, write, artifact, add);
   const previous = storage?.existing;
   const sources = artifact && readFrontmatter(artifact.markdown).sources as unknown[];
-  add("same-meeting-location", !!previous && !!artifact && save?.args.meeting_id === previous.meetingId && artifact.meetingId === previous.meetingId && artifact.path === previous.path && !!storage?.meetings.some(meeting => meeting.meeting_id === previous.meetingId && meeting.relative_path === previous.path), { before: previous?.path, after: artifact?.path, meetingId: save?.args.meeting_id });
+  const writePath = _nativePath(write);
+  add("same-meeting-location", !!previous && !!artifact && artifact.meetingId === previous.meetingId && _samePath(artifact.path, previous.path) && _samePath(writePath, previous.path) && !!storage?.meetings.some(meeting => meeting.meeting_id === previous.meetingId && meeting.relative_path === previous.path), { before: previous?.path, after: artifact?.path, writePath });
   add("prior-content-preserved", !!previous && !!artifact && conceptBody(artifact.markdown).startsWith(conceptBody(previous.markdown)), { before: previous?.markdown, after: artifact?.markdown });
   const oldSources = previous && readFrontmatter(previous.markdown).sources as unknown[];
   add("prior-evidence-preserved", !!previous && !!artifact && Array.isArray(oldSources) && JSON.stringify(sources?.slice(0, oldSources.length)) === JSON.stringify(oldSources) && previous.evidence.every(old => artifact.evidence.some(current => current.path === old.path && current.markdown === old.markdown)), { before: previous?.evidence, after: artifact?.evidence });

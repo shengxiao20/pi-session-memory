@@ -3,7 +3,6 @@ import { Value } from "typebox/value";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { FinalAssistantMessage } from "../src/presentation/memory-output.ts";
 import { knowledgeFields } from "./helpers/knowledge-fixture.ts";
 import { readConceptMetadata, renderConcept } from "../src/knowledge/okf-frontmatter.ts";
 import { publishKnowledge } from "../src/knowledge/knowledge-publication.ts";
@@ -16,12 +15,10 @@ const configure = (extra = {}) => writeFileSync(join(configRoot, "config.json"),
 configure();
 const { inspectMemoryKnowledge, readMemoryKnowledge } = await import("../src/knowledge/memory-knowledge.ts");
 const { registerMemoryKnowledgeTools } = await import("../src/knowledge/memory-knowledge-tools.ts");
-const { MemoryOutput } = await import("../src/presentation/memory-output.ts");
 const { writeTranscriptMinutes } = await import("../src/knowledge/meeting-minutes.ts");
 const knowledgeRoot = join(configRoot, "knowledge");
 const conclusion = { ...knowledgeFields, description: "Joule research scope and unresolved deployment questions", findings: "BODY_NOT_METADATA", decisions: "None", unverified_inferences: "None", disagreements: "None", open_questions: "None", actions: "None" };
 const record = { id: "joule", question: "Review Joule Engagement Layer research", knowledgePath: knowledgeRoot, evidence: [] };
-const final = { role: "assistant", content: [{ type: "text", text: "Different response" }], stopReason: "stop", timestamp: 1 } as FinalAssistantMessage;
 const topic = `meetings/${conclusion.topic_path}`;
 try {
   assert.deepEqual(inspectMemoryKnowledge(), { knowledge_root: knowledgeRoot, directory: "", directories: [], meetings: [], documents: [] });
@@ -55,15 +52,8 @@ try {
   assert.throws(() => writeTranscriptMinutes({ ...record, id: "other" }, { ...conclusion, topic_summaries: [{ ...conclusion.topic_summaries[0], description: "Conflicting summary" }, conclusion.topic_summaries[1]] }));
   assert.equal(readFileSync(join(knowledgeRoot, "index.md"), "utf8"), before);
 
-  const output = new MemoryOutput();
   const tools = new Map<string, any>();
-  registerMemoryKnowledgeTools((tool: any) => tools.set(tool.name, tool), output);
-  const inspected = await tools.get("inspect_memory_knowledge").execute("inspect", { directory: topic });
-  assert.doesNotMatch(inspected.content[0].text, /BODY_NOT_METADATA/);
-  assert.equal(output.finalize(final), final);
-  const read = await tools.get("read_memory_knowledge").execute("read", { meeting_id: "joule" });
-  assert.equal(read.content[0].text, saved.markdown);
-  assert.equal(output.finalize(final), final, "reading saved knowledge does not replace the chat answer");
+  registerMemoryKnowledgeTools((tool: any) => tools.set(tool.name, tool));
   const validateTool = tools.get("validate_okf");
   assert.ok(Value.Check(validateTool.parameters, { scope: "document", path: `${topic}/joule/minutes.md` }));
   assert.ok(Value.Check(validateTool.parameters, { scope: "directory", path: `${topic}/joule` }));
@@ -77,10 +67,6 @@ try {
   assert.equal(readFileSync(saved.path, "utf8"), saved.markdown, "validation does not change files");
   const outsideValidation = await validateTool.execute("outside", { scope: "document", path: "../outside.md" });
   assert.equal(outsideValidation.details.valid, false, "validation rejects paths outside the knowledge root");
-  output.reset(); output.startDiscussion();
-  await assert.rejects(tools.get("read_memory_knowledge").execute("wrong-order", { meeting_id: "joule" }));
-  output.reset(); output.addTranscript([]);
-  assert.throws(() => output.reuse());
 
   // OKF permits optional fields, unknown types, extensions, and a single verified mapping.
   const edited = renderConcept({ type: "Custom Concept", description: "Edited summary", custom: { preserved: true }, verified: { by: "human:test", at: "2026-07-01T10:00:00Z" } }, "BODY_NOT_METADATA");
@@ -139,110 +125,6 @@ try {
   assert.equal(readFileSync(oldIndex, "utf8"), "before");
   assert.ok(!existsSync(join(rollback, "meetings")));
   assert.ok(!readdirSync(home).some(name => name.startsWith(".pi-session-memory-pending-")));
-
-  // Native file tools and append saves share the complete read/modify/write queue.
-  const { withFileMutationQueue } = await import("@earendil-works/pi-coding-agent");
-  output.reset();
-  output.addTranscript([{ turn_id: "pi:new:turn", session_id: "pi:new", turn_index: 0, ts: 1,
-    user_text: "How?", reply_text: "Why?", source: "pi", cwd: home, score: 1 }]);
-  let entered!: () => void;
-  let release!: () => void;
-  const held = new Promise<void>(resolve => { entered = resolve; });
-  const waiting = new Promise<void>(resolve => { release = resolve; });
-  const nativeEdit = withFileMutationQueue(saved.path, async () => {
-    entered(); await waiting;
-    writeFileSync(saved.path, `${saved.markdown}\nMANUAL_EDIT_WHILE_QUEUED\n`);
-  });
-  await held;
-  const finish = tools.get("finish_memory_recall");
-  const firstAppend = finish.execute("append-one", { question: "Append how", meeting_id: "joule",
-    conclusion: { ...conclusion, findings: "FIRST_APPEND[transcript-1]" } });
-  const secondAppend = finish.execute("append-two", { question: "Append why", meeting_id: "joule",
-    conclusion: { ...conclusion, findings: "SECOND_APPEND[^transcript-1]" } });
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(readFileSync(saved.path, "utf8"), saved.markdown, "the append waits for native edits");
-  assert.equal(output.finalize(final), final, "a pending append leaves the chat answer available");
-  const changedConfigurationRoot = join(home, "different-configured-root");
-  configure({ knowledgePath: changedConfigurationRoot });
-  release(); await nativeEdit;
-  const [firstAppended, secondAppended] = await Promise.all([firstAppend, secondAppend]);
-  configure();
-  assert.equal(firstAppended.details.path, saved.path);
-  assert.equal(secondAppended.details.path, saved.path);
-  assert.ok(!existsSync(changedConfigurationRoot), "the save pins the root captured before entering the queue");
-  const combined = readFileSync(saved.path, "utf8");
-  assert.ok(combined.includes("MANUAL_EDIT_WHILE_QUEUED"));
-  assert.ok(combined.includes("FIRST_APPEND[transcript-1]"));
-  assert.ok(combined.includes("SECOND_APPEND[^transcript-2]"));
-  assert.equal(secondAppended.content[0].text, combined);
-  assert.equal(output.finalize(final), final, "a successful append leaves the chat answer unchanged");
-  assert.deepEqual((readConceptMetadata(combined, saved.path).sources as any[]).map(source => source.id), ["transcript-1", "transcript-2"]);
-  assert.equal(inspectMemoryKnowledge(topic).meetings.length, 1);
-  assert.equal(inspectMemoryKnowledge(topic).meetings[0].index_matches_metadata, true);
-  const beforeContextEvidence = readFileSync(join(dirname(saved.path), "evidence-1.md"));
-  output.reset();
-  const appendedContext = await tools.get("write_okf").execute("context-append", {
-    question: "Append the visible context", context: "CURRENT_APPEND_SNAPSHOT", meeting_id: "joule",
-    conclusion: { ...conclusion, findings: "CONTEXT_APPEND[context-1]" },
-  });
-  assert.equal(appendedContext.details.path, saved.path);
-  assert.equal(appendedContext.content[0].text, readFileSync(saved.path, "utf8"));
-  assert.ok(appendedContext.content[0].text.includes(combined.replace(/^---\n[\s\S]*?\n---\n/, "")));
-  assert.deepEqual(readFileSync(join(dirname(saved.path), "evidence-1.md")), beforeContextEvidence);
-  assert.deepEqual((readConceptMetadata(appendedContext.details.markdown, saved.path).sources as any[]).map(source => source.id), ["transcript-1", "transcript-2", "context-1"]);
-  assert.equal(output.finalize(final), final, "a current-context append leaves the chat answer unchanged");
-  await assert.rejects(tools.get("write_okf").execute("invalid-append", {
-    question: "Append again", context: "Snapshot", meeting_id: "missing", conclusion,
-  }));
-  assert.equal(output.finalize(final), final, "failed appends leave the chat answer unchanged");
-  assert.equal(readFileSync(saved.path, "utf8"), appendedContext.details.markdown);
-  output.reset(); output.addTranscript([]);
-  await assert.rejects(tools.get("write_okf").execute("wrong-route-append", {
-    question: "Append context", context: "Snapshot", meeting_id: "joule", conclusion,
-  }));
-  assert.equal(readFileSync(saved.path, "utf8"), appendedContext.details.markdown);
-
-  const finishRecall = tools.get("finish_memory_recall");
-  const writeOkf = tools.get("write_okf");
-  assert.ok(Value.Check(finishRecall.parameters, { question: "New review", conclusion, meeting_id: null }));
-  assert.ok(Value.Check(finishRecall.parameters, { question: "New review", conclusion }));
-  assert.ok(Value.Check(writeOkf.parameters, { question: "New context", context: "Snapshot", conclusion, meeting_id: null }));
-  assert.ok(!Value.Check(writeOkf.parameters, { question: "New context", context: "Snapshot", conclusion, meeting_id: 42 }));
-  output.reset();
-  const newDocument = await writeOkf.execute("new-context", {
-    question: "Save a new current-context record", context: "Visible context snapshot", conclusion, meeting_id: null,
-  });
-  assert.match(newDocument.details.meeting_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-  assert.equal(readMemoryKnowledge(newDocument.details.meeting_id).markdown, newDocument.details.markdown);
-
-  for (const [tool, params, queuePath] of [
-    [writeOkf, { question: "Cancelled context", context: "Visible snapshot", conclusion, meeting_id: null }, join(knowledgeRoot, "log.md")],
-    [finishRecall, { question: "Cancelled recall", conclusion, meeting_id: "joule" }, saved.path],
-  ] as const) {
-    output.reset();
-    if (tool === finishRecall) output.addTranscript([]);
-    else output.reuse();
-    const meetingBefore = readFileSync(saved.path, "utf8");
-    const logBefore = readFileSync(join(knowledgeRoot, "log.md"), "utf8");
-    const meetingsBefore = readdirSync(join(knowledgeRoot, topic));
-    let entered!: () => void;
-    let release!: () => void;
-    const held = new Promise<void>(resolve => { entered = resolve; });
-    const waiting = new Promise<void>(resolve => { release = resolve; });
-    const nativeEdit = withFileMutationQueue(queuePath, async () => { entered(); await waiting; });
-    await held;
-    const controller = new AbortController();
-    const reason = new Error("Cancel queued save");
-    const pending = tool.execute("cancel-queued", params, controller.signal);
-    controller.abort(reason);
-    const rejected = assert.rejects(pending, error => error === reason);
-    release();
-    await Promise.all([nativeEdit, rejected]);
-    assert.equal(readFileSync(saved.path, "utf8"), meetingBefore);
-    assert.equal(readFileSync(join(knowledgeRoot, "log.md"), "utf8"), logBefore);
-    assert.deepEqual(readdirSync(join(knowledgeRoot, topic)), meetingsBefore, "cancelled creation adds no meeting directory");
-    assert.equal(output.finalize(final), final, "a cancelled save leaves the chat answer unchanged");
-  }
 
   const vault = join(home, "vault"); mkdirSync(vault);
   writeFileSync(join(vault, "index.md"), "User index");

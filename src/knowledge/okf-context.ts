@@ -21,7 +21,6 @@ export function injectOkfContext(
   const projected = messages.filter(message =>
     message.role !== "custom" || message.customType !== CONTEXT_TYPE,
   );
-  if (!meetings.length) return projected;
   return [...projected, {
     role: "custom",
     customType: CONTEXT_TYPE,

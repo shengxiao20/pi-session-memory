@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import type { ToolTrace } from "../evaluation/e2e/src/checks.ts";
 import type { ScenarioStep } from "../evaluation/e2e/src/scenario.ts";
+import { writeMeetingMinutes } from "../src/knowledge/meeting-minutes.ts";
 
 const root = mkdtempSync(join(tmpdir(), "pi-e2e-history-"));
 process.env.HOME = root;
@@ -26,6 +27,7 @@ const { recallTurns } = await import("../src/recall/retriever.ts");
 const { getDb, getHistoryStats } = await import("../src/history/db.ts");
 const { writeTranscriptMinutes } = await import("../src/knowledge/meeting-minutes.ts");
 const { inspectMemoryKnowledge, readMemoryKnowledge } = await import("../src/knowledge/memory-knowledge.ts");
+const { validateOkf } = await import("../src/knowledge/okf-validation.ts");
 const { ConsultationObserver } = await import("../evaluation/e2e/src/consultation-observer.ts");
 const { loadReportScenario } = await import("../evaluation/e2e/src/report/report-data.ts");
 const { checkEvidence, judgeEvidence } = await import("../evaluation/e2e/src/report/report-evidence.ts");
@@ -45,14 +47,13 @@ const traceList = (step: ScenarioStep) => {
     add(name: string, args: Record<string, unknown>, details?: unknown) {
       traces.push({ stepId: step.id, callId: `${step.id}-${traces.length}`, name, args, start: traces.length * 2 + 1, end: traces.length * 2 + 2, isError: false, restoredResult: { content: [], details } });
     },
-    catalogue() {
-      let directory = "";
-      for (;;) {
-        const result = inspectMemoryKnowledge(directory);
-        this.add("inspect_memory_knowledge", { directory }, result);
-        if (result.meetings.length || !result.directories.length) return result;
-        directory = result.directories[0]!.directory;
+    catalogue(meetingId?: string) {
+      if (meetingId) {
+        const target = readMemoryKnowledge(meetingId);
+        this.add("read", { path: target.path }, target);
+        return target;
       }
+      return inspectMemoryKnowledge();
     },
   };
 };
@@ -94,19 +95,21 @@ try {
   creation.catalogue();
   creation.add("recall_memory", { entities: ["Atlas audit retention"], primary_entity: "Atlas audit retention", question: review.prompt }, { mode: "transcript", recallMode: "normal", global: { results: initialTurns }, project: { results: [] } });
   const saved = writeTranscriptMinutes({ id: "native-review", question: review.prompt, evidence: initialTurns, knowledgePath: knowledgeRoot }, conclusion);
-  creation.add("finish_memory_recall", { question: review.prompt }, saved);
+  creation.add("write", { path: saved.path, content: saved.markdown }, { path: saved.path });
+  const savedValidation = validateOkf(knowledgeRoot, "document", relative(knowledgeRoot, saved.path));
+  creation.add("validate_okf", { scope: "document", path: relative(knowledgeRoot, saved.path) }, savedValidation);
   const original = readSavedArtifact(saved, knowledgeRoot);
   const after = snapshotKnowledge(knowledgeRoot);
   const runtime = { historyFiles: inspectHistoryFiles(histories), consultation: { selected: [], agents: [] } };
   assert(checkStep(review, creation.traces, saved.markdown, original, { before, after, meetings: after.meetings }, runtime).every(check => check.passed));
   const reuse = normalWorkflow.steps[1]!;
   const reading = traceList(reuse);
-  reading.catalogue();
+  reading.catalogue(original.meetingId);
   const read = readMemoryKnowledge(original.meetingId);
-  reading.add("read_memory_knowledge", { meeting_id: original.meetingId }, read);
   const reused = readSavedArtifact(read, knowledgeRoot);
   const readStorage = { existing: original, before: after, after: snapshotKnowledge(knowledgeRoot), meetings: after.meetings };
-  assert(checkStep(reuse, reading.traces, read.markdown, reused, readStorage).every(check => check.passed));
+  const reuseChecks = checkStep(reuse, reading.traces, read.markdown, reused, readStorage);
+  assert(reuseChecks.every(check => check.passed), JSON.stringify(reuseChecks.filter(check => !check.passed)));
   reading.add("recall_memory", {});
   assert.equal(passed(checkStep(reuse, reading.traces, read.markdown, reused, readStorage), "forbidden:recall_memory"), false);
   assert.equal(passed(checkStep(reuse, reading.traces.slice(0, -1), read.markdown, reused, { ...readStorage, after: { ...after, files: after.files.slice(1) } }), "knowledge-unchanged"), false);
@@ -116,14 +119,12 @@ try {
   const revisedTurns = nativeRecall();
   const update = normalWorkflow.steps[2]!;
   const updating = traceList(update);
-  updating.catalogue();
-  const appendRead = readMemoryKnowledge(original.meetingId);
-  updating.add("read_memory_knowledge", {
-    meeting_id: original.meetingId,
-  }, appendRead);
+  updating.catalogue(original.meetingId);
   updating.add("recall_memory", { entities: ["Atlas audit retention"], primary_entity: "Atlas audit retention", question: update.prompt }, { mode: "transcript", recallMode: "normal", global: { results: revisedTurns }, project: { results: [] } });
   const updated = writeTranscriptMinutes({ id: "new-history", question: update.prompt, evidence: revisedTurns, knowledgePath: knowledgeRoot }, { ...conclusion, findings: "The storage budget increased [transcript-1].", decisions: "The latest final period is 10 days [transcript-1]." }, original.meetingId);
-  updating.add("finish_memory_recall", { question: update.prompt, meeting_id: original.meetingId }, updated);
+  updating.add("write", { path: updated.path, content: updated.markdown }, { path: updated.path });
+  const updateValidation = validateOkf(knowledgeRoot, "document", relative(knowledgeRoot, updated.path));
+  updating.add("validate_okf", { scope: "document", path: relative(knowledgeRoot, updated.path) }, updateValidation);
   const revised = readSavedArtifact(updated, knowledgeRoot);
   const final = snapshotKnowledge(knowledgeRoot);
   const updateStorage = { existing: original, before: after, after: final, meetings: final.meetings };
@@ -178,14 +179,21 @@ try {
   const followQuestion = "Was the 14-day proposal a final decision?";
   const answer = await observer.runtime.followUp(consultation.consultation_id!, histories[0]!.sessionId, followQuestion, context);
   calls.add("follow_up_session", { consultation_id: consultation.consultation_id, session_id: histories[0]!.sessionId, question: followQuestion }, answer);
-  const finished = await observer.runtime.finish(consultation.consultation_id!, { ...conclusion, findings: "The earlier proposal was provisional [consultation-1].", decisions: "Use the final historical decision [consultation-2]." }, context);
+  const finished = await observer.runtime.finish(consultation.consultation_id!, context);
   calls.add("finish_session_consultation", { consultation_id: consultation.consultation_id }, finished);
-  const artifact = readSavedArtifact(finished, discussionRoot);
+  assert.deepEqual(snapshotKnowledge(discussionRoot), discussionBefore, "finishing consultation does not write files");
+  const firstMinutes = writeMeetingMinutes({ id: finished.consultation_id, owner: "main", question: finished.question,
+    knowledgePath: discussionRoot, evidence: finished.evidence, answers: finished.answers, timeoutMs: 10000 },
+  { ...conclusion, findings: "The earlier proposal was provisional [consultation-1].", decisions: "Use the final historical decision [consultation-2]." });
+  const artifact = readSavedArtifact(firstMinutes, discussionRoot);
+  calls.add("write", { path: firstMinutes.path, content: firstMinutes.markdown }, { path: firstMinutes.path });
+  const firstValidation = validateOkf(discussionRoot, "document", relative(discussionRoot, firstMinutes.path));
+  calls.add("validate_okf", { scope: "document", path: relative(discussionRoot, firstMinutes.path) }, firstValidation);
   const discussionAfter = snapshotKnowledge(discussionRoot);
   const observed = observer.snapshot();
   const storage = { before: discussionBefore, after: discussionAfter, meetings: discussionAfter.meetings };
   const nativeState = { historyFiles: inspectHistoryFiles(histories.slice(0, 2)), consultation: observed };
-  const checks = checkStep(step, calls.traces, finished.markdown, artifact, storage, nativeState);
+  const checks = checkStep(step, calls.traces, artifact.markdown, artifact, storage, nativeState);
   assert(checks.every(check => check.passed), JSON.stringify(checks.filter(check => !check.passed)));
   assert.equal(frozen.agents.reduce((count, agent) => count + agent.requests.length, 0), 2);
   assert.equal(observed.agents.reduce((count, agent) => count + agent.requests.length, 0), 3);
@@ -198,11 +206,11 @@ try {
   assert.equal(summarizeUsage(measured.requests).totalTokens, 405);
   const leaked = structuredClone(observed);
   leaked.agents[0]!.requests[0]!.question += leaked.agents[1]!.requests[0]!.answer;
-  assert.equal(passed(checkStep(step, calls.traces, finished.markdown, artifact, storage, { ...nativeState, consultation: leaked }), "participant-privacy"), false);
+  assert.equal(passed(checkStep(step, calls.traces, artifact.markdown, artifact, storage, { ...nativeState, consultation: leaked }), "participant-privacy"), false);
   const unreleased = structuredClone(observed);
   unreleased.agents[0]!.released = false;
-  assert.equal(passed(checkStep(step, calls.traces, finished.markdown, artifact, storage, { ...nativeState, consultation: unreleased }), "participants-released"), false);
-  assert.equal(passed(checkStep(step, calls.traces.map(trace => trace.name === "follow_up_session" ? { ...trace, args: { ...trace.args, session_id: histories[1]!.sessionId } } : trace), finished.markdown, artifact, storage, nativeState), "private-follow-up"), false);
+  assert.equal(passed(checkStep(step, calls.traces, artifact.markdown, artifact, storage, { ...nativeState, consultation: unreleased }), "participants-released"), false);
+  assert.equal(passed(checkStep(step, calls.traces.map(trace => trace.name === "follow_up_session" ? { ...trace, args: { ...trace.args, session_id: histories[1]!.sessionId } } : trace), artifact.markdown, artifact, storage, nativeState), "private-follow-up"), false);
   observer.reset();
   assert.equal(observer.snapshot().agents.length, 0);
   // Required: Discussion append preserves original evidence while grading
@@ -211,18 +219,25 @@ try {
   selectedHistories.push(histories[2]!);
   const appendStep = discussionWorkflow.steps[2]!;
   const appendCalls = traceList(appendStep);
-  appendCalls.catalogue();
+  appendCalls.catalogue(artifact.meetingId);
   metrics.beginStep(appendStep.id);
   const next = await observer.runtime.start(revisedTurns, appendStep.prompt, context);
   appendCalls.add("recall_memory", { entities: ["Atlas audit retention"], primary_entity: "Atlas audit retention", question: appendStep.prompt }, { mode: "consultation", recallMode: "discussion", consultation: next });
   const nextQuestion = "Does the new final decision supersede the earlier final period?";
   const nextAnswer = await observer.runtime.followUp(next.consultation_id!, histories[2]!.sessionId, nextQuestion, context);
   appendCalls.add("follow_up_session", { consultation_id: next.consultation_id, session_id: histories[2]!.sessionId, question: nextQuestion }, nextAnswer);
-  const appended = await observer.runtime.finish(next.consultation_id!, { ...conclusion, findings: "A later historical decision changed the period [consultation-1].", decisions: "Use the latest decision [consultation-1]." }, context, artifact.meetingId);
-  appendCalls.add("finish_session_consultation", { consultation_id: next.consultation_id, meeting_id: artifact.meetingId }, appended);
-  const appendedArtifact = readSavedArtifact(appended, discussionRoot);
+  const appended = await observer.runtime.finish(next.consultation_id!, context);
+  appendCalls.add("finish_session_consultation", { consultation_id: next.consultation_id }, appended);
+  assert.deepEqual(snapshotKnowledge(discussionRoot), discussionAfter, "finishing follow-up returns evidence without writing files");
+  const appendedMinutes = writeMeetingMinutes({ id: appended.consultation_id, owner: "main", question: appended.question,
+    knowledgePath: discussionRoot, evidence: appended.evidence, answers: appended.answers, timeoutMs: 10000 },
+  { ...conclusion, findings: "A later historical decision changed the period [consultation-1].", decisions: "Use the latest decision [consultation-1]." }, artifact.meetingId);
+  const appendedArtifact = readSavedArtifact(appendedMinutes, discussionRoot);
+  appendCalls.add("write", { path: appendedMinutes.path, content: appendedMinutes.markdown }, { path: appendedMinutes.path });
+  const appendedValidation = validateOkf(discussionRoot, "document", relative(discussionRoot, appendedMinutes.path));
+  appendCalls.add("validate_okf", { scope: "document", path: relative(discussionRoot, appendedMinutes.path) }, appendedValidation);
   const appendedSnapshot = snapshotKnowledge(discussionRoot);
-  const appendChecks = checkStep(appendStep, appendCalls.traces, appended.markdown, appendedArtifact, { existing: artifact, before: discussionAfter, after: appendedSnapshot, meetings: appendedSnapshot.meetings }, { historyFiles: inspectHistoryFiles(histories), consultation: observer.snapshot() });
+  const appendChecks = checkStep(appendStep, appendCalls.traces, appendedArtifact.markdown, appendedArtifact, { existing: artifact, before: discussionAfter, after: appendedSnapshot, meetings: appendedSnapshot.meetings }, { historyFiles: inspectHistoryFiles(histories), consultation: observer.snapshot() });
   assert(appendChecks.every(check => check.passed), JSON.stringify(appendChecks.filter(check => !check.passed)));
   assert.equal(artifact.evidence.length, 3);
   assert.equal(appendedArtifact.evidence.length, 7);

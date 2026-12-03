@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import { Value } from "typebox/value";
-import { knowledgeFields } from "./helpers/knowledge-fixture.ts";
-import { readConceptMetadata } from "../src/knowledge/okf-frontmatter.ts";
 import { registerContextHandler, requestContextTool } from "./helpers/request-context-tool.ts";
 import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,7 +36,7 @@ for (const value of [{ ...enabled, enableEnv: "TEST_CONSULTATION" }, { ...enable
   configure(value); assert.throws(() => getSessionMemoryConfig());
 }
 configure(enabled);
-const { SessionManager, ModelRuntime, ModelRegistry, createAgentSession, createExtensionRuntime, SettingsManager, withFileMutationQueue } = await import("@earendil-works/pi-coding-agent");
+const { SessionManager, ModelRuntime, ModelRegistry, createAgentSession, createExtensionRuntime, SettingsManager } = await import("@earendil-works/pi-coding-agent");
 const aiPath = new URL("../node_modules/@earendil-works/pi-ai/dist/index.js", import.meta.resolve("@earendil-works/pi-coding-agent")).href;
 const { createAssistantMessageEventStream } = await import(aiPath);
 const { upsertSession, upsertTurn } = await import("../src/history/db.ts");
@@ -328,18 +326,11 @@ const clarification = await runtime.followUp(followUpArgs.consultation_id, follo
 assert.equal(clarification.source_id, "consultation-5");
 assert.deepEqual(clarification.follow_up_args, followUpArgs);
 assert.equal(asked.length, 5); assert.equal(asked[4].session, turns[3].session_id);
-const conclusion = { ...knowledgeFields, description: "Consultation findings and remaining actions", findings: "Supported fact.[^consultation-1]", decisions: "None", unverified_inferences: "None", disagreements: "None", open_questions: "None", actions: "None" };
-const minutes = await runtime.finish(first.consultation_id!, { ...conclusion, findings: `${conclusion.findings} [${clarification.source_id}]` }, ctx);
-assert.equal(minutes.status, "draft"); assert.equal(disposed, 4);
-const saved = readFileSync(minutes.path, "utf8");
-assert.equal(readConceptMetadata(saved, minutes.path).type, "Meeting Minutes");
-assert.equal(readConceptMetadata(saved, minutes.path).description, conclusion.description);
-assert.doesNotMatch(saved, /verified:/);
-assert.match(saved, /\[\^consultation-1\]/);
-assert.match(saved, /\(evidence-1\.md\)/);
-const savedSources = readConceptMetadata(saved, minutes.path).sources as Array<{ id: string; resource: string }>;
-assert.deepEqual(savedSources.map(source => source.id), [...first.answers, clarification].map(answer => answer.source_id));
-assert.ok(readFileSync(join(minutes.path, "..", savedSources[4].resource), "utf8").includes(clarification.question));
+const finishedRecord = await runtime.finish(first.consultation_id!, ctx);
+assert.equal(finishedRecord.status, "finished"); assert.equal(disposed, 4);
+assert.equal(finishedRecord.answers.length, 5);
+assert.deepEqual(finishedRecord.answers.map(answer => answer.source_id), [...first.answers, clarification].map(answer => answer.source_id));
+assert.ok(finishedRecord.evidence.length > 0, "the main Agent receives source evidence for native file writing");
 assert.ok(!existsSync(join(configDirectory, "consultation-locks")));
 await assert.rejects(() => runtime.followUp(first.consultation_id!, turns[3].session_id, "closed", ctx));
 const failureCause = new Error("explicit failure");
@@ -422,34 +413,16 @@ const registered: any[] = [];
 const { ConsultationPresentation, cleanDisplayText } = await import("../src/presentation/consultation-presentation.ts");
 assert.equal(cleanDisplayText("\u001b[31m安全文本\u001b[0m\u0007"), "安全文本");
 const presentation = new ConsultationPresentation();
-const { MemoryOutput } = await import("../src/presentation/memory-output.ts");
-const consultationOutput = new MemoryOutput();
-registerConsultationTools((tool: any) => { registered.push(tool); }, runtime, presentation, consultationOutput);
-const cancelledFinish = await runtime.start(turns, "Cancel queued consultation save", ctx);
-consultationOutput.startDiscussion();
-const logBeforeCancel = readFileSync(join(knowledgePath, "log.md"), "utf8");
-const topicsBeforeCancel = readdirSync(join(knowledgePath, "meetings", conclusion.topic_path));
-let enterFinishQueue!: () => void;
-let releaseFinishQueue!: () => void;
-const finishQueueEntered = new Promise<void>(resolve => { enterFinishQueue = resolve; });
-const finishQueueWaiting = new Promise<void>(resolve => { releaseFinishQueue = resolve; });
-const heldFinishQueue = withFileMutationQueue(join(knowledgePath, "log.md"), async () => { enterFinishQueue(); await finishQueueWaiting; });
-await finishQueueEntered;
-const finishController = new AbortController();
-const finishReason = new Error("Cancel queued consultation save");
-const pendingFinish = registered.find(tool => tool.name === "finish_session_consultation").execute("cancel-finish", {
-  consultation_id: cancelledFinish.consultation_id, conclusion,
-}, finishController.signal, undefined, ctx);
-finishController.abort(finishReason);
-const rejectedFinish = assert.rejects(pendingFinish, error => error === finishReason);
-releaseFinishQueue();
-await Promise.all([heldFinishQueue, rejectedFinish]);
-assert.equal(readFileSync(join(knowledgePath, "log.md"), "utf8"), logBeforeCancel);
-assert.deepEqual(readdirSync(join(knowledgePath, "meetings", conclusion.topic_path)), topicsBeforeCancel);
-const uncapturedReply = assistant("No saved result");
-assert.strictEqual(consultationOutput.finalize(uncapturedReply), uncapturedReply, "a cancelled consultation save preserves the assistant's reply");
-await runtime.followUp(cancelledFinish.consultation_id!, turns[3].session_id, "Still available after cancelled save", ctx);
-await runtime.cancel(cancelledFinish.consultation_id!, ctx);
+registerConsultationTools((tool: any) => { registered.push(tool); }, runtime, presentation);
+const finishedConsultation = await runtime.start(turns, "Return evidence to the main Agent", ctx);
+const knowledgeBeforeFinish = existsSync(knowledgePath) ? readdirSync(knowledgePath) : [];
+const finishTool = registered.find(tool => tool.name === "finish_session_consultation");
+const finishRecordResult = await finishTool.execute("finish", { consultation_id: finishedConsultation.consultation_id }, undefined, undefined, ctx);
+assert.equal(finishRecordResult.details.status, "finished");
+assert.equal(finishRecordResult.details.answers.length, finishedConsultation.answers.length);
+assert.ok(finishRecordResult.details.evidence.length > 0, "the main Agent receives evidence for native file writing");
+assert.deepEqual(existsSync(knowledgePath) ? readdirSync(knowledgePath) : [], knowledgeBeforeFinish, "finishing consultation does not publish files");
+await assert.rejects(() => runtime.followUp(finishedConsultation.consultation_id!, turns[3].session_id, "closed", ctx));
 const { initTheme } = await import("@earendil-works/pi-coding-agent");
 const { getThemeByName } = await import(new URL("modes/interactive/theme/theme.js", import.meta.resolve("@earendil-works/pi-coding-agent")).href);
 const { stripVTControlCharacters } = await import("node:util");
@@ -509,8 +482,7 @@ extension({
   setActiveTools() { throw new Error("Consultation must not change main-agent tools"); },
 } as any);
 const finishConsultationParameters = extensionTools.get("finish_session_consultation").parameters;
-assert.ok(Value.Check(finishConsultationParameters, { consultation_id: "active-consultation", conclusion, meeting_id: null }));
-assert.ok(Value.Check(finishConsultationParameters, { consultation_id: "active-consultation", conclusion }));
+assert.ok(Value.Check(finishConsultationParameters, { consultation_id: "active-consultation" }));
 const discussionOptions = { entities: ["historical", "consultation"], primary_entity: "historical", question: "What does historical evidence say about consultation?" };
 const startDiscussion = async () => {
   const callsBefore = calls.length;
@@ -545,51 +517,40 @@ assert.equal(independentFetch.details.turnCount, 1, "main source checking must r
 const independentAudit = await extensionTools.get("review_jev_filtered").execute("audit", discussionOptions, undefined, () => {});
 assert.equal(independentAudit.details.jev.status, "disabled");
 await probeMainTools("during Discussion");
-const meetingsBeforeSettle = readdirSync(join(knowledgePath, "meetings"));
+const meetingsDirectory = join(knowledgePath, "meetings");
+const meetingsBeforeSettle = existsSync(meetingsDirectory) ? readdirSync(meetingsDirectory) : [];
 await extensionEvents.get("agent_settled")!({}, ctx);
 assert.ok(!existsSync(join(configDirectory, "consultation-locks")));
-assert.deepEqual(readdirSync(join(knowledgePath, "meetings")), meetingsBeforeSettle, "automatic cancellation must not create minutes");
+assert.deepEqual(existsSync(meetingsDirectory) ? readdirSync(meetingsDirectory) : [], meetingsBeforeSettle, "automatic cancellation must not create minutes");
 await assert.rejects(() => extensionTools.get("follow_up_session").execute("closed", {
   consultation_id: automaticCleanup.consultation_id, session_id: automaticCleanup.answers[0].sessionId, question: "too late",
 }, undefined, undefined, ctx));
 await probeMainTools("after Discussion settles");
 writeFileSync(configPath, JSON.stringify({ recallLimit: 20, recallMode: "discussion", consultation: { timeoutMs: 2000 } }));
-const finished = await startDiscussion();
-const finishResult = await extensionTools.get("finish_session_consultation").execute("finish", { consultation_id: finished.consultation_id, conclusion }, undefined, undefined, ctx);
-const defaultMinutes = join(configDirectory, "knowledge", "meetings", conclusion.topic_path, finished.consultation_id, "minutes.md");
-assert.equal(finishResult.details.path, defaultMinutes, "Discussion uses the shared default directory when knowledgePath is omitted");
+const discussionFinished = await startDiscussion();
+const meetingsBeforeExtensionFinish = existsSync(join(knowledgePath, "meetings")) ? readdirSync(join(knowledgePath, "meetings")) : [];
+const extensionFinishResult = await extensionTools.get("finish_session_consultation").execute("finish", { consultation_id: discussionFinished.consultation_id }, undefined, undefined, ctx);
+assert.equal(extensionFinishResult.details.status, "finished");
+assert.equal(extensionFinishResult.details.answers.length, discussionFinished.answers.length);
+assert.ok(extensionFinishResult.details.evidence.length > 0);
+assert.deepEqual(existsSync(join(knowledgePath, "meetings")) ? readdirSync(join(knowledgePath, "meetings")) : [], meetingsBeforeExtensionFinish, "consultation completion returns evidence without writing files");
 const finalMessage = { role: "assistant", content: [{ type: "text", text: "A different summary" }], stopReason: "stop", timestamp: 1 };
 const afterFinish = await extensionEvents.get("message_end")!({ message: finalMessage }, ctx);
-assert.deepEqual(afterFinish.message, finalMessage, "a successful Discussion save preserves the assistant's reply");
+assert.deepEqual(afterFinish.message, finalMessage, "consultation completion preserves the assistant's reply");
 await probeMainTools("after explicit finish");
-const originalDiscussionEvidence = readFileSync(join(defaultMinutes, "..", "evidence-1.md"));
 const appendDiscussion = await startDiscussion();
-await assert.rejects(extensionTools.get("finish_session_consultation").execute("append-missing", {
-  consultation_id: appendDiscussion.consultation_id, meeting_id: "missing", conclusion,
-}, undefined, undefined, ctx));
-const failedAppendMessage = await extensionEvents.get("message_end")!({ message: finalMessage }, ctx);
-assert.deepEqual(failedAppendMessage.message, finalMessage, "a failed append preserves the assistant's reply");
-assert.equal(readFileSync(defaultMinutes, "utf8"), finishResult.details.markdown);
-await extensionTools.get("follow_up_session").execute("append-follow-up", {
-  consultation_id: appendDiscussion.consultation_id, session_id: appendDiscussion.answers[0].sessionId, question: "Clarify for the appendix",
+await extensionTools.get("follow_up_session").execute("follow-up", {
+  consultation_id: appendDiscussion.consultation_id, session_id: appendDiscussion.answers[0].sessionId, question: "Clarify the evidence",
 }, undefined, undefined, ctx);
-const appendedDiscussion = await extensionTools.get("finish_session_consultation").execute("append-finish", {
-  consultation_id: appendDiscussion.consultation_id, meeting_id: finished.consultation_id,
-  conclusion: { ...conclusion, findings: "APPENDED_CONSULTATION[consultation-1]" },
+const appendMeetingsPath = join(knowledgePath, "meetings");
+const appendBeforeFinish = existsSync(appendMeetingsPath) ? readdirSync(appendMeetingsPath) : [];
+const appendedDiscussion = await extensionTools.get("finish_session_consultation").execute("finish-follow-up", {
+  consultation_id: appendDiscussion.consultation_id,
 }, undefined, undefined, ctx);
-assert.equal(appendedDiscussion.details.path, defaultMinutes);
-assert.equal(appendedDiscussion.details.meeting_id, finished.consultation_id);
-assert.ok(appendedDiscussion.details.markdown.includes(finishResult.details.markdown.replace(/^---\n[\s\S]*?\n---\n/, "")));
-assert.ok(appendedDiscussion.details.markdown.includes("APPENDED_CONSULTATION[consultation-5]"));
-assert.deepEqual(readFileSync(join(defaultMinutes, "..", "evidence-1.md")), originalDiscussionEvidence);
-assert.equal((readConceptMetadata(appendedDiscussion.details.markdown, defaultMinutes).sources as any[]).length, 9, "four previous answers and five new answers remain portable");
-const appendedMessage = await extensionEvents.get("message_end")!({ message: finalMessage }, ctx);
-assert.deepEqual(appendedMessage.message, finalMessage, "a successful append preserves the assistant's reply");
-await assert.rejects(extensionTools.get("follow_up_session").execute("append-closed", {
-  consultation_id: appendDiscussion.consultation_id, session_id: appendDiscussion.answers[0].sessionId, question: "Closed",
-}, undefined, undefined, ctx));
-assert.ok(!existsSync(join(defaultMinutes, "..", "..", appendDiscussion.consultation_id)));
-await probeMainTools("after appended finish");
+assert.equal(appendedDiscussion.details.answers.length, appendDiscussion.answers.length + 1);
+assert.ok(appendedDiscussion.details.evidence.length > 0);
+assert.deepEqual(existsSync(appendMeetingsPath) ? readdirSync(appendMeetingsPath) : [], appendBeforeFinish, "follow-up completion also leaves file writing to the main Agent");
+await probeMainTools("after follow-up finish");
 const cancelled = await startDiscussion();
 await extensionTools.get("cancel_session_consultation").execute("cancel", { consultation_id: cancelled.consultation_id }, undefined, undefined, ctx);
 await probeMainTools("after explicit cancel");
@@ -598,13 +559,17 @@ assert.ok(!existsSync(join(configDirectory, "consultation-locks")));
 const vault = join(root, "obsidian-vault");
 mkdirSync(vault);
 writeFileSync(configPath, JSON.stringify({ recallLimit: 20, recallMode: "discussion", consultation: { timeoutMs: 2000 }, knowledgePath: join(vault, "pi-session-memory") }));
-const defaultMeetingsBeforeVault = readdirSync(join(configDirectory, "knowledge", "meetings"));
+const defaultMeetingsPath = join(configDirectory, "knowledge", "meetings");
+const defaultMeetingsBeforeVault = existsSync(defaultMeetingsPath) ? readdirSync(defaultMeetingsPath) : [];
 const vaultDiscussion = await startDiscussion();
-const vaultFinished = await extensionTools.get("finish_session_consultation").execute("finish-vault", { consultation_id: vaultDiscussion.consultation_id, conclusion }, undefined, undefined, ctx);
-assert.equal(vaultFinished.details.path, join(vault, "pi-session-memory", "meetings", conclusion.topic_path, vaultDiscussion.consultation_id, "minutes.md"));
+const vaultMeetingsPath = join(vault, "pi-session-memory", "meetings");
+const vaultBeforeFinish = existsSync(vaultMeetingsPath) ? readdirSync(vaultMeetingsPath) : [];
+const vaultFinished = await extensionTools.get("finish_session_consultation").execute("finish-vault", { consultation_id: vaultDiscussion.consultation_id }, undefined, undefined, ctx);
+assert.equal(vaultFinished.details.status, "finished");
+assert.deepEqual(existsSync(vaultMeetingsPath) ? readdirSync(vaultMeetingsPath) : [], vaultBeforeFinish, "the main Agent writes to the user-selected vault with native tools");
 const vaultMessage = await extensionEvents.get("message_end")!({ message: finalMessage }, ctx);
-assert.deepEqual(vaultMessage.message, finalMessage, "saving to a configured vault preserves the assistant's reply");
-assert.deepEqual(readdirSync(join(configDirectory, "knowledge", "meetings")), defaultMeetingsBeforeVault, "Discussion must not duplicate vault minutes in the default directory");
+assert.deepEqual(vaultMessage.message, finalMessage, "finishing evidence preserves the assistant's reply");
+assert.deepEqual(existsSync(defaultMeetingsPath) ? readdirSync(defaultMeetingsPath) : [], defaultMeetingsBeforeVault, "Discussion must not duplicate vault minutes in the default directory");
 await extensionEvents.get("agent_settled")!({}, ctx);
 assert.deepEqual((await extensionEvents.get("message_end")!({ message: finalMessage }, ctx)).message, finalMessage, "finished OKF must not replace a later unrelated answer");
 configure(enabled);

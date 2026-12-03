@@ -7,8 +7,6 @@ import { getDiscussionTurnThreshold, getDiscussionConfiguration } from "../setti
 import { createHistoricalAgent, type HistoricalAgent, type HistoricalAgentFactory } from "./consultation-agent.ts";
 import { selectConsultationParticipants } from "./consultation-selection.ts";
 import { resolveKnowledgePath } from "../knowledge/knowledge-storage.ts";
-import { writeMeetingMinutes, type MeetingConclusion } from "../knowledge/meeting-minutes.ts";
-import { withKnowledgeMutation } from "../knowledge/knowledge-publication.ts";
 
 /** Keep every historical Pi session above the exclusive unique returned-turn threshold. */
 export function selectConsultationSessions(turns: RecallTurnResult[], mainSessionId: string): RecallTurnResult[][] {
@@ -90,19 +88,22 @@ export class ConsultationRuntime {
     });
   }
 
-  async finish(id: string, conclusion: MeetingConclusion, context: ExtensionContext, meetingId?: string, signal?: AbortSignal) {
+  async finish(id: string, context: ExtensionContext, signal?: AbortSignal) {
     this.require(id, context);
     if (this.busy) throw new Error("Consultation is still running");
     signal?.throwIfAborted();
     const record = this.record!;
     this.busy = true;
     try {
-      const result = await withKnowledgeMutation(record.knowledgePath, meetingId, () => {
-        signal?.throwIfAborted();
-        this.require(id, context);
-        return writeMeetingMinutes(record, conclusion, meetingId);
-      });
-      await this.close(); return result;
+      const result = {
+        status: "finished" as const,
+        consultation_id: record.id,
+        question: record.question,
+        answers: record.answers.map((answer, index) => _answerResult(record.id, answer, index + 1)),
+        evidence: structuredClone(record.evidence),
+      };
+      await this.close();
+      return result;
     } finally { this.busy = false; }
   }
   async cancel(id: string, context: ExtensionContext) { this.require(id, context); await this.close(); }

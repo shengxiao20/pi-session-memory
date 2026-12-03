@@ -13,12 +13,12 @@ export function historyCheckIds(step: ScenarioStep): string[] {
   return step.expectations.operation && ["transcript", "consultation"].includes(step.expectations.route) ? ["historical-files-unchanged", "indexed-evidence"] : [];
 }
 
-export function checkHistorical(step: ScenarioStep, traces: ToolTrace[], artifact: SavedArtifact | undefined, save: ToolTrace | undefined, storage: StorageState | undefined, runtime: HistoryRuntimeEvidence | undefined, add: CheckAdder): void {
+export function checkHistorical(step: ScenarioStep, traces: ToolTrace[], artifact: SavedArtifact | undefined, fileWrite: ToolTrace | undefined, finish: ToolTrace | undefined, storage: StorageState | undefined, runtime: HistoryRuntimeEvidence | undefined, add: CheckAdder): void {
   const successful = (name: string) => traces.filter(trace => trace.name === name && trace.end !== undefined && trace.isError === false);
   const recall = successful("recall_memory").at(-1);
   add("literal-search-inputs", recall?.args.primary_entity === step.expectations.primaryEntity && Array.isArray(recall.args.entities) && recall.args.entities.includes(step.expectations.primaryEntity) && recall.args.question === step.prompt, recall?.args);
   const lastEvidence = traces.filter(trace => ["recall_memory", "fetch_session", "review_jev_filtered", "follow_up_session"].includes(trace.name)).at(-1);
-  add("save-after-last-evidence", !!save && !!lastEvidence && lastEvidence.end !== undefined && save.start > lastEvidence.end, { save: save?.start, evidenceEnd: lastEvidence?.end });
+  add("save-after-last-evidence", !!fileWrite && !!lastEvidence && lastEvidence.end !== undefined && fileWrite.start > lastEvidence.end, { write: fileWrite?.start, evidenceEnd: lastEvidence?.end });
   const oldCount = step.expectations.operation === "append" ? storage?.existing?.evidence.length ?? 0 : 0;
   const sources = artifact && (readFrontmatter(artifact.markdown).sources as { id: string; resource: string }[]).slice(oldCount);
   const documents = artifact?.evidence.slice(oldCount);
@@ -49,7 +49,7 @@ export function checkHistorical(step: ScenarioStep, traces: ToolTrace[], artifac
     returned = selected.flatMap(group => group.turnIds.map(turn_id => ({ session_id: group.sessionId, turn_id })));
     add("real-consultation", details?.mode === "consultation" && details.recallMode === "discussion" && consultation?.status === "active" && typeof consultation.consultation_id === "string" && consultation.answers.length >= 2, consultation);
     const followUps = successful("follow_up_session");
-    add("consultation-target", !!consultation && !!save && save.args.consultation_id === consultation.consultation_id && followUps.every(trace => trace.args.consultation_id === consultation.consultation_id && consultation.answers.some(answer => answer.sessionId === trace.args.session_id)), { consultation, save: save?.args, followUps: followUps.map(trace => trace.args) });
+    add("consultation-target", !!consultation && !!finish && finish.args.consultation_id === consultation.consultation_id && followUps.every(trace => trace.args.consultation_id === consultation.consultation_id && consultation.answers.some(answer => answer.sessionId === trace.args.session_id)), { consultation, finish: finish?.args, followUps: followUps.map(trace => trace.args) });
     add("real-historical-agents", agents.length >= 2 && agents.length === selected.length && selected.every(group => agents.some(agent => agent.sessionId === group.sessionId && group.turnIds.length > 5 && JSON.stringify(agent.turnIds) === JSON.stringify(group.turnIds))) && agents.every(agent => agent.requests.length > 0 && agent.requests.every(request => !!request.answer && !!request.messageIds?.length)), { agents });
     const target = runtime?.historyFiles.find(history => history.fixtureId === step.expectations.followUpFixture)?.sessionId;
     add("private-follow-up", typeof target === "string" && followUps.some(trace => trace.args.session_id === target && typeof trace.args.question === "string" && trace.args.question.trim().length > 0 && agents.some(agent => agent.sessionId === target && agent.requests.slice(1).some(request => request.question.includes(trace.args.question as string) && !!request.answer))), { target, followUps: followUps.map(trace => ({ callId: trace.callId, args: trace.args })) });

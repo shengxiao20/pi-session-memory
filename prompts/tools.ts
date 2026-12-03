@@ -1,8 +1,6 @@
 import {
   SETUP_NOTICE,
-  KNOWLEDGE_FIRST_NOTICE,
   OKF_OUTPUT_NOTICE,
-  SAVED_OKF_READ_NOTICE,
   COMPACTED_HISTORY_NOTICE,
   HISTORY_ROUTING_NOTICE,
   HISTORICAL_COMPACTED_HISTORY_NOTICE,
@@ -84,9 +82,9 @@ export const TOOL_PROMPTS = {
   },
   [tools.finishSessionConsultation]: {
     description:
-      "Save the compared private answers as draft OKF minutes with " +
-      "portable evidence, then release the active participants. " +
-      "Cite returned consultation-N IDs.",
+      "Release the active participants and return their answers and " +
+      "supporting evidence to the main Agent. This tool does not write " +
+      "files; use native Pi file tools to save requested minutes.",
     promptGuidelines: [OKF_OUTPUT_NOTICE],
   },
   [tools.cancelSessionConsultation]: {
@@ -112,24 +110,6 @@ export const TOOL_PROMPTS = {
       "through named environment variables. Validation precedes atomic " +
       "replacement; the result contains the saved path and settings.",
     promptGuidelines: [SETUP_NOTICE],
-  },
-  [tools.inspectMemoryKnowledge]: {
-    description:
-      "Browse saved knowledge directories or inspect a target for an " +
-      "explicit append. Read directory summaries and immediate meeting " +
-      "frontmatter. Start at the bundle root and follow returned " +
-      "catalogue paths. A missing knowledge root returns an empty " +
-      "catalogue. Optional metadata gaps and changed summaries are " +
-      "reported for review.",
-    promptSnippet:
-      "Browse saved knowledge directories and inspect explicit append targets.",
-    promptGuidelines: [KNOWLEDGE_FIRST_NOTICE],
-  },
-  [tools.readMemoryKnowledge]: {
-    description:
-      "Read a saved OKF document that clearly matches an explicit " +
-      "look-back request. Use meeting_id from the injected OKF " +
-      `catalogue. ${SAVED_OKF_READ_NOTICE}`,
   },
   [tools.validateOkf]: {
     description:
@@ -184,23 +164,6 @@ export const TOOL_PROMPTS = {
       "the target.",
     promptSnippet: "Expand SQLite search hits with indexed turn context.",
     promptGuidelines: [HISTORY_ROUTING_NOTICE, OKF_OUTPUT_NOTICE],
-  },
-  [tools.finishMemoryRecall]: {
-    description:
-      "Save a compared transcript conclusion as draft OKF with portable " +
-      "evidence from this run. Cite returned transcript-N IDs. Active " +
-      `Discussion uses ${tools.finishSessionConsultation} instead.`,
-    promptGuidelines: [OKF_OUTPUT_NOTICE],
-  },
-  [tools.writeOkf]: {
-    description:
-      "Save an explicitly requested current-context conclusion as " +
-      "draft OKF. Supply the complete request, one faithful visible " +
-      "context snapshot and all conclusion fields. Cite [context-1] " +
-      "for the whole snapshot, including appends. Historical reviews " +
-      "use their evidence route's finish tool.",
-    promptSnippet: "Save current visible context as OKF on explicit request.",
-    promptGuidelines: [OKF_OUTPUT_NOTICE],
   },
   [tools.getMemoryStats]: {
     description: "Report locally indexed Pi transcript storage totals.",

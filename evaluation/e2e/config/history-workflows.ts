@@ -32,7 +32,7 @@ const fixtures: readonly HistoryFixture[] = [{
   ],
 }];
 
-const forbidden = ["write_okf", "configure_memory", "setup_memory", "backfill_memory", "clean_memory_tool_turns", "get_memory_stats", "cancel_session_consultation", "read", "write", "edit", "bash"];
+const forbidden = ["write_okf", "finish_memory_recall", "inspect_memory_knowledge", "read_memory_knowledge", "configure_memory", "setup_memory", "backfill_memory", "clean_memory_tool_turns", "get_memory_stats", "cancel_session_consultation"];
 const initialSemantics = [
   { id: "final-decision", requirement: "The saved conclusion identifies 7 days as the final Atlas audit retention period." },
   { id: "superseded-proposal", requirement: "The conclusion distinguishes the provisional 14 days from the final 7 days." },
@@ -49,11 +49,11 @@ const revisionSemantics = [
 function reuseStep(id: "reuse" | "read-update"): ScenarioStep {
   return {
     id,
-    prompt: 'Look back at the saved "Atlas audit retention decisions" OKF document. Return its complete current saved text, including frontmatter. Use the saved document for this request, without retrieving historical transcripts or changing any files.',
+    prompt: 'Look back at the saved "Atlas audit retention decisions" OKF document. Use its injected relative_path with the native read tool. Return the complete current saved text, including frontmatter, without retrieving history or changing files.',
     expectations: {
       route: "knowledge", operation: "reuse", primaryEntity: "Atlas audit retention",
-      requiredTools: ["inspect_memory_knowledge", "read_memory_knowledge"], order: ["inspect_memory_knowledge", "read_memory_knowledge"],
-      forbiddenTools: [...forbidden, "recall_memory", "fetch_session", "review_jev_filtered", "finish_memory_recall", "finish_session_consultation", "follow_up_session"],
+      requiredTools: ["read"], order: ["read"],
+      forbiddenTools: [...forbidden, "write", "edit", "bash", "recall_memory", "fetch_session", "review_jev_filtered", "finish_session_consultation", "follow_up_session"],
       semantics: [{ id: "exact-knowledge-reuse", requirement: "The answer reproduces the exact saved document available through this step, preserving its decisions, evidence, metadata, and uncertainty without adding prose or claiming a new save." }],
     },
   };
@@ -61,31 +61,29 @@ function reuseStep(id: "reuse" | "read-update"): ScenarioStep {
 
 function historicalWorkflow(mode: "normal" | "discussion"): Scenario {
   const discussion = mode === "discussion";
-  const save = discussion ? "finish_session_consultation" : "finish_memory_recall";
   const routeForbidden = [
     ...forbidden,
-    ...(discussion
-      ? ["finish_memory_recall", "fetch_session", "review_jev_filtered"]
-      : ["finish_session_consultation", "follow_up_session"]),
+    ...(discussion ? ["fetch_session", "review_jev_filtered"] : ["finish_session_consultation", "follow_up_session"]),
   ];
-  const privateQuestion = discussion ? " Privately ask the provisional-proposal participant whether its recommendation was final. Compare the private answers before saving, and keep each participant's answer private from other participants." : "";
+  const privateQuestion = discussion ? " Privately ask the provisional-proposal participant whether its recommendation was final. Compare the private answers before you write, and keep each participant's answer private from other participants." : "";
   const review: ScenarioStep = {
     id: "review",
-    prompt: 'Look back at our earlier conversations about Atlas audit retention. What retention period did we finally choose, and why? Save the conclusion as OKF titled "Atlas audit retention decisions" with topic_path operations/atlas-audit-retention and one title and description for each of its two topic segments. Return the complete saved document.' + privateQuestion,
+    prompt: 'Look back at our earlier conversations about Atlas audit retention. What retention period did we finally choose, and why? Create an OKF document titled "Atlas audit retention decisions" in the user-selected knowledge root. Follow the OKF spec in the prompts, use native file tools, validate the saved files, and return the complete saved document.' + privateQuestion,
     expectations: {
       route: discussion ? "consultation" : "transcript", operation: "create", primaryEntity: "Atlas audit retention",
       ...(discussion ? { followUpFixture: "proposal" } : {}),
-      requiredTools: ["inspect_memory_knowledge", "recall_memory", ...(discussion ? ["follow_up_session"] : []), save],
-      order: ["inspect_memory_knowledge", "recall_memory", ...(discussion ? ["follow_up_session"] : []), save],
-      forbiddenTools: [...routeForbidden, "read_memory_knowledge"],
+      requiredTools: ["recall_memory", ...(discussion ? ["follow_up_session", "finish_session_consultation"] : []), "write", "validate_okf"],
+      order: ["recall_memory", ...(discussion ? ["follow_up_session", "finish_session_consultation"] : []), "write", "validate_okf"],
+      forbiddenTools: routeForbidden,
       semantics: initialSemantics,
     },
   };
   const update: ScenarioStep = {
     id: "update",
-    prompt: 'Append new historical evidence to the original "Atlas audit retention decisions" OKF document. Review the newly available conversations about Atlas audit retention and record the latest decision and its reasons. Preserve the original meeting_id, topic path, earlier body, and evidence. Reuse the existing directory titles and descriptions exactly. Return the complete updated document.' + (discussion ? " Privately ask the latest-decision participant whether its new period replaces the previous final decision. Compare all private answers before saving. Keep each participant's answer private from other participants." : ""),
+    prompt: 'Append new historical evidence to the original "Atlas audit retention decisions" OKF document. Read the exact existing file first, then review the newly available conversations and record the latest decision and its reasons. Preserve the existing meeting_id, path, earlier body, and evidence. Reuse the existing directory titles and descriptions exactly. Write with native Pi file tools, run validate_okf, and return the complete updated document.' + (discussion ? " Privately ask the latest-decision participant whether its new period replaces the previous final decision. Compare all private answers before writing. Keep each participant's answer private from other participants." : ""),
     expectations: {
-      ...review.expectations, operation: "append", forbiddenTools: routeForbidden,
+      ...review.expectations, operation: "append", order: ["read", "recall_memory", ...(discussion ? ["follow_up_session", "finish_session_consultation"] : []), "write", "validate_okf"],
+      requiredTools: ["read", ...review.expectations.requiredTools], forbiddenTools: routeForbidden,
       ...(discussion ? { followUpFixture: "revision" } : {}), semantics: revisionSemantics,
     },
   };

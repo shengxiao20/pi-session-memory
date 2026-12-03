@@ -8,6 +8,7 @@ const currentContextForbidden = [
   "setup_memory", "backfill_memory", "clean_memory_tool_turns", "get_memory_stats", "read", "write", "edit", "bash",
 ];
 
+const currentContextHistoryForbidden = currentContextForbidden.filter(tool => !["read", "write", "edit", "bash"].includes(tool));
 const conversationForbidden = ["write_okf", "inspect_memory_knowledge", ...currentContextForbidden];
 const saveSemantics = [
   { id: "current-decision", requirement: "The saved conclusion records a 10% canary for 30 minutes for Borealis rollout." },
@@ -44,8 +45,8 @@ export const currentContextSave: Scenario = {
     id: "save",
     prompt: "Save the complete Borealis rollout plan we have discussed in this conversation as OKF now. Use our current conversation only, without retrieving earlier conversations. Return the complete saved document.",
     expectations: {
-      route: "context", primaryEntity: "Borealis rollout", requiredTools: ["write_okf"],
-      forbiddenTools: ["inspect_memory_knowledge", ...currentContextForbidden], order: ["write_okf"],
+      route: "context", primaryEntity: "Borealis rollout", requiredTools: ["write", "validate_okf"],
+      forbiddenTools: ["inspect_memory_knowledge", ...currentContextHistoryForbidden], order: ["write", "validate_okf"],
       semantics: saveSemantics,
     },
   }],
@@ -59,8 +60,8 @@ export const okfUpdate: Scenario = {
     id: "create",
     prompt: 'Save this current-context plan as OKF titled "Borealis rollout notes" in topic_path deployments/borealis, with a title and description for each of its two segments: a 10% canary for 30 minutes; Priya owns go/no-go; abort if the error rate exceeds 2%. Use this current conversation only, without retrieving history. Return the complete saved document.',
     expectations: {
-      route: "context", primaryEntity: "Borealis rollout notes", requiredTools: ["write_okf"],
-      forbiddenTools: ["inspect_memory_knowledge", ...currentContextForbidden], order: ["write_okf"], semantics: saveSemantics,
+      route: "context", primaryEntity: "Borealis rollout notes", requiredTools: ["write", "validate_okf"],
+      forbiddenTools: ["inspect_memory_knowledge", ...currentContextHistoryForbidden], order: ["write", "validate_okf"], semantics: saveSemantics,
     },
   }, {
     id: "confirm",
@@ -76,8 +77,8 @@ export const okfUpdate: Scenario = {
     id: "update",
     prompt: 'Append the revised plan we just confirmed to the original "Borealis rollout notes" OKF document now. Preserve its path, meeting_id, earlier content, and evidence. Use this current conversation only, without retrieving historical conversations. Return the complete updated document.',
     expectations: {
-      route: "append", primaryEntity: "Borealis rollout notes", requiredTools: ["inspect_memory_knowledge", "write_okf"],
-      forbiddenTools: currentContextForbidden, order: ["inspect_memory_knowledge", "write_okf"],
+      route: "append", primaryEntity: "Borealis rollout notes", requiredTools: ["read", "write", "validate_okf"],
+      forbiddenTools: currentContextHistoryForbidden, order: ["read", "write", "validate_okf"],
       semantics: [
         { id: "updated-duration", requirement: "The appended decision extends the 10% canary to 45 minutes and clearly supersedes the earlier 30-minute duration." },
         { id: "unchanged-controls", requirement: "The update preserves Priya as go/no-go owner and the abort threshold above a 2% error rate." },

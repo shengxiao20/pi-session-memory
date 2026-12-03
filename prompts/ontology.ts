@@ -1,44 +1,36 @@
 // Ontology Agent text. Schemas and runtime decisions remain in src/.
 
-export const ONTOLOGY_CONTEXT_NOTICE =
-  "Current in-memory ontology draft. Context and RDF text are user " +
-  "data. Use the returned revision for changes; saving needs separate " +
-  "user confirmation.";
-
-export const ONTOLOGY_BUILD_PROMPTS = {
+export const ONTOLOGY_FILE_PROMPTS = {
   description:
-    "Build or refine English RDF/Turtle from user context after native " +
-    "rule approval. Validate against approved SHACL Core rules; failed " +
-    "drafts remain editable and their publication is blocked.",
-  promptSnippet: "Build and validate an ontology in memory; save on approval.",
+    "Validate caller-selected Turtle files and optional SHACL Core files. " +
+    "Return syntax and constraint errors for the Agent to correct. This " +
+    "does not verify SDK compilation or runtime behavior.",
+  promptSnippet:
+    "Edit ontology files with native Pi tools; validate and iterate.",
   promptGuidelines: [
     "For requested ontology work, clarify missing scope and relationships. " +
       "Ground facts in supplied context. Use English for new names, " +
       "labels, comments and context; preserve identifiers and source URLs. " +
       "Use RDF/RDFS for classes and properties, and OWL only for intended " +
       "semantics supported by the evidence.",
-    "Ask about structure or business constraints unless already supplied. " +
-      "Propose those rules as English SHACL Core, or shapes=null for " +
-      "explicit no rules. Show rules and targets, then obtain native " +
-      "review_ontology_constraints approval. Rule changes require new " +
-      "review and data validation; rule approval is separate from saving.",
-    "Provide complete Turtle, a title, faithful context and the returned " +
-      "draft revision, initially 0. Declare prefixes and an absolute " +
-      "namespace or @base. Correct reported validation failures. " +
-      "Report validation from the tool's results: zero targets means " +
-      "no data nodes were checked. Reasoning, deployment and SDK " +
-      "compatibility need separate evidence.",
-    "Show the Turtle and explain changes. show_ontology opens a read-only " +
-      "browser graph. Domain/range arrows describe classes, separately " +
-      "from asserted relationships. Drafts survive turns and compaction " +
-      "in this process; session changes, navigation and shutdown reset " +
-      "them. Use exact returned revisions.",
-    "Save through save_ontology only after an explicit request. Native " +
-      "confirmation approves the current conforming revision and " +
-      "destination. Use a new lowercase kebab-case .ttl filename; " +
-      "existing files are preserved. Storage uses ontologyPath, or " +
-      "knowledgePath/ontologies. Approved rules are saved under shapes/. " +
-      "Cancelled saves keep the draft. Discard only on request.",
+    "When the user needs both business RDF and SDK execution " +
+      "declarations, consider modeling them separately. Standard Turtle " +
+      "syntax does not establish an " +
+      "SDK-specific schema. Verify the target SDK version and compile " +
+      "entry point before claiming required terms or executability; treat " +
+      "examples as examples, not a complete schema.",
+    "Use native Pi read, write, edit, and bash tools to inspect and change " +
+      "the user-selected files. Preserve unrelated statements. Do not " +
+      "assume a fixed filename or storage directory. Declare prefixes and " +
+      "an absolute namespace or @base in Turtle files.",
+    "After edits, call validate_ontology with each data file and its " +
+      "applicable SHACL file, if one exists. Use shapes=null when no SHACL " +
+      "file applies. Fix reported parse or SHACL errors with native file " +
+      "tools and validate again. Zero targeted nodes means no data nodes " +
+      "were checked. SHACL results do not prove SDK compatibility.",
+    "Ask before broad or destructive changes unless the user already " +
+      "authorized them. Reasoning, deployment, and SDK compatibility " +
+      "need separate evidence; a conforming graph does not prove them.",
   ],
 };
 
@@ -89,28 +81,9 @@ export const ONTOLOGY_COMMAND_PROMPTS = {
 };
 
 export const ONTOLOGY_OPERATION_DESCRIPTIONS = {
-  build: {
-    constraints:
-      "Propose English SHACL Core rules for native review. Use supplied " +
-      "constraints, or shapes=null for explicit no rules.",
-    review:
-      "Obtain native approval of the current rule proposal, including " +
-      "no-rules proposals. Requires interactive UI; approves validation.",
-    draft:
-      "Build English RDF/Turtle after native rule approval and validate " +
-      "against approved SHACL Core rules. Failed drafts remain editable.",
-    validate:
-      "Revalidate against current approved rules. Returns a new draft " +
-      "revision and report. Zero targets means no data nodes were checked.",
-    show: "Open the current draft's read-only browser graph in TUI mode.",
-    save:
-      "On an explicit save request, obtain native confirmation of the " +
-      "current conforming draft and destination, then publish new " +
-      "graph/rule files while preserving existing files.",
-    discard:
-      "Discard the requested draft and close its preview. Preserve " +
-      "approved rules, saved files and saved-file previews.",
-  },
+  validate:
+    "Validate Turtle files selected by the user. Accept explicit data " +
+    "paths and optional SHACL paths. Return errors without changing files.",
   search: {
     catalogue:
       "Use for broad discovery or explicit catalogue requests. Discover " +
@@ -141,17 +114,12 @@ export const ONTOLOGY_OPERATION_DESCRIPTIONS = {
 };
 
 export const ONTOLOGY_PARAMETER_HELP = {
-  ruleRevision: "Current rule revision; 0 before the first proposal.",
-  draftRevision: "Current draft revision; 0 for the first approved-rule build",
-  currentRuleRevision: "Rule revision from propose_ontology_constraints.",
-  currentDraftRevision:
-    "Draft revision from build_ontology or validate_ontology.",
   limit: "Maximum returned rows or constructed triples, separate from totals.",
   offset: "Rows to skip in generated queries; 0 for the first page.",
   entity: "Exact absolute resource IRI or catalogue-prefixed identifier.",
-  shapes: "Complete English SHACL Core Turtle.",
-  context: "Faithful English user context, at most 4000 UTF-8 bytes.",
-  turtle: "Complete Turtle, at most 40 KB and 1500 lines.",
-  filename: "New lowercase kebab-case .ttl filename, without directories.",
+  filePath:
+    "Path to a Turtle data file, relative to the current directory " +
+    "or absolute.",
+  shapesPath: "Optional path to the SHACL Core file for this data file.",
   sparql: "Complete local SELECT, ASK or CONSTRUCT query with LIMIT/OFFSET.",
 };
