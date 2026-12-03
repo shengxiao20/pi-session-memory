@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { readDirectoryIndex, validateDirectoryEntries } from "../src/knowledge/knowledge-index.ts";
+import { validateOkf } from "../src/knowledge/okf-validation.ts";
 import { readConceptMetadata, renderConcept, type OkfSource } from "../src/knowledge/okf-frontmatter.ts";
 import { knowledgeFields, knowledgeTurn } from "./helpers/knowledge-fixture.ts";
 
@@ -43,12 +44,29 @@ try {
     }
   }
 
+  const catalogueValidation = validateOkf(root, "catalogue");
+  assert.equal(catalogueValidation.valid, true, JSON.stringify(catalogueValidation.issues));
+  assert.ok(catalogueValidation.checked > 0);
+
   const id = "consultation-2";
   const directory = `${topic}/${id}`;
   const minutesPath = join(root, directory, "minutes.md");
   const evidencePath = join(root, directory, "evidence-1.md");
   const originalMinutes = readFileSync(minutesPath, "utf8");
   const originalEvidence = readFileSync(evidencePath, "utf8");
+  const indexPath = join(root, directory, "index.md");
+  const originalIndex = readFileSync(indexPath, "utf8");
+  try {
+    rmSync(indexPath);
+    writeFileSync(minutesPath, "No frontmatter\n");
+    const missingIndex = validateOkf(root, "directory", directory);
+    assert.ok(missingIndex.issues.some(issue => issue.path.endsWith("index.md")));
+    assert.ok(missingIndex.issues.some(issue => issue.path.endsWith("minutes.md") && /frontmatter/i.test(issue.message)),
+      "directory validation continues through documents when its index is missing");
+  } finally {
+    writeFileSync(indexPath, originalIndex);
+    writeFileSync(minutesPath, originalMinutes);
+  }
   const metadata = readConceptMetadata(originalMinutes, minutesPath);
   const sources = metadata.sources as OkfSource[];
   const validate = () => validateDirectoryEntries(root, directory, readDirectoryIndex(root, directory));
@@ -56,6 +74,7 @@ try {
     try {
       mutate();
       assert.throws(validate);
+      assert.equal(validateOkf(root, "directory", directory).valid, false, "validation reports the directory defect without throwing");
       assert.throws(() => inspectMemoryKnowledge(directory));
       assert.throws(() => inspectMemoryKnowledge(topic));
       assert.throws(() => readMemoryKnowledge(id));

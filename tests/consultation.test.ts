@@ -446,7 +446,8 @@ releaseFinishQueue();
 await Promise.all([heldFinishQueue, rejectedFinish]);
 assert.equal(readFileSync(join(knowledgePath, "log.md"), "utf8"), logBeforeCancel);
 assert.deepEqual(readdirSync(join(knowledgePath, "meetings", conclusion.topic_path)), topicsBeforeCancel);
-assert.equal(consultationOutput.finalize(assistant("No saved result")).stopReason, "error");
+const uncapturedReply = assistant("No saved result");
+assert.strictEqual(consultationOutput.finalize(uncapturedReply), uncapturedReply, "a cancelled consultation save preserves the assistant's reply");
 await runtime.followUp(cancelledFinish.consultation_id!, turns[3].session_id, "Still available after cancelled save", ctx);
 await runtime.cancel(cancelledFinish.consultation_id!, ctx);
 const { initTheme } = await import("@earendil-works/pi-coding-agent");
@@ -558,9 +559,8 @@ const finishResult = await extensionTools.get("finish_session_consultation").exe
 const defaultMinutes = join(configDirectory, "knowledge", "meetings", conclusion.topic_path, finished.consultation_id, "minutes.md");
 assert.equal(finishResult.details.path, defaultMinutes, "Discussion uses the shared default directory when knowledgePath is omitted");
 const finalMessage = { role: "assistant", content: [{ type: "text", text: "A different summary" }], stopReason: "stop", timestamp: 1 };
-const replaced = await extensionEvents.get("message_end")!({ message: finalMessage }, ctx);
-assert.equal(replaced.message.content[0].text, readFileSync(defaultMinutes, "utf8"));
-assert.equal(replaced.message.content[0].text, finishResult.details.markdown);
+const afterFinish = await extensionEvents.get("message_end")!({ message: finalMessage }, ctx);
+assert.deepEqual(afterFinish.message, finalMessage, "a successful Discussion save preserves the assistant's reply");
 await probeMainTools("after explicit finish");
 const originalDiscussionEvidence = readFileSync(join(defaultMinutes, "..", "evidence-1.md"));
 const appendDiscussion = await startDiscussion();
@@ -568,7 +568,7 @@ await assert.rejects(extensionTools.get("finish_session_consultation").execute("
   consultation_id: appendDiscussion.consultation_id, meeting_id: "missing", conclusion,
 }, undefined, undefined, ctx));
 const failedAppendMessage = await extensionEvents.get("message_end")!({ message: finalMessage }, ctx);
-assert.equal(failedAppendMessage.message.stopReason, "error");
+assert.deepEqual(failedAppendMessage.message, finalMessage, "a failed append preserves the assistant's reply");
 assert.equal(readFileSync(defaultMinutes, "utf8"), finishResult.details.markdown);
 await extensionTools.get("follow_up_session").execute("append-follow-up", {
   consultation_id: appendDiscussion.consultation_id, session_id: appendDiscussion.answers[0].sessionId, question: "Clarify for the appendix",
@@ -584,8 +584,7 @@ assert.ok(appendedDiscussion.details.markdown.includes("APPENDED_CONSULTATION[co
 assert.deepEqual(readFileSync(join(defaultMinutes, "..", "evidence-1.md")), originalDiscussionEvidence);
 assert.equal((readConceptMetadata(appendedDiscussion.details.markdown, defaultMinutes).sources as any[]).length, 9, "four previous answers and five new answers remain portable");
 const appendedMessage = await extensionEvents.get("message_end")!({ message: finalMessage }, ctx);
-assert.equal(appendedMessage.message.content[0].text, readFileSync(defaultMinutes, "utf8"));
-assert.equal(appendedMessage.message.content[0].text, appendedDiscussion.details.markdown);
+assert.deepEqual(appendedMessage.message, finalMessage, "a successful append preserves the assistant's reply");
 await assert.rejects(extensionTools.get("follow_up_session").execute("append-closed", {
   consultation_id: appendDiscussion.consultation_id, session_id: appendDiscussion.answers[0].sessionId, question: "Closed",
 }, undefined, undefined, ctx));
@@ -604,7 +603,7 @@ const vaultDiscussion = await startDiscussion();
 const vaultFinished = await extensionTools.get("finish_session_consultation").execute("finish-vault", { consultation_id: vaultDiscussion.consultation_id, conclusion }, undefined, undefined, ctx);
 assert.equal(vaultFinished.details.path, join(vault, "pi-session-memory", "meetings", conclusion.topic_path, vaultDiscussion.consultation_id, "minutes.md"));
 const vaultMessage = await extensionEvents.get("message_end")!({ message: finalMessage }, ctx);
-assert.equal(vaultMessage.message.content[0].text, readFileSync(vaultFinished.details.path, "utf8"));
+assert.deepEqual(vaultMessage.message, finalMessage, "saving to a configured vault preserves the assistant's reply");
 assert.deepEqual(readdirSync(join(configDirectory, "knowledge", "meetings")), defaultMeetingsBeforeVault, "Discussion must not duplicate vault minutes in the default directory");
 await extensionEvents.get("agent_settled")!({}, ctx);
 assert.deepEqual((await extensionEvents.get("message_end")!({ message: finalMessage }, ctx)).message, finalMessage, "finished OKF must not replace a later unrelated answer");

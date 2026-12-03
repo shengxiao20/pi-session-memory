@@ -16,7 +16,7 @@ export function formatConfigSummary(config: SessionMemoryConfig, env: NodeJS.Pro
 
 /** Show knowledge output and consultation settings; never expose paths. */
 export function formatConsultationSummary(config: SessionMemoryConfig): string {
-  return `${CONFIG_SUMMARY_PREFIX}recallMode=${config.recallMode} (recall only; main tools unchanged) · timeoutMs=${config.consultation?.timeoutMs ?? "not configured"}\nKnowledge · location=${config.knowledgePath === undefined ? "default" : "custom"} · output=draft OKF v0.2 (typed metadata; topic indexes; chat = saved file)`;
+  return `${CONFIG_SUMMARY_PREFIX}recallMode=${config.recallMode} (recall only; main tools unchanged) · timeoutMs=${config.consultation?.timeoutMs ?? "not configured"}\nKnowledge · location=${config.knowledgePath === undefined ? "default" : "custom"} · output=draft OKF v0.2 (typed metadata; topic indexes; chat stays independent)`;
 }
 
 /** Add one invocation-time configuration snapshot to every tool result and progress update without changing evidence details. */
@@ -25,7 +25,7 @@ export function withConfigSummary<TParams extends TSchema, TDetails, TState>(too
     ...tool,
     async execute(id, params, signal, onUpdate, ctx) {
       const config = getSessionMemoryConfig();
-      const knowledgeTool = ["follow_up_session", "finish_session_consultation", "cancel_session_consultation", "finish_memory_recall", "write_okf"].includes(tool.name);
+      const knowledgeTool = ["inspect_memory_knowledge", "read_memory_knowledge", "validate_okf", "follow_up_session", "finish_session_consultation", "cancel_session_consultation", "finish_memory_recall", "write_okf"].includes(tool.name);
       const summary = knowledgeTool || (tool.name === "recall_memory" && config.recallMode === "discussion")
         ? formatConsultationSummary(config)
         : formatConfigSummary(config);

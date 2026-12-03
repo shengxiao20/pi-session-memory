@@ -2,7 +2,7 @@ import {
   SETUP_NOTICE,
   KNOWLEDGE_FIRST_NOTICE,
   OKF_OUTPUT_NOTICE,
-  SAVED_OKF_FINAL_NOTICE,
+  SAVED_OKF_READ_NOTICE,
   COMPACTED_HISTORY_NOTICE,
   HISTORY_ROUTING_NOTICE,
   HISTORICAL_COMPACTED_HISTORY_NOTICE,
@@ -129,7 +129,14 @@ export const TOOL_PROMPTS = {
     description:
       "Read a saved OKF document that clearly matches an explicit " +
       "look-back request. Use meeting_id from the injected OKF " +
-      `catalogue. ${SAVED_OKF_FINAL_NOTICE}`,
+      `catalogue. ${SAVED_OKF_READ_NOTICE}`,
+  },
+  [tools.validateOkf]: {
+    description:
+      "Validate saved OKF frontmatter, evidence links and navigation " +
+      "without changing files. Choose document, directory or catalogue " +
+      "scope. This checks local structure, not claim accuracy.",
+    promptSnippet: "Check edited OKF files and indexes without changing them.",
   },
   [tools.recallMemory]: {
     description:

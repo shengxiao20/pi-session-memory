@@ -2,6 +2,7 @@
 export const TOOL_NAMES = {
   inspectMemoryKnowledge: "inspect_memory_knowledge",
   readMemoryKnowledge: "read_memory_knowledge",
+  validateOkf: "validate_okf",
   recallMemory: "recall_memory",
   fetchSession: "fetch_session",
   searchCompactedHistory: "search_compacted_history",

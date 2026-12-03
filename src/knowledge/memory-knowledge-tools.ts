@@ -7,10 +7,10 @@ import { inspectMemoryKnowledge, readMemoryKnowledge, KNOWLEDGE_FIRST_NOTICE } f
 import { meetingConclusionSchema } from "./meeting-conclusion-schema.ts";
 import { withKnowledgeMutation } from "./knowledge-publication.ts";
 import { resolveKnowledgePath } from "./knowledge-storage.ts";
+import { validateOkf, type OkfValidationScope } from "./okf-validation.ts";
 import type { MeetingConclusion, writeTranscriptMinutes } from "./meeting-minutes.ts";
 interface SavedKnowledgeOutput {
-  reuse(markdown: string): void;
-  invalidateSave(): void;
+  reuse(): void;
   save(question: string, conclusion: MeetingConclusion, meetingId?: string, knowledgeRoot?: string): ReturnType<typeof writeTranscriptMinutes>;
   saveContext(question: string, context: string, conclusion: MeetingConclusion, meetingId?: string, knowledgeRoot?: string): ReturnType<typeof writeTranscriptMinutes>;
 }
@@ -29,12 +29,25 @@ export function registerMemoryKnowledgeTools(registerTool: ExtensionAPI["registe
     },
   });
   registerTool({
+    name: TOOL_NAMES.validateOkf, label: "Validate Saved OKF", executionMode: "sequential",
+    description: TOOL_PROMPTS[TOOL_NAMES.validateOkf].description,
+    promptSnippet: TOOL_PROMPTS[TOOL_NAMES.validateOkf].promptSnippet,
+    parameters: Type.Object({
+      scope: Type.Union([Type.Literal("document"), Type.Literal("directory"), Type.Literal("catalogue")], { description: PARAMETER_HELP.knowledge.validationScope }),
+      path: Type.Optional(Type.String({ description: PARAMETER_HELP.knowledge.validationPath })),
+    }),
+    async execute(_id, params) {
+      const result = validateOkf(resolveKnowledgePath(), params.scope as OkfValidationScope, params.path);
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }], details: result };
+    },
+  });
+  registerTool({
     name: TOOL_NAMES.readMemoryKnowledge, label: "Read Saved OKF Meeting", executionMode: "sequential",
     description: TOOL_PROMPTS[TOOL_NAMES.readMemoryKnowledge].description,
     parameters: Type.Object({ meeting_id: Type.String({ minLength: 1 }) }),
     async execute(_id, params) {
       const result = readMemoryKnowledge(params.meeting_id);
-      output.reuse(result.markdown);
+      output.reuse();
       return _documentResult(result);
     },
   });
@@ -51,7 +64,7 @@ export function registerMemoryKnowledgeTools(registerTool: ExtensionAPI["registe
     }),
     async execute(_id, params, signal) {
       const meetingId = params.meeting_id ?? undefined;
-      return _saveDocument(output, meetingId, root => output.save(params.question, params.conclusion, meetingId, root), signal);
+      return _saveDocument(meetingId, root => output.save(params.question, params.conclusion, meetingId, root), signal);
     },
   });
   registerTool({
@@ -70,13 +83,12 @@ export function registerMemoryKnowledgeTools(registerTool: ExtensionAPI["registe
     }),
     async execute(_id, params, signal) {
       const meetingId = params.meeting_id ?? undefined;
-      return _saveDocument(output, meetingId, root => output.saveContext(params.question, params.context, params.conclusion, meetingId, root), signal);
+      return _saveDocument(meetingId, root => output.saveContext(params.question, params.context, params.conclusion, meetingId, root), signal);
     },
   });
 }
 
-function _saveDocument<T extends { markdown: string }>(output: SavedKnowledgeOutput, meetingId: string | undefined, operation: (root: string) => T, signal?: AbortSignal) {
-  output.invalidateSave();
+function _saveDocument<T extends { markdown: string }>(meetingId: string | undefined, operation: (root: string) => T, signal?: AbortSignal) {
   signal?.throwIfAborted();
   const root = resolveKnowledgePath();
   return withKnowledgeMutation(root, meetingId, () => {

@@ -83,5 +83,12 @@ export const PARAMETER_HELP = {
       "returned directory path exactly, " +
       "such as meetings or meetings/operations, without a trailing slash. " +
       "Each result covers one level; follow relevant child directories.",
+    validationScope:
+      "document checks one Markdown file; directory checks its index and " +
+      "direct child documents; catalogue checks every indexed directory.",
+    validationPath:
+      "POSIX path relative to the configured knowledge root. For document " +
+      "or directory scope, supply the target path; use an empty string " +
+      "for the root directory. Omit for catalogue scope.",
   },
 };

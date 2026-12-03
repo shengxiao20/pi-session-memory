@@ -122,7 +122,7 @@ try {
       }
       assert.equal(readFileSync(configPath, "utf8"), bytes, "per-call selection never persists a mode");
       const final = app.events.get("message_end")({ message: finalMessage }, app.ctx);
-      assert.equal(final.message.stopReason, "error", "both evidence routes still require an OKF conclusion");
+      assert.deepEqual(final.message, finalMessage, "both evidence routes preserve the assistant's answer without an OKF conclusion");
       await app.events.get("session_before_switch")();
     }
   }
@@ -186,16 +186,15 @@ try {
       assert.equal(fallback.details.consultation, undefined);
       assert.equal(readFileSync(configPath, "utf8"), bytes);
       assert.ok(!existsSync(knowledgePath), "fallback does not save raw evidence");
-      assert.equal(app.events.get("message_end")({ message: finalMessage }, app.ctx).message.stopReason, "error",
-        "fallback follows the Normal OKF finish requirement");
+      assert.deepEqual(app.events.get("message_end")({ message: finalMessage }, app.ctx).message, finalMessage,
+        "Normal fallback permits a direct answer without an OKF finish");
       const saved = await app.tools.get("finish_memory_recall").execute("finish", { question: query.question, conclusion: {
         ...knowledgeFields, description: "Review of mode project evidence.", findings: "Sources reviewed [transcript-1].",
         decisions: "None", unverified_inferences: "None", disagreements: "None", open_questions: "None", actions: "None",
       } }, undefined, undefined, app.ctx);
       assert.match(saved.details.markdown, /transcript-1/);
       const final = app.events.get("message_end")({ message: finalMessage }, app.ctx).message;
-      assert.equal(final.stopReason, "stop");
-      assert.equal(final.content[0].text, saved.details.markdown, "fallback can save and emit the Normal OKF document");
+      assert.deepEqual(final, finalMessage, "saving an OKF conclusion leaves the assistant's answer unchanged");
       assert.equal(readFileSync(configPath, "utf8"), bytes);
 
       process.env[DISCUSSION_TURN_THRESHOLD_ENV] = "1";
@@ -222,7 +221,8 @@ try {
   assert.deepEqual(emptyFallback.details.global.results, []);
   assert.deepEqual(emptyFallback.details.project.results, []);
   assert.equal(empty.menus.length, 0);
-  assert.equal(empty.events.get("message_end")({ message: finalMessage }, empty.ctx).message.stopReason, "error");
+  assert.deepEqual(empty.events.get("message_end")({ message: finalMessage }, empty.ctx).message, finalMessage,
+    "zero-hit fallback permits a direct answer without an OKF finish");
   await empty.events.get("session_before_switch")();
 
   writeConfig({ recallMode: "choice", consultation: { timeoutMs: 2000, turnThreshold: 0 } });
@@ -243,7 +243,7 @@ try {
   assert.equal(disposed, 1);
   assert.equal(JSON.parse(readFileSync(configPath, "utf8")).recallMode, "choice");
   assert.ok(!existsSync(join(directory, "knowledge")), "choosing or cancelling a mode never writes knowledge");
-  console.log("recall mode tests passed: enum/default, explicit legacy repair, native menu, abort/Esc/headless, every-call routing, dedup counts, one-call no-candidate fallback, Normal OKF saving, no cancellation/error fallback, no persistence, confirmation/follow-up/cleanup");
+  console.log("recall mode tests passed: enum/default, explicit legacy repair, native menu, abort/Esc/headless, every-call routing, dedup counts, one-call no-candidate fallback, Normal OKF saving, independent chat output, no cancellation fallback, no persistence, confirmation/follow-up/cleanup");
 } finally {
   ConsultationRuntime.prototype.start = originalStart;
   if (originalThreshold === undefined) delete process.env[DISCUSSION_TURN_THRESHOLD_ENV];

@@ -155,8 +155,7 @@ try {
   const transcriptIds = readdirSync(minutesRoot).filter(name => name !== "index.md");
   assert.equal(transcriptIds.length, 1);
   reuseId = transcriptIds[0];
-  const transcriptMarkdown = readFileSync(join(minutesRoot, reuseId, "minutes.md"), "utf8");
-  assert.equal((session.messages.at(-1) as any).content[0].text, transcriptMarkdown);
+  assert.equal((session.messages.at(-1) as any).content[0].text, "not the saved document", "saving does not replace the assistant's reply");
   const transcriptEntries = mainManager.getEntries().filter((entry: any) => entry.type === "message" && entry.message.role === "toolResult");
   assert.equal(transcriptEntries.length, 5);
   assert.ok(transcriptEntries.every((entry: any) => entry.message.details.memory_context === "transient"));
@@ -168,12 +167,11 @@ try {
   assert.equal(session.getLastAssistantText(), "ordinary answer");
   mode = "reuse"; step = 0;
   await session.prompt("Review the saved research conclusion");
-  assert.equal((session.messages.at(-1) as any).content[0].text, transcriptMarkdown);
+  assert.equal((session.messages.at(-1) as any).content[0].text, "not the saved document", "reading saved OKF leaves the assistant's reply unchanged");
   assert.deepEqual(readdirSync(minutesRoot).filter(name => name !== "index.md"), transcriptIds);
   mode = "discussion"; step = 0; configure(true);
   await session.prompt("Review unresolved historical evidence");
-  const discussionMarkdown = readFileSync(join(minutesRoot, consultationId, "minutes.md"), "utf8");
-  assert.equal((session.messages.at(-1) as any).content[0].text, discussionMarkdown);
+  assert.equal((session.messages.at(-1) as any).content[0].text, "not the saved document", "Discussion saves do not replace the assistant's reply");
   assertClean(readFileSync(mainManager.getSessionFile()!, "utf8"));
   assert.equal(readFileSync(historical.getSessionFile()!, "utf8"), originalBytes);
   assert.ok(!existsSync(join(configRoot, "consultation-locks")));
@@ -191,7 +189,7 @@ try {
   const contextId = readdirSync(minutesRoot).find(id => !idsBeforeContext.includes(id))!;
   assert.ok(contextId);
   const contextMarkdown = readFileSync(join(minutesRoot, contextId, "minutes.md"), "utf8");
-  assert.equal((session.messages.at(-1) as any).content[0].text, contextMarkdown);
+  assert.equal((session.messages.at(-1) as any).content[0].text, "not the saved document", "current-context saves do not replace the assistant's reply");
   const contextEntry = [...mainManager.getEntries()].reverse().find((entry: any) => entry.type === "message" && entry.message.role === "toolResult" && entry.message.toolName === "write_okf") as any;
   assert.equal(contextEntry.message.details.memory_context, "transient");
   assert.doesNotMatch(JSON.stringify(contextEntry.message), /Current context research|Meeting Minutes/);

@@ -157,9 +157,14 @@ export const OKF_APPEND_NOTICE =
   "meeting_id; the writer generates it. Never invent an ID.";
 
 export const SAVED_OKF_FINAL_NOTICE =
-  "Wait for tool success. Return only the exact saved OKF document, " +
-  "including frontmatter. Report errors; failed saves leave no " +
-  "completed output.";
+  "Keep the chat answer independent from the saved OKF document. " +
+  "After a successful save, answer the user directly and cite the saved " +
+  "path when useful. If saving fails, report the error and preserve any " +
+  "useful analysis in the chat answer.";
+
+export const SAVED_OKF_READ_NOTICE =
+  "For an explicit request to read a saved OKF document, return only " +
+  "the exact saved document, including frontmatter. Report read errors.";
 
 export const CURRENT_CONTEXT_WORKFLOW_NOTICE =
   "For an explicit new current-context save, call " +

@@ -63,11 +63,24 @@ try {
   assert.equal(output.finalize(final), final);
   const read = await tools.get("read_memory_knowledge").execute("read", { meeting_id: "joule" });
   assert.equal(read.content[0].text, saved.markdown);
-  assert.equal((output.finalize(final).content[0] as any).text, saved.markdown);
+  assert.equal(output.finalize(final), final, "reading saved knowledge does not replace the chat answer");
+  const validateTool = tools.get("validate_okf");
+  assert.ok(Value.Check(validateTool.parameters, { scope: "document", path: `${topic}/joule/minutes.md` }));
+  assert.ok(Value.Check(validateTool.parameters, { scope: "directory", path: `${topic}/joule` }));
+  assert.ok(Value.Check(validateTool.parameters, { scope: "catalogue" }));
+  const documentValidation = await validateTool.execute("document", { scope: "document", path: `${topic}/joule/minutes.md` });
+  const directoryValidation = await validateTool.execute("directory", { scope: "directory", path: `${topic}/joule` });
+  const catalogueValidation = await validateTool.execute("catalogue", { scope: "catalogue" });
+  assert.equal(documentValidation.details.valid, true);
+  assert.equal(directoryValidation.details.valid, true);
+  assert.equal(catalogueValidation.details.valid, true);
+  assert.equal(readFileSync(saved.path, "utf8"), saved.markdown, "validation does not change files");
+  const outsideValidation = await validateTool.execute("outside", { scope: "document", path: "../outside.md" });
+  assert.equal(outsideValidation.details.valid, false, "validation rejects paths outside the knowledge root");
   output.reset(); output.startDiscussion();
   await assert.rejects(tools.get("read_memory_knowledge").execute("wrong-order", { meeting_id: "joule" }));
   output.reset(); output.addTranscript([]);
-  assert.throws(() => output.reuse(saved.markdown));
+  assert.throws(() => output.reuse());
 
   // OKF permits optional fields, unknown types, extensions, and a single verified mapping.
   const edited = renderConcept({ type: "Custom Concept", description: "Edited summary", custom: { preserved: true }, verified: { by: "human:test", at: "2026-07-01T10:00:00Z" } }, "BODY_NOT_METADATA");
@@ -148,7 +161,7 @@ try {
     conclusion: { ...conclusion, findings: "SECOND_APPEND[^transcript-1]" } });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(readFileSync(saved.path, "utf8"), saved.markdown, "the append waits for native edits");
-  assert.equal(output.finalize(final).stopReason, "error", "a pending save clears the previous final document");
+  assert.equal(output.finalize(final), final, "a pending append leaves the chat answer available");
   const changedConfigurationRoot = join(home, "different-configured-root");
   configure({ knowledgePath: changedConfigurationRoot });
   release(); await nativeEdit;
@@ -162,7 +175,7 @@ try {
   assert.ok(combined.includes("FIRST_APPEND[transcript-1]"));
   assert.ok(combined.includes("SECOND_APPEND[^transcript-2]"));
   assert.equal(secondAppended.content[0].text, combined);
-  assert.equal((output.finalize(final).content[0] as any).text, combined);
+  assert.equal(output.finalize(final), final, "a successful append leaves the chat answer unchanged");
   assert.deepEqual((readConceptMetadata(combined, saved.path).sources as any[]).map(source => source.id), ["transcript-1", "transcript-2"]);
   assert.equal(inspectMemoryKnowledge(topic).meetings.length, 1);
   assert.equal(inspectMemoryKnowledge(topic).meetings[0].index_matches_metadata, true);
@@ -177,11 +190,11 @@ try {
   assert.ok(appendedContext.content[0].text.includes(combined.replace(/^---\n[\s\S]*?\n---\n/, "")));
   assert.deepEqual(readFileSync(join(dirname(saved.path), "evidence-1.md")), beforeContextEvidence);
   assert.deepEqual((readConceptMetadata(appendedContext.details.markdown, saved.path).sources as any[]).map(source => source.id), ["transcript-1", "transcript-2", "context-1"]);
-  assert.equal((output.finalize(final).content[0] as any).text, appendedContext.details.markdown);
+  assert.equal(output.finalize(final), final, "a current-context append leaves the chat answer unchanged");
   await assert.rejects(tools.get("write_okf").execute("invalid-append", {
     question: "Append again", context: "Snapshot", meeting_id: "missing", conclusion,
   }));
-  assert.equal(output.finalize(final).stopReason, "error", "failed target lookup supplies no stale saved output");
+  assert.equal(output.finalize(final), final, "failed appends leave the chat answer unchanged");
   assert.equal(readFileSync(saved.path, "utf8"), appendedContext.details.markdown);
   output.reset(); output.addTranscript([]);
   await assert.rejects(tools.get("write_okf").execute("wrong-route-append", {
@@ -208,7 +221,7 @@ try {
   ] as const) {
     output.reset();
     if (tool === finishRecall) output.addTranscript([]);
-    else output.reuse(newDocument.details.markdown);
+    else output.reuse();
     const meetingBefore = readFileSync(saved.path, "utf8");
     const logBefore = readFileSync(join(knowledgeRoot, "log.md"), "utf8");
     const meetingsBefore = readdirSync(join(knowledgeRoot, topic));
@@ -228,8 +241,7 @@ try {
     assert.equal(readFileSync(saved.path, "utf8"), meetingBefore);
     assert.equal(readFileSync(join(knowledgeRoot, "log.md"), "utf8"), logBefore);
     assert.deepEqual(readdirSync(join(knowledgeRoot, topic)), meetingsBefore, "cancelled creation adds no meeting directory");
-    if (tool === finishRecall) assert.equal(output.finalize(final).stopReason, "error");
-    else assert.equal(output.finalize(final), final, "a cancelled save clears the previous completed output");
+    assert.equal(output.finalize(final), final, "a cancelled save leaves the chat answer unchanged");
   }
 
   const vault = join(home, "vault"); mkdirSync(vault);
@@ -244,5 +256,5 @@ try {
   configure({ knowledgePath: join(vault, "index.md") });
   assert.throws(() => inspectMemoryKnowledge());
   assert.throws(() => readMemoryKnowledge("joule"));
-  console.log("memory-knowledge tests passed: OKF conformance, progressive inspection, safe topics, exact reuse, visible metadata signals and rollback");
+  console.log("memory-knowledge tests passed: OKF conformance, progressive inspection, safe topics, independent chat output, visible metadata signals and rollback");
 } finally { rmSync(home, { recursive: true, force: true }); }

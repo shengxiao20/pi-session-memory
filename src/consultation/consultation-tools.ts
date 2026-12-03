@@ -44,9 +44,8 @@ export function registerConsultationTools(registerTool: ExtensionAPI["registerTo
       ])),
     }),
     async execute(_id, params, signal, _update, ctx) {
-      output.invalidateSave();
       const result = await runtime.finish(params.consultation_id, params.conclusion, ctx, params.meeting_id ?? undefined, signal);
-      output.complete(result.markdown);
+      output.complete();
       return text(result, `${CONSULTATION_CLOSED_NOTICE} ${OKF_OUTPUT_NOTICE}`);
     },
   });
