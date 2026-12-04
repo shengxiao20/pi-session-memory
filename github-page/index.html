@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Read remembered details from this compacted Pi session with decompaction. Search unfamiliar or cross-session history with SQLite and save cited review findings as OKF.">
+    <meta name="description" content="Recover current-session details or search cross-session history. Write requested OKF and Turtle files with native Pi tools and validate them.">
     <meta name="theme-color" content="#101719">
     <meta property="og:title" content="pi-session-memory — Read this session. Search past sessions.">
-    <meta property="og:description" content="Read remembered details from this compacted Pi session with decompaction. Search unfamiliar or cross-session history with SQLite and save cited review findings as OKF.">
+    <meta property="og:description" content="Recover current-session details or search cross-session history. Write requested OKF and Turtle files with native Pi tools and validate them.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://shengxiao20.github.io/pi-session-memory/">
     <title>pi-session-memory — Read this session. Search past sessions.</title>
@@ -35,7 +35,7 @@
           <div class="hero-copy">
             <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Current-session readback. SQLite history search.</p>
             <h1 id="hero-title">Read this session.<br><span>Search past sessions.</span></h1>
-            <p class="lede">Remember a detail that compaction left out? Read it from this session with decompaction. Need unfamiliar history or evidence from other sessions? Search SQLite, compare findings, and save a cited conclusion.</p>
+            <p class="lede">Remember a detail that compaction left out? Read it from this session with decompaction. Need unfamiliar history or evidence from other sessions? Search SQLite and compare findings. Request a cited document when you want to save it.</p>
             <div class="actions">
               <a class="button button-primary" href="https://www.npmjs.com/package/pi-session-memory">Install from npm <span aria-hidden="true">→</span></a>
               <a class="button" href="#history-retrieval">Choose your use case <span aria-hidden="true">↓</span></a>
@@ -62,10 +62,10 @@
               <p class="scenario-kicker">02 / SQLite history search</p>
               <h3>A decision from other sessions</h3>
               <p>You need unfamiliar history or cross-session evidence. Search indexed turns and compare findings through Normal or Discussion.</p>
-              <p class="scenario-path">Check knowledge <span aria-hidden="true">→</span> Search SQLite <span aria-hidden="true">→</span> Review</p>
+              <p class="scenario-path">Use metadata <span aria-hidden="true">→</span> Search SQLite <span aria-hidden="true">→</span> Review</p>
               <a class="scenario-result" href="#sqlite-history">New review · Cited OKF conclusion <span aria-hidden="true">↓</span></a>
             </article>
-            <p class="diagram-caption">Both routes read recorded conversations. Current-session readback adds selected evidence to context; new historical reviews save cited findings.</p>
+            <p class="diagram-caption">Both routes read recorded conversations. Saving requires a user request; the main Pi agent writes files and checks diagnostics.</p>
           </aside>
         </section>
         <div class="source-strip" aria-label="History retrieval sources"><span class="source-intro">Pi-native by design.</span><span>Two retrieval scopes</span><span class="source-detail">Current-branch readback · Indexed history search · Cited knowledge</span></div>
@@ -85,13 +85,13 @@
           <article class="feature">
             <span class="feature-number" aria-hidden="true">03 /</span>
             <h2>Portable knowledge</h2>
-            <p>Save cited findings or current dialogue as draft Open Knowledge Format (OKF) Markdown. Reuse saved records or append new evidence.</p>
+            <p>Ask Pi to write cited Open Knowledge Format (OKF) Markdown with native file tools. Reuse saved records, append evidence, or reorganize folders.</p>
             <a href="#save-update">Explore saved knowledge <span aria-hidden="true">↓</span></a>
           </article>
           <article class="feature">
             <span class="feature-number" aria-hidden="true">04 /</span>
             <h2>Build ontologies</h2>
-            <p>Model entities and relationships from supplied context. Review constraints, validate the draft, and preview a read-only graph. Save after a separate request and confirmation.</p>
+            <p>Edit user-selected Turtle files with native Pi tools. Validate syntax and optional SHACL constraints, fix reported errors, and preview saved graphs.</p>
             <a href="https://github.com/shengxiao20/pi-session-memory#build-ontologies">Explore ontology building <span aria-hidden="true">↗</span></a>
           </article>
         </section>
@@ -118,16 +118,16 @@
               <blockquote class="scenario-example">Review our earlier OAuth renewal sessions. What did we decide, and which questions remain?</blockquote>
               <p><strong>When:</strong> you need unfamiliar historical information or evidence across sessions. Even a remembered discussion from another session uses SQLite.</p>
               <p><strong>Source:</strong> the local SQLite turn index. It contains user and assistant text rather than complete message entries or tool payloads.</p>
-              <p><strong>Tools:</strong> <code>inspect_memory_knowledge</code> first, then <code>recall_memory</code> when fresh evidence is needed. <code>fetch_session</code> expands exact indexed hits with neighboring turns.</p>
+              <p><strong>Tools:</strong> <code>recall_memory</code> searches history. <code>fetch_session</code> expands exact indexed hits; <code>review_jev_filtered</code> audits filtered evidence. Native <code>read</code> opens saved files.</p>
               <p><strong>Outcome:</strong> reuse clearly matching saved knowledge, or retrieve and compare new evidence through Normal or Discussion.</p>
-              <p class="route-outcome"><strong>OKF:</strong> new historical reviews save a cited conclusion. Reusing a matching saved document returns that document directly.</p>
+              <p class="route-outcome"><strong>OKF:</strong> history review returns evidence. On an explicit save request, the main Pi agent writes minutes and validates them.</p>
               <a href="#review-routing">Compare historical perspectives <span aria-hidden="true">↓</span></a>
             </article>
           </div>
           <aside class="route-boundary" aria-labelledby="route-boundary-title">
-            <h3 id="route-boundary-title">Saving is a separate choice for current-session readback.</h3>
-            <p>Decompaction recovers context without starting a historical review. If you explicitly ask to save the current conversation, Pi uses <code>write_okf</code> directly. Open Knowledge Format (OKF) supports both current-context saves and historical-review conclusions.</p>
-            <p>A Discussion participant may use decompaction inside its own historical session copy. The overall request still follows the historical-review route and saves OKF.</p>
+            <h3 id="route-boundary-title">Saving requires a request for either route.</h3>
+            <p>Decompaction recovers context without starting a historical review. If you request a save, Pi uses native <code>write</code>, <code>edit</code>, or <code>bash</code>, then calls <code>validate_okf</code>. Reported errors guide corrections; the validator changes no files.</p>
+            <p>A Discussion participant may use decompaction inside its historical session copy. <code>finish_session_consultation</code> returns answers and evidence to the main agent and releases participants. File authoring stays with the main agent.</p>
           </aside>
           <p class="source-map-note">Decompaction covers the active compacted branch and applies current context edits: omitted messages stay omitted; replacements return their effective text. Readback includes stored text, tool arguments, and tool results. Thinking, image data, context-hook content, and external observation files remain outside this view. Use SQLite for unfamiliar history, including information that might belong to the active session.</p>
         </section>
@@ -135,17 +135,18 @@
           <div class="section-intro">
             <p class="eyebrow">Implementation architecture · CodeGraph Map</p>
             <h2 id="source-architecture-title">One entry point. Ten source module groups.</h2>
-            <p>The map covers 63 TypeScript files: one Pi entry point and ten source module groups, including ontology building and search. Arrows show source dependencies; runtime execution requires separate evidence.</p>
+            <p>The map covers 68 TypeScript files: one Pi entry point and ten source module groups, including file validation and ontology search. Arrows show source dependencies; runtime execution requires separate evidence.</p>
           </div>
           <figure class="source-map-figure" aria-labelledby="source-map-caption">
             <div class="source-map-scroll" tabindex="0" role="region" aria-label="Source architecture map. Scroll horizontally on small screens.">
-              <img class="source-map" src="./assets/codegraph-map.svg" width="1200" height="1200" alt="Source architecture: extensions/index.ts connects ten module groups, including ontology. Ontology and knowledge import shared helpers and names from each other. History imports ontology tool names. Recall imports relevance types; consultation dynamically imports history.">
+              <img class="source-map" src="./assets/codegraph-map.svg" width="1200" height="1200" alt="Source architecture: extensions/index.ts connects ten module groups, including ontology. Ontology and knowledge import shared helpers and names from each other. History imports ontology tool names. Recall imports relevance types; consultation imports history statically and dynamically. Main-agent native authoring is separate from plugin validation.">
             </div>
             <figcaption id="source-map-caption">File counts include tracked <code>.ts</code> and <code>.d.ts</code> files. Relationship counts measure current static import declarations, including type-only imports. Dynamic imports are listed separately. Cards name all cross-domain dependencies; arrows show selected relationships. The knowledge-to-ontology and ontology-to-knowledge imports use tool names and layout helpers. These group-level relationships describe source dependencies. Tests, shared <code>prompts/</code>, and browser JavaScript resources are outside this count. On small screens, scroll the map horizontally or open the full-size SVG.</figcaption>
           </figure>
           <ol class="source-map-guide">
             <li><h3>Start with the entry point</h3><p><code>extensions/index.ts</code> registers Pi tools and connects all ten domains.</p></li>
-            <li><h3>Follow domain responsibilities</h3><p>Ontology handles rules, drafts, validation, preview, storage, and queries. Recall receives a reviewer callback; its relevance import is type-only.</p></li>
+            <li><h3>Follow domain responsibilities</h3><p>Knowledge exposes OKF validation and request-level metadata. Ontology exposes file validation, queries, and saved-file preview. Legacy publication and draft helpers remain in source, outside registered authoring.</p></li>
+            <li><h3>Follow a requested save</h3><p>The context hook supplies catalogue metadata. History tools return evidence. The main Pi agent writes files, receives validator diagnostics, corrects authorized changes, and validates again.</p></li>
             <li><h3>Check shared dependencies</h3><p><code>history</code> imports ontology tool names for indexing policy. <code>contracts</code> and <code>settings</code> contain their own types and configuration.</p></li>
           </ol>
           <div class="source-map-links">
@@ -207,45 +208,53 @@
           <div class="section-intro">
             <p class="eyebrow">The SQLite historical-review workflow</p>
             <h2 id="workflow-title">Evidence first. Conclusions second.</h2>
-            <p>For unfamiliar or cross-session history, check saved knowledge first. New reviews use Normal or Discussion and save cited findings. Current-session decompaction uses ordinary tool results separately.</p>
+            <p>Historical review uses Normal or Discussion to collect evidence. Saved metadata helps locate relevant files. The main Pi agent writes a cited conclusion only when requested.</p>
             <a class="text-link" href="https://github.com/shengxiao20/pi-session-memory#use-your-history">Read the history workflow <span aria-hidden="true">↗</span></a>
           </div>
           <ol class="workflow-steps">
-            <li><span class="step-number" aria-hidden="true">01</span><div><h3>Check saved knowledge</h3><p>Start at the knowledge root and follow relevant child directories. Each result covers one level. Reuse a clearly matching saved OKF.</p></div></li>
+            <li><span class="step-number" aria-hidden="true">01</span><div><h3>Locate saved knowledge</h3><p>Each request includes managed meeting frontmatter, paths, and the configured root. Read selected minutes and linked evidence with native tools; metadata alone proves no claim.</p></div></li>
             <li><span class="step-number" aria-hidden="true">02</span><div><h3>Retrieve historical evidence</h3><p>Search global history and entity-matched project sessions. Historical appends retrieve fresh evidence. Expand exact turns for a specific context gap.</p></div></li>
             <li><span class="step-number" aria-hidden="true">03</span><div><h3>Review or consult</h3><p>Compare answers within their historical sessions. Record explicit decision replacements. Cite timestamps or an explicit session relationship before assigning session order.</p></div></li>
-            <li><span class="step-number" aria-hidden="true">04</span><div><h3>Save a cited conclusion</h3><p>Write draft minutes and portable evidence. Keep recorded decisions, deployment verification, uncertainty, and open questions separate. Check source evidence beyond participant agreement.</p></div></li>
+            <li><span class="step-number" aria-hidden="true">04</span><div><h3>Write and validate when requested</h3><p>Use native file tools to write cited minutes and evidence. Run <code>validate_okf</code>, fix reported errors, and check again. Keep recorded decisions, deployment verification, and uncertainty separate.</p></div></li>
           </ol>
         </section>
         <section class="workflow saved-knowledge" id="save-update" aria-labelledby="save-update-title">
           <div class="section-intro">
             <p class="eyebrow">Saved knowledge</p>
             <h2 id="save-update-title">Choose what to save or append.</h2>
-            <p>New saves use current dialogue directly. For either append, Pi follows relevant topic directories to locate the original meeting metadata.</p>
-            <p>Appends preserve the original <code>meeting_id</code>, topic path, earlier text, and evidence. The writer renumbers new citations and returns the complete updated document.</p>
+            <p>Current-context saves use visible dialogue only. Historical saves use returned evidence. For either append, Pi reads the selected original minutes and linked sources.</p>
+            <p>Appends preserve the original <code>meeting_id</code>, location, earlier text, and evidence. New sources use unused IDs and filenames. Chat output stays independent from the saved file.</p>
             <a class="text-link" href="https://github.com/shengxiao20/pi-session-memory#save-or-update-knowledge">Read save and append examples <span aria-hidden="true">↗</span></a>
           </div>
           <div class="features">
             <article class="feature">
               <span class="feature-number" aria-hidden="true">01 /</span>
               <h3>New current-context save</h3>
-              <p>Ask Pi to save the current conversation as OKF. Pi calls <code>write_okf</code> directly with an Agent-supplied snapshot of visible dialogue.</p>
+              <p>Ask Pi to save the current conversation as OKF. Pi uses native file tools to write an Agent-supplied snapshot and runs <code>validate_okf</code>.</p>
             </article>
             <article class="feature">
               <span class="feature-number" aria-hidden="true">02 /</span>
               <h3>Current-context append</h3>
-              <p>Ask Pi to append the revised plan using only this conversation. Pi calls <code>write_okf</code> with the current dialogue as evidence.</p>
+              <p>Ask Pi to append the revised plan using only this conversation. Pi reads the original files, adds current-context evidence, preserves prior citations, and validates.</p>
             </article>
             <article class="feature">
               <span class="feature-number" aria-hidden="true">03 /</span>
               <h3>Historical append</h3>
-              <p>Ask Pi to append newly available historical evidence. Pi retrieves fresh evidence, then saves through the Normal or Discussion finish tool.</p>
+              <p>Ask Pi to append newly available historical evidence. Pi retrieves and compares evidence, closes any consultation, then edits and validates the selected files.</p>
             </article>
           </div>
         </section>
+        <aside class="route-boundary" aria-labelledby="authoring-limits-title">
+          <h3 id="authoring-limits-title">Native file editing. Explicit validation limits.</h3>
+          <p>You can authorize folder reorganization without a fixed writer interface. Preserve sources and identities, update navigation, and validate the collection afterward. Native operations provide no multi-file rollback.</p>
+          <p>Managed OKF discovery reads <code>minutes.md</code> under <code>knowledge_root/meetings/</code>. <code>validate_okf</code> accepts root-relative paths, requires directory indexes and sibling Markdown evidence links, and checks structure rather than claim accuracy.</p>
+          <p><code>validate_ontology</code> accepts explicit data paths and a SHACL path or <code>null</code>. The local parser limits each file to 40,000 UTF-8 bytes and 1,500 lines. SHACL Core runs without fetching imports; zero targeted nodes means no data nodes were checked.</p>
+          <p>Successful Turtle or SHACL validation establishes local conformance. SDK-specific compilation, runtime behavior, and deployment require separate evidence. Ontology search and preview read files in the configured library.</p>
+          <p>The source removes the old OKF writer and ontology draft tools. Reload or restart Pi to load changed registrations and prompts. Existing saved files remain in place.</p>
+        </aside>
         <aside class="boundaries" aria-labelledby="boundaries-title">
           <h2 id="boundaries-title">Local storage. Explicit model choices.</h2>
-          <p>Current-branch readback and SQLite retrieval run locally. Retrieved evidence enters model context. Optional relevance filtering sends transcript fragments to your configured service. Discussion uses your Pi model and in-memory session copies. Source files stay unchanged.</p>
+          <p>Current-branch readback and SQLite retrieval run locally. Retrieved evidence enters model context. Optional relevance filtering sends transcript fragments to your configured service. Discussion uses your Pi model and in-memory session copies, preserving source transcripts. Catalogue metadata is sent to the main model. Native file operations follow Pi's normal session persistence; authored evidence can also appear in JSONL.</p>
           <a class="text-link" href="https://github.com/shengxiao20/pi-session-memory#data-and-model-use">Review model use <span aria-hidden="true">↗</span></a>
         </aside>
         <section class="getting-started section-grid" id="get-started" aria-labelledby="get-started-title">

@@ -17,6 +17,16 @@ npm run eval:e2e -- validate --scenario discussion-workflow
 Scenario names: `normal-workflow`, `discussion-workflow`,
 `current-context-save`, and `okf-update`.
 
+These scenarios exercise native OKF file authoring. The main agent collects
+history or consultation evidence, uses native `read`, `write`, `edit`, or `bash`
+tools for the requested file changes, and runs `validate_okf` afterward.
+Discussion completion returns evidence and releases participants; it does not
+write minutes. Append steps read the original file before changing it and
+preserve earlier text, identity, and evidence.
+
+The old inspection and OKF writer tools are forbidden in these scenarios.
+This evaluator does not cover ontology editing, SDK compilation, or deployment.
+
 ## Run scenarios
 
 The runner uses the configured `PI_PROVIDER` and `PI_MODEL` when both are set.
@@ -57,15 +67,33 @@ npm run eval:e2e -- report \
   --out evaluation/e2e/runs/combined-report.html
 ```
 
-The report includes per-step and run-level model usage, token totals, and
-estimated costs. Cost estimates use the project price table; actual bills can
-differ.
+The HTML report shows model usage for each step, each run, and all included
+runs. It separates the main agent, consultation participants, and Judge.
+Request records include provider, model, SDK usage, and estimates saved in each
+step's `metrics.json`. Tool calls are separate from model request counts.
+
+Token totals use SDK `usage.totalTokens`. Reasoning tokens are an output subset,
+not an additional category to add to that total. Report generation reads saved
+per-request estimates rather than applying current prices to older runs.
+Prices come from `src/history/model-pricing.ts`; USD and CNY totals stay separate.
+Missing usage and unpriced requests receive explicit diagnostics instead of
+zero-cost estimates. Failed and unfinished requests are also flagged; available
+usage and estimates remain visible. Actual bills can differ.
+
+Usage comes from SDK model responses; an OTel recorder, exporter, or collector
+is unnecessary for this report. Tool traces support workflow checks separately.
+Successful trace checks alone establish neither content accuracy nor deployment.
 
 ## Test the evaluator
 
 ```bash
 npm run eval:test:e2e
 ```
+
+This command runs evaluator behavior tests. Some tests construct artifact and
+trace fixtures; a passing test suite differs from a full real-provider scenario
+run. Use `run` above for that integration check and inspect its deterministic
+checks, Judge result, and saved artifacts.
 
 ## Protect evaluation data
 

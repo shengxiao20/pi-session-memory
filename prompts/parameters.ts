@@ -67,22 +67,6 @@ export const PARAMETER_HELP = {
       "Copy follow_up_args.session_id from the target answer unchanged.",
   },
   knowledge: {
-    reviewQuestion: COMPLETE_REQUEST_HELP,
-    updateMeetingId:
-      "For an explicit append, copy the existing meeting_id from " +
-      `${tools.inspectMemoryKnowledge}. For a new document, pass null ` +
-      "or omit meeting_id; the writer generates it. Never invent an ID.",
-    writeQuestion: COMPLETE_REQUEST_HELP,
-    writeContext:
-      "Faithful snapshot of visible context supporting the conclusion. " +
-      "Each call has one local source, [context-1], including appends. " +
-      "All messages share it; the writer assigns saved source numbers.",
-    directory:
-      "For a look-back request or an explicit append, start at the bundle " +
-      "root with an empty string or omitted directory. Then copy each " +
-      "returned directory path exactly, " +
-      "such as meetings or meetings/operations, without a trailing slash. " +
-      "Each result covers one level; follow relevant child directories.",
     validationScope:
       "document checks one Markdown file; directory checks its index and " +
       "direct child documents; catalogue checks every indexed directory.",

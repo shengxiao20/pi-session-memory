@@ -36,14 +36,16 @@ runtime defaults. Restart Pi to rerun startup service checks.
 
 ### 1. Start configuration
 
-The plugin indexes local Pi history. Explicit historical review first inspects
-saved OKF knowledge, then retrieves transcripts or consults historical sessions
-when new evidence is needed. Both routes save draft conclusions with evidence.
+The plugin indexes local Pi history. Each main-model request includes managed
+OKF meeting frontmatter and paths. Historical review retrieves transcripts or
+consults confirmed sessions. The main Pi agent writes a document only after an
+explicit request, using native file tools and read-only validators.
 
 `/pi-session-memory` provides editing, guided setup, history import, SQLite
-cleanup, ontology search and preview, and session/usage views. Agent tools also
-read saved knowledge, report index totals and control historical consultation.
-Import, deletion and cleanup require separate requests.
+cleanup, ontology search and preview, and session/usage views. Agent tools
+report index totals, control historical consultation and validate edited files.
+Native Pi tools read and edit saved knowledge. Import, deletion and cleanup
+require separate requests.
 
 Ask: **Would you like to configure the plugin now?** If declined, answer usage
 questions without changing settings.
@@ -123,15 +125,19 @@ will be sent to it.
 
 `knowledgePath` is an optional absolute OKF root. The default is
 `~/.pi/agent/pi-session-memory/knowledge/`. It is independent of consultation.
-The first knowledge save creates missing directories; changing the setting
-leaves existing documents in place.
+The main agent can create missing directories with native file tools when a save
+is authorized. Changing the setting leaves existing documents in place. The
+catalogue reads minutes.md under meetings/; validate_okf checks selected paths
+relative to this root or validates the whole collection.
 
 Ask: **Use the default knowledge directory or a custom absolute path?** If
 custom, ask for the complete root in the next reply.
 
-`ontologyPath` is an optional absolute directory for TTL saves, searches and
-previews. It defaults to `knowledgePath/ontologies`. Ontology building uses
-separate native rule and file-save approval.
+`ontologyPath` is an optional absolute directory for TTL searches and saved-file
+previews. It defaults to `knowledgePath/ontologies`. Native Pi tools write files
+to the user-selected location after authorization. validate_ontology accepts
+explicit data and optional SHACL paths, independent of this directory; it
+returns errors without changing files.
 
 Ask next: **Use the default ontology directory or a custom absolute path?** If
 custom, ask for that directory in the next reply.

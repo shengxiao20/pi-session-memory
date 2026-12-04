@@ -1,61 +1,284 @@
 {
   "source": {
-    "tool": "CodeGraph",
+    "tool": "CodeGraph preparation and TypeScript import inspection",
     "scope": "extensions/index.ts and tracked src TypeScript files, including .d.ts; tests, shared prompts, and browser JavaScript omitted",
     "relation": "Source-reviewed static import declarations, including type-only imports; dynamic imports listed separately",
-    "sourceFiles": 63,
+    "sourceFiles": 68,
     "moduleGroups": 10,
-    "fileCountsReview": "Counts reflect current tracked .ts and .d.ts files. Each links[].declarations value counts static import statements; typeOnly counts the type-only subset.",
-    "moduleGroupCycles": [["src/knowledge", "src/ontology"]],
-    "groupCycleReview": "Knowledge imports ontology names; ontology imports knowledge layout and storage helpers. This group-level cycle describes source dependencies. File-level and runtime cycles require separate evidence."
+    "fileCountsReview": "Counts reflect tracked .ts and .d.ts files at ba32499, with the documentation wiring update. Static declarations include whole-statement type-only imports; mixed imports count as runtime declarations. Legacy helpers remain in the inventory but are outside registered authoring.",
+    "moduleGroupCycles": [
+      [
+        "src/knowledge",
+        "src/ontology"
+      ]
+    ],
+    "groupCycleReview": "Knowledge imports ontology names; ontology imports knowledge layout and storage helpers. This group-level cycle describes source dependencies. File-level and runtime cycles require separate evidence.",
+    "runtimeWorkflow": {
+      "entry": "extensions/index.ts",
+      "context": [
+        "src/presentation/memory-context.ts",
+        "src/knowledge/okf-context.ts"
+      ],
+      "author": "Main Pi agent uses native read/write/edit/bash tools after user authorization.",
+      "evidence": "History search and consultation return evidence. finish_session_consultation releases participants without writing files.",
+      "validation": [
+        "src/knowledge/okf-validation.ts",
+        "src/ontology/ontology-file-validation.ts"
+      ],
+      "limits": "OKF validation stays inside the configured root. Ontology file validation accepts explicit paths. Discovery and saved-file previews use configured libraries."
+    }
   },
   "modules": [
-    { "id": "extensions/index.ts", "files": 1 },
-    { "id": "src/consultation", "files": 4 },
-    { "id": "src/contracts", "files": 3 },
-    { "id": "src/history", "files": 10 },
-    { "id": "src/knowledge", "files": 9 },
-    { "id": "src/ontology", "files": 15 },
-    { "id": "src/presentation", "files": 7 },
-    { "id": "src/recall", "files": 5 },
-    { "id": "src/relevance", "files": 3 },
-    { "id": "src/settings", "files": 1 },
-    { "id": "src/setup", "files": 5 }
+    {
+      "id": "extensions/index.ts",
+      "files": 1
+    },
+    {
+      "id": "src/consultation",
+      "files": 4
+    },
+    {
+      "id": "src/contracts",
+      "files": 3
+    },
+    {
+      "id": "src/history",
+      "files": 12
+    },
+    {
+      "id": "src/knowledge",
+      "files": 11
+    },
+    {
+      "id": "src/ontology",
+      "files": 16
+    },
+    {
+      "id": "src/presentation",
+      "files": 7
+    },
+    {
+      "id": "src/recall",
+      "files": 5
+    },
+    {
+      "id": "src/relevance",
+      "files": 3
+    },
+    {
+      "id": "src/settings",
+      "files": 1
+    },
+    {
+      "id": "src/setup",
+      "files": 5
+    }
   ],
   "links": [
-    { "source": "extensions/index.ts", "target": "src/consultation", "declarations": 2, "typeOnly": 0 },
-    { "source": "extensions/index.ts", "target": "src/contracts", "declarations": 1, "typeOnly": 1 },
-    { "source": "extensions/index.ts", "target": "src/history", "declarations": 7, "typeOnly": 0 },
-    { "source": "extensions/index.ts", "target": "src/knowledge", "declarations": 1, "typeOnly": 0 },
-    { "source": "extensions/index.ts", "target": "src/ontology", "declarations": 1, "typeOnly": 0 },
-    { "source": "extensions/index.ts", "target": "src/presentation", "declarations": 7, "typeOnly": 0 },
-    { "source": "extensions/index.ts", "target": "src/recall", "declarations": 5, "typeOnly": 0 },
-    { "source": "extensions/index.ts", "target": "src/relevance", "declarations": 2, "typeOnly": 0 },
-    { "source": "extensions/index.ts", "target": "src/settings", "declarations": 1, "typeOnly": 0 },
-    { "source": "extensions/index.ts", "target": "src/setup", "declarations": 3, "typeOnly": 0 },
-    { "source": "src/consultation", "target": "src/contracts", "declarations": 5, "typeOnly": 5 },
-    { "source": "src/consultation", "target": "src/knowledge", "declarations": 4, "typeOnly": 0 },
-    { "source": "src/consultation", "target": "src/presentation", "declarations": 4, "typeOnly": 0 },
-    { "source": "src/consultation", "target": "src/settings", "declarations": 1, "typeOnly": 0 },
-    { "source": "src/history", "target": "src/ontology", "declarations": 1, "typeOnly": 0 },
-    { "source": "src/knowledge", "target": "src/contracts", "declarations": 2, "typeOnly": 2 },
-    { "source": "src/knowledge", "target": "src/ontology", "declarations": 2, "typeOnly": 0 },
-    { "source": "src/knowledge", "target": "src/settings", "declarations": 1, "typeOnly": 0 },
-    { "source": "src/ontology", "target": "src/knowledge", "declarations": 3, "typeOnly": 0 },
-    { "source": "src/ontology", "target": "src/settings", "declarations": 1, "typeOnly": 0 },
-    { "source": "src/presentation", "target": "src/contracts", "declarations": 2, "typeOnly": 2 },
-    { "source": "src/presentation", "target": "src/knowledge", "declarations": 2, "typeOnly": 0 },
-    { "source": "src/presentation", "target": "src/ontology", "declarations": 1, "typeOnly": 0 },
-    { "source": "src/presentation", "target": "src/settings", "declarations": 1, "typeOnly": 0 },
-    { "source": "src/recall", "target": "src/contracts", "declarations": 2, "typeOnly": 2 },
-    { "source": "src/recall", "target": "src/history", "declarations": 2, "typeOnly": 0 },
-    { "source": "src/recall", "target": "src/relevance", "declarations": 1, "typeOnly": 1 },
-    { "source": "src/recall", "target": "src/settings", "declarations": 3, "typeOnly": 1 },
-    { "source": "src/relevance", "target": "src/contracts", "declarations": 1, "typeOnly": 1 },
-    { "source": "src/relevance", "target": "src/settings", "declarations": 2, "typeOnly": 2 },
-    { "source": "src/setup", "target": "src/knowledge", "declarations": 2, "typeOnly": 0 },
-    { "source": "src/setup", "target": "src/ontology", "declarations": 2, "typeOnly": 0 },
-    { "source": "src/setup", "target": "src/settings", "declarations": 5, "typeOnly": 0 }
+    {
+      "source": "extensions/index.ts",
+      "target": "src/consultation",
+      "declarations": 2,
+      "typeOnly": 0
+    },
+    {
+      "source": "extensions/index.ts",
+      "target": "src/contracts",
+      "declarations": 1,
+      "typeOnly": 1
+    },
+    {
+      "source": "extensions/index.ts",
+      "target": "src/history",
+      "declarations": 8,
+      "typeOnly": 0
+    },
+    {
+      "source": "extensions/index.ts",
+      "target": "src/knowledge",
+      "declarations": 2,
+      "typeOnly": 0
+    },
+    {
+      "source": "extensions/index.ts",
+      "target": "src/ontology",
+      "declarations": 1,
+      "typeOnly": 0
+    },
+    {
+      "source": "extensions/index.ts",
+      "target": "src/presentation",
+      "declarations": 7,
+      "typeOnly": 0
+    },
+    {
+      "source": "extensions/index.ts",
+      "target": "src/recall",
+      "declarations": 5,
+      "typeOnly": 0
+    },
+    {
+      "source": "extensions/index.ts",
+      "target": "src/relevance",
+      "declarations": 2,
+      "typeOnly": 0
+    },
+    {
+      "source": "extensions/index.ts",
+      "target": "src/settings",
+      "declarations": 1,
+      "typeOnly": 0
+    },
+    {
+      "source": "extensions/index.ts",
+      "target": "src/setup",
+      "declarations": 3,
+      "typeOnly": 0
+    },
+    {
+      "source": "src/consultation",
+      "target": "src/contracts",
+      "declarations": 5,
+      "typeOnly": 5
+    },
+    {
+      "source": "src/consultation",
+      "target": "src/history",
+      "declarations": 1,
+      "typeOnly": 0
+    },
+    {
+      "source": "src/consultation",
+      "target": "src/knowledge",
+      "declarations": 1,
+      "typeOnly": 0
+    },
+    {
+      "source": "src/consultation",
+      "target": "src/presentation",
+      "declarations": 3,
+      "typeOnly": 0
+    },
+    {
+      "source": "src/consultation",
+      "target": "src/settings",
+      "declarations": 1,
+      "typeOnly": 0
+    },
+    {
+      "source": "src/history",
+      "target": "src/ontology",
+      "declarations": 1,
+      "typeOnly": 0
+    },
+    {
+      "source": "src/knowledge",
+      "target": "src/contracts",
+      "declarations": 2,
+      "typeOnly": 2
+    },
+    {
+      "source": "src/knowledge",
+      "target": "src/ontology",
+      "declarations": 2,
+      "typeOnly": 0
+    },
+    {
+      "source": "src/knowledge",
+      "target": "src/settings",
+      "declarations": 1,
+      "typeOnly": 0
+    },
+    {
+      "source": "src/ontology",
+      "target": "src/knowledge",
+      "declarations": 3,
+      "typeOnly": 0
+    },
+    {
+      "source": "src/ontology",
+      "target": "src/settings",
+      "declarations": 1,
+      "typeOnly": 0
+    },
+    {
+      "source": "src/presentation",
+      "target": "src/contracts",
+      "declarations": 2,
+      "typeOnly": 2
+    },
+    {
+      "source": "src/presentation",
+      "target": "src/knowledge",
+      "declarations": 2,
+      "typeOnly": 0
+    },
+    {
+      "source": "src/presentation",
+      "target": "src/ontology",
+      "declarations": 1,
+      "typeOnly": 0
+    },
+    {
+      "source": "src/presentation",
+      "target": "src/settings",
+      "declarations": 1,
+      "typeOnly": 0
+    },
+    {
+      "source": "src/recall",
+      "target": "src/contracts",
+      "declarations": 2,
+      "typeOnly": 2
+    },
+    {
+      "source": "src/recall",
+      "target": "src/history",
+      "declarations": 2,
+      "typeOnly": 0
+    },
+    {
+      "source": "src/recall",
+      "target": "src/relevance",
+      "declarations": 1,
+      "typeOnly": 1
+    },
+    {
+      "source": "src/recall",
+      "target": "src/settings",
+      "declarations": 3,
+      "typeOnly": 1
+    },
+    {
+      "source": "src/relevance",
+      "target": "src/contracts",
+      "declarations": 1,
+      "typeOnly": 1
+    },
+    {
+      "source": "src/relevance",
+      "target": "src/settings",
+      "declarations": 2,
+      "typeOnly": 2
+    },
+    {
+      "source": "src/setup",
+      "target": "src/knowledge",
+      "declarations": 2,
+      "typeOnly": 0
+    },
+    {
+      "source": "src/setup",
+      "target": "src/ontology",
+      "declarations": 2,
+      "typeOnly": 0
+    },
+    {
+      "source": "src/setup",
+      "target": "src/settings",
+      "declarations": 5,
+      "typeOnly": 0
+    }
   ],
   "reviewedDynamicImports": [
     {

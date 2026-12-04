@@ -39,15 +39,16 @@ export const CONFIG_FIELD_HELP = {
     label: "OKF knowledge directory",
     requirement: "optional",
     description:
-      "Complete absolute OKF root shared by transcript conclusions " +
-      "and Discussion. No consultation timeout is required. " +
+      "Absolute root for OKF catalogue discovery and validation. " +
+      "The main Agent writes requested files with native Pi tools. " +
       "Blank removes the custom path and selects the default root.",
   },
   ontologyPath: {
     label: "TTL ontology directory",
     requirement: "optional",
     description:
-      "Complete absolute directory for TTL saves, searches and previews. " +
+      "Absolute directory for TTL searches and saved-file previews. " +
+      "File validation accepts explicit paths independently. " +
       "Blank uses knowledgePath/ontologies. With the default knowledge root, " +
       "this is ~/.pi/agent/pi-session-memory/knowledge/ontologies. " +
       "Changing this setting leaves existing files in place.",

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="title description">
   <title id="title">pi-session-memory source architecture</title>
-  <desc id="description">One Pi entry point connects ten source module groups, with 63 tracked TypeScript files including declarations. Each card names its cross-domain dependencies. Selected arrows describe imports between groups. Recall imports relevance types. Consultation dynamically imports history. Knowledge imports ontology names; ontology imports knowledge layout and storage helpers. History imports ontology tool names for indexing policy. Runtime execution requires separate evidence.</desc>
+  <desc id="description">One Pi entry point connects ten source module groups, with 68 tracked TypeScript files including declarations. Each card names its cross-domain dependencies. Selected arrows describe imports between groups. Recall imports relevance types. Consultation imports history statically and dynamically. Knowledge imports ontology names; ontology imports knowledge layout and storage helpers. History imports ontology tool names for indexing policy. The main Pi agent edits OKF and Turtle files with native tools; plugin validators return diagnostics without writing. Legacy output and draft helpers remain outside registered authoring. Static imports do not prove runtime execution.</desc>
   <defs>
     <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#81aa98"/></marker>
     <marker id="type-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#91b7dd"/></marker>
@@ -22,7 +22,7 @@
   </defs>
   <rect width="1200" height="1200" rx="20" fill="#111a1d"/>
   <text x="40" y="42" class="section">IMPLEMENTATION ARCHITECTURE · CODEGRAPH AND SOURCE REVIEW</text>
-  <text x="40" y="78" font-size="27" font-weight="600">10 source module groups. 63 TypeScript files.</text>
+  <text x="40" y="78" font-size="27" font-weight="600">10 source module groups. 68 TypeScript files.</text>
   <text x="40" y="104" class="uses">Counts include tracked .ts and .d.ts files. Selected arrows show source imports between module groups.</text>
 
   <g data-module="extensions/index.ts" data-files="1" data-dependencies="consultation contracts history knowledge ontology presentation recall relevance settings setup">
@@ -53,7 +53,7 @@
     <text x="64" y="322" class="body">Historical agents and private review</text>
     <text x="64" y="352" class="uses">Uses: contracts, knowledge,</text>
     <text x="64" y="373" class="uses">presentation, settings;</text>
-    <text x="64" y="394" class="uses">history via verified dynamic import</text>
+    <text x="64" y="394" class="uses">history via static and dynamic imports</text>
   </g>
   <g data-module="src/recall" data-files="5" data-dependencies="contracts history relevance settings">
     <rect x="430" y="258" width="340" height="154" rx="12" class="card"/>
@@ -77,7 +77,7 @@
     <text x="64" y="556" class="body">Temporary context and final output</text>
     <text x="64" y="586" class="uses">Uses: contracts, knowledge,</text>
     <text x="64" y="607" class="uses">ontology, settings</text>
-    <text x="64" y="634" class="uses">Saved document and UI text</text>
+    <text x="64" y="634" class="uses">Legacy output helpers and UI text</text>
   </g>
   <g data-module="src/relevance" data-files="3" data-dependencies="contracts settings">
     <rect x="430" y="492" width="340" height="154" rx="12" class="card"/>
@@ -86,27 +86,27 @@
     <text x="454" y="586" class="uses">Uses: contracts, settings</text>
     <text x="454" y="616" class="uses">Ollama management requires opt-in</text>
   </g>
-  <g data-module="src/knowledge" data-files="9" data-dependencies="contracts ontology settings">
+  <g data-module="src/knowledge" data-files="11" data-dependencies="contracts ontology settings">
     <rect x="820" y="492" width="340" height="154" rx="12" class="card"/>
-    <text x="844" y="526" class="name mono">knowledge</text><text x="1130" y="524" text-anchor="end" class="count">9 files</text>
-    <text x="844" y="556" class="body">Saved OKF inspection and storage</text>
+    <text x="844" y="526" class="name mono">knowledge</text><text x="1130" y="524" text-anchor="end" class="count">11 files</text>
+    <text x="844" y="556" class="body">OKF metadata and file validation</text>
     <text x="844" y="586" class="uses">Uses: contracts, ontology, settings</text>
-    <text x="844" y="616" class="uses">Catalogue checks and storage helpers</text>
+    <text x="844" y="616" class="uses">Root-scoped checks; legacy storage</text>
   </g>
 
   <text x="40" y="710" class="section">ONTOLOGY TOOLS AND GRAPH SERVICES</text>
-  <g data-module="src/ontology" data-files="15" data-dependencies="knowledge settings">
+  <g data-module="src/ontology" data-files="16" data-dependencies="knowledge settings">
     <rect x="40" y="726" width="1120" height="146" rx="12" class="card"/>
-    <text x="64" y="762" class="name mono">ontology</text><text x="1130" y="760" text-anchor="end" class="count">15 files</text>
-    <text x="64" y="795" class="body">Rules, RDF drafts, SHACL Core validation, browser preview, persistence, and queries</text>
+    <text x="64" y="762" class="name mono">ontology</text><text x="1130" y="760" text-anchor="end" class="count">16 files</text>
+    <text x="64" y="795" class="body">File-based Turtle / SHACL Core validation, saved-file browser preview, and read-only queries</text>
     <text x="64" y="825" class="uses">Uses: knowledge (layout and storage helpers), settings</text>
-    <text x="64" y="849" class="uses">Knowledge imports ontology tool names. Arrows describe shared source dependencies.</text>
+    <text x="64" y="849" class="uses">Main Pi agent edits files with native tools. Legacy draft helpers remain outside registered authoring.</text>
   </g>
 
   <text x="430" y="924" class="section">HISTORY AND SHARED TYPES / CONFIGURATION</text>
-  <g data-module="src/history" data-files="10" data-dependencies="ontology">
+  <g data-module="src/history" data-files="12" data-dependencies="ontology">
     <rect x="40" y="940" width="340" height="130" rx="12" class="foundation"/>
-    <text x="64" y="974" class="name mono">history</text><text x="350" y="972" text-anchor="end" class="count">10 files</text>
+    <text x="64" y="974" class="name mono">history</text><text x="350" y="972" text-anchor="end" class="count">12 files</text>
     <text x="64" y="1004" class="body">SQLite and native Pi transcripts</text>
     <text x="64" y="1034" class="uses">Uses: ontology tool names</text>
     <text x="64" y="1055" class="uses">Parsing, indexing, import, and cleanup</text>

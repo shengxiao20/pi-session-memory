@@ -19,6 +19,21 @@ Use named exports and relative static imports. Formatters only insert supplied
 values. `src/setup/setup.ts` reads the installed `setup.md`; missing resources
 raise errors. Restart Pi after changing installed resources.
 
+## Native authoring specification
+
+`guidance.ts` defines OKF frontmatter, evidence citations, append preservation,
+and index navigation. `ontology.ts` defines file-based authoring and the
+separate Turtle, SHACL, and SDK compatibility boundaries. The main Pi agent uses
+native file tools; plugin validators return diagnostics for correction.
+
+`validate_okf` registration includes the shared authoring guidelines. Catalogue
+context supplies the configured root and managed meeting metadata, including for
+an empty collection. It does not authorize saves or historical retrieval.
+History search and consultation return evidence without publishing files.
+
+Legacy tool identifiers remain for historical indexing. They describe past
+transcripts rather than currently registered authoring tools.
+
 The package includes `prompts/` as internal data. `pi.prompts: []` keeps these
 resources separate from Pi slash-command templates.
 

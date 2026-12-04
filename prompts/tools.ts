@@ -115,8 +115,11 @@ export const TOOL_PROMPTS = {
     description:
       "Validate saved OKF frontmatter, evidence links and navigation " +
       "without changing files. Choose document, directory or catalogue " +
-      "scope. This checks local structure, not claim accuracy.",
+      "scope under the configured knowledge root. Returns path-specific " +
+      "diagnostics for correction with native Pi file tools. This checks " +
+      "local structure, not claim accuracy.",
     promptSnippet: "Check edited OKF files and indexes without changing them.",
+    promptGuidelines: [OKF_OUTPUT_NOTICE],
   },
   [tools.recallMemory]: {
     description:

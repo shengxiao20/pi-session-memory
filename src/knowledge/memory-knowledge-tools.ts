@@ -12,6 +12,7 @@ export function registerMemoryKnowledgeTools(registerTool: ExtensionAPI["registe
     name: TOOL_NAMES.validateOkf, label: "Validate Saved OKF", executionMode: "sequential",
     description: TOOL_PROMPTS[TOOL_NAMES.validateOkf].description,
     promptSnippet: TOOL_PROMPTS[TOOL_NAMES.validateOkf].promptSnippet,
+    promptGuidelines: TOOL_PROMPTS[TOOL_NAMES.validateOkf].promptGuidelines,
     parameters: Type.Object({
       scope: Type.Union([Type.Literal("document"), Type.Literal("directory"), Type.Literal("catalogue")], { description: PARAMETER_HELP.knowledge.validationScope }),
       path: Type.Optional(Type.String({ description: PARAMETER_HELP.knowledge.validationPath })),

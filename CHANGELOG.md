@@ -1,5 +1,44 @@
 # Changelog
 
+## [Unreleased]
+
+### Native OKF and ontology authoring
+
+- Uses prompt specifications and Pi's native `read`, `write`, `edit`, and
+  `bash` tools for file changes, including authorized moves and reorganization.
+  Validation returns diagnostics for the main agent to correct; it writes no
+  files and provides no multi-file rollback.
+- Removes registered `inspect_memory_knowledge`, `read_memory_knowledge`,
+  `write_okf`, and `finish_memory_recall` tools. Existing files stay in place.
+- Changes `finish_session_consultation` to accept only `consultation_id`, return
+  answers and supporting evidence, and release participants without saving OKF.
+- Replaces stateful ontology drafting, rule approval, save, and discard tools
+  with path-based `validate_ontology`. Each data file accepts a SHACL path or
+  `null` for syntax-only validation. Read-only search and saved-file preview
+  continue to use the configured ontology directory.
+- Adds `validate_okf` for document, directory, or catalogue checks within the
+  configured knowledge root. It checks frontmatter, linked evidence, citations,
+  and navigation rather than factual accuracy.
+- Injects all managed meeting frontmatter and paths into each main-model
+  request. Empty collections still expose their root without creating storage.
+  Catalogue messages stay outside canonical session storage and SQLite.
+- Documents the different persistence boundaries: history tool results remain
+  temporary, while native file operations follow normal Pi session storage.
+- Updates README, setup guidance, tool descriptions, and website architecture
+  explanations. Reload or restart Pi to activate changed tools and prompts.
+
+### E2E evaluation reporting
+
+- Captures SDK model usage per scenario step for the main agent, consultation
+  participants, and Judge. Tool executions are separate from model requests.
+- Persists per-request usage and price estimates, including pending or failed
+  requests, and displays step, run, and report-wide totals in HTML.
+- Uses SDK `totalTokens` for totals and keeps token categories separate. Costs
+  use the editable price table, with USD and CNY totals kept separate and
+  unavailable usage or prices identified explicitly. Actual bills can differ.
+- Updates scenario expectations for native file authoring and validation.
+  Evaluation commands are documented in `evaluation/e2e/README.md`.
+
 ## [2.0.14]
 
 ### Ontology search
