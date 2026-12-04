@@ -1,3 +1,5 @@
+// Assemble the offline HTML report from validated run data and escaped evidence.
+// The template owns presentation; this module supplies its rendered sections.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadReportRun, type ReportRule, type ReportScenario, type ReportStatus, type ReportStep } from "./report-data.ts";

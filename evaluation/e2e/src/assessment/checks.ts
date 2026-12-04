@@ -1,7 +1,9 @@
+// Grade deterministic requirements from completed executions and saved files.
+// Shared evidence contracts connect observation, model grading, and reports.
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { parse } from "yaml";
-import { isAppend, isHistorical, type ScenarioStep } from "./scenario.ts";
+import { isAppend, isHistorical, type ScenarioStep } from "../scenarios/scenario.ts";
 import { checkHistorical, historyCheckIds, type HistoryRuntimeEvidence } from "./history-checks.ts";
 
 export interface ToolTrace {

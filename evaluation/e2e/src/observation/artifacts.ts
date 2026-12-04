@@ -1,8 +1,10 @@
+// Capture executions and persisted knowledge without changing Agent results.
+// Snapshots preserve earlier file contents for later checks and offline reports.
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { listMeetingLocations } from "../../../src/knowledge/catalogue/knowledge-layout.ts";
-import { readFrontmatter, type KnowledgeSnapshot, type SavedArtifact, type ToolTrace } from "./checks.ts";
+import { listMeetingLocations } from "../../../../src/knowledge/catalogue/knowledge-layout.ts";
+import { readFrontmatter, type KnowledgeSnapshot, type SavedArtifact, type ToolTrace } from "../assessment/checks.ts";
 
 /** Keep observed executions readable even when the worker is interrupted. */
 export function writeStepTraces(output: string, stepId: string, traces: readonly ToolTrace[]): void {

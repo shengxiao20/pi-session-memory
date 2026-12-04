@@ -1,11 +1,13 @@
+// Load retained run files and validate them before building the report model.
+// Reports stay offline and use captured checks, evidence, and usage estimates.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { expectedCheckIds, parseJudge, type Check, type JudgeCriterion, type SavedArtifact, type StorageState, type ToolTrace } from "../checks.ts";
-import type { Scenario, ScenarioStep } from "../scenario.ts";
-import type { ConversationTurn } from "../steps.ts";
-import type { ConsultationObservation } from "../consultation-observer.ts";
-import { readStepMetrics, type StepMetrics } from "../metrics.ts";
+import { expectedCheckIds, parseJudge, type Check, type JudgeCriterion, type SavedArtifact, type StorageState, type ToolTrace } from "../assessment/checks.ts";
+import type { Scenario, ScenarioStep } from "../scenarios/scenario.ts";
+import type { ConversationTurn } from "../execution/steps.ts";
+import type { ConsultationObservation } from "../observation/consultation-observer.ts";
+import { readStepMetrics, type StepMetrics } from "../observation/metrics.ts";
 
 export type ReportStatus = "PASS" | "FAIL" | "ERROR" | "PENDING";
 export interface ReportRule { id: string; rule: string; status: ReportStatus; evidence: string; }

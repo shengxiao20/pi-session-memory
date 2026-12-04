@@ -1,6 +1,8 @@
+// Run ordered prompts in one session and freeze each completed exchange.
+// Yielding gives the worker a grading boundary before the next prompt starts.
 import assert from "node:assert/strict";
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
-import type { ScenarioStep } from "./scenario.ts";
+import type { ScenarioStep } from "../scenarios/scenario.ts";
 
 export interface ConversationTurn { stepId: string; question: string; answer: string; }
 export interface StepExecution {

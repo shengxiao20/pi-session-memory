@@ -1,4 +1,6 @@
-import { scenarios } from "../config/scenarios.ts";
+// Define scenario contracts and reject inconsistent routes before execution.
+// config/ supplies concrete scenarios; this module resolves and validates them.
+import { scenarios } from "../../config/scenarios.ts";
 
 export interface ScenarioStep {
   id: string;
@@ -56,6 +58,7 @@ export function validateScenario(scenario: Scenario): void {
   for (const fixture of scenario.fixtures) {
     if (!scenario.steps.some(step => step.id === fixture.beforeStep) || !fixture.turns.length || !Number.isFinite(Date.parse(fixture.timestamp))) throw new Error("Invalid history preparation boundary");
   }
+  // Track declared saves so append and reuse steps have an earlier document.
   let existingDocument = false;
   for (const [index, step] of scenario.steps.entries()) {
     if (!/^[a-z0-9-]+$/.test(step.id) || !step.prompt.trim()) throw new Error("Invalid step ID or prompt");

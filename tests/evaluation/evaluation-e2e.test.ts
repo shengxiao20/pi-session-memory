@@ -6,7 +6,7 @@ import { loadReportScenario } from "../../evaluation/e2e/src/report/report-data.
 import { renderHtmlReport } from "../../evaluation/e2e/src/report/report.ts";
 import { checkEvidence, judgeEvidence } from "../../evaluation/e2e/src/report/report-evidence.ts";
 import { compareKnowledge, diffText } from "../../evaluation/e2e/src/report/report-diff.ts";
-import { checkStep, expectedCheckIds, parseJudge, scenarioVerdict, stepVerdict, type ToolTrace } from "../../evaluation/e2e/src/checks.ts";
+import { checkStep, expectedCheckIds, parseJudge, scenarioVerdict, stepVerdict, type ToolTrace } from "../../evaluation/e2e/src/assessment/checks.ts";
 import { currentContextSave } from "../../evaluation/e2e/config/scenarios.ts";
 import { normalWorkflow } from "../../evaluation/e2e/config/history-workflows.ts";
 

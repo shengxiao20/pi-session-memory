@@ -1,6 +1,8 @@
+// Record Agent, participant, and Judge usage at request completion boundaries.
+// Persist request-time cost estimates so offline reports keep the same prices.
 import assert from "node:assert/strict";
 import type { AgentSession, ModelRuntime } from "@earendil-works/pi-coding-agent";
-import { createCostEstimator, type CostEstimate, type PricingCurrency } from "../../../src/history/model-pricing.ts";
+import { createCostEstimator, type CostEstimate, type PricingCurrency } from "../../../../src/history/model-pricing.ts";
 
 type AssistantMessage = Extract<AgentSession["messages"][number], { role: "assistant" }>;
 type Provider = NonNullable<ReturnType<ModelRuntime["getProvider"]>>;

@@ -1,4 +1,5 @@
-import { summarizeUsage, type StepMetrics, type UsageRequest, type UsageRole, type UsageTotals } from "../metrics.ts";
+// Render saved usage for each role, keeping currencies and partial data separate.
+import { summarizeUsage, type StepMetrics, type UsageRequest, type UsageRole, type UsageTotals } from "../observation/metrics.ts";
 import { escapeHtml } from "./report-html.ts";
 
 const roles: { role: UsageRole; label: string }[] = [

@@ -6,9 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { mock } from "node:test";
-import { expectedCheckIds } from "../../evaluation/e2e/src/checks.ts";
-import { runEvaluation, type RunOptions } from "../../evaluation/e2e/src/runner.ts";
-import { getScenario } from "../../evaluation/e2e/src/scenario.ts";
+import { expectedCheckIds } from "../../evaluation/e2e/src/assessment/checks.ts";
+import { runEvaluation, type RunOptions } from "../../evaluation/e2e/src/execution/runner.ts";
+import { getScenario } from "../../evaluation/e2e/src/scenarios/scenario.ts";
 import { loadReportRun } from "../../evaluation/e2e/src/report/report-data.ts";
 
 const root = mkdtempSync(join(tmpdir(), "pi-e2e-cli-"));

@@ -1,8 +1,10 @@
+// Check history-specific evidence, participant lifecycle, and append continuity.
+// Claims alone cannot satisfy these checks; captured runtime evidence is used.
 import { join, dirname } from "node:path";
 import { readFrontmatter, type CheckAdder, type SavedArtifact, type StorageState, type ToolTrace } from "./checks.ts";
-import type { ScenarioStep } from "./scenario.ts";
-import type { ConsultationObservation } from "./consultation-observer.ts";
-import type { inspectHistoryFiles } from "./fixtures.ts";
+import type { ScenarioStep } from "../scenarios/scenario.ts";
+import type { ConsultationObservation } from "../observation/consultation-observer.ts";
+import type { inspectHistoryFiles } from "../scenarios/fixtures.ts";
 
 export interface HistoryRuntimeEvidence {
   historyFiles: ReturnType<typeof inspectHistoryFiles>;

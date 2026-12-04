@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import type { ToolTrace } from "../../evaluation/e2e/src/checks.ts";
-import type { ScenarioStep } from "../../evaluation/e2e/src/scenario.ts";
+import type { ToolTrace } from "../../evaluation/e2e/src/assessment/checks.ts";
+import type { ScenarioStep } from "../../evaluation/e2e/src/scenarios/scenario.ts";
 import { writeMeetingMinutes } from "../../src/knowledge/meetings/meeting-minutes.ts";
 
 const root = mkdtempSync(join(tmpdir(), "pi-e2e-history-"));
@@ -18,17 +18,17 @@ const knowledgeRoot = join(root, "normal-knowledge");
 const configure = (mode: "normal" | "discussion", knowledgePath: string) => writeFileSync(configPath, JSON.stringify({ recallMode: mode, recallLimit: 20, jevEnable: false, knowledgePath, ...(mode === "discussion" ? { consultation: { timeoutMs: 10000 } } : {}) }));
 configure("normal", knowledgeRoot);
 const { normalWorkflow, discussionWorkflow } = await import("../../evaluation/e2e/config/history-workflows.ts");
-const { validateScenario } = await import("../../evaluation/e2e/src/scenario.ts");
-const { prepareScenario, prepareStepHistories, inspectHistoryFiles } = await import("../../evaluation/e2e/src/fixtures.ts");
-const { checkStep, readFrontmatter } = await import("../../evaluation/e2e/src/checks.ts");
-const { readSavedArtifact, snapshotKnowledge } = await import("../../evaluation/e2e/src/artifacts.ts");
-const { buildJudgeInput } = await import("../../evaluation/e2e/src/judge.ts");
+const { validateScenario } = await import("../../evaluation/e2e/src/scenarios/scenario.ts");
+const { prepareScenario, prepareStepHistories, inspectHistoryFiles } = await import("../../evaluation/e2e/src/scenarios/fixtures.ts");
+const { checkStep, readFrontmatter } = await import("../../evaluation/e2e/src/assessment/checks.ts");
+const { readSavedArtifact, snapshotKnowledge } = await import("../../evaluation/e2e/src/observation/artifacts.ts");
+const { buildJudgeInput } = await import("../../evaluation/e2e/src/assessment/judge.ts");
 const { recallTurns } = await import("../../src/recall/retriever.ts");
 const { getDb, getHistoryStats } = await import("../../src/history/storage/db.ts");
 const { writeTranscriptMinutes } = await import("../../src/knowledge/meetings/meeting-minutes.ts");
 const { inspectMemoryKnowledge, readMemoryKnowledge } = await import("../../src/knowledge/memory-knowledge.ts");
 const { validateOkf } = await import("../../src/knowledge/okf/okf-validation.ts");
-const { ConsultationObserver } = await import("../../evaluation/e2e/src/consultation-observer.ts");
+const { ConsultationObserver } = await import("../../evaluation/e2e/src/observation/consultation-observer.ts");
 const { loadReportScenario } = await import("../../evaluation/e2e/src/report/report-data.ts");
 const { checkEvidence, judgeEvidence } = await import("../../evaluation/e2e/src/report/report-evidence.ts");
 
@@ -163,7 +163,7 @@ try {
   // Required: real in-memory participants and follow-ups retain step-local
   // usage without counting their copied history. Executes the production
   // factory through the e2e observer; only model transport is mocked.
-  const { MetricsCollector, summarizeUsage } = await import("../../evaluation/e2e/src/metrics.ts");
+  const { MetricsCollector, summarizeUsage } = await import("../../evaluation/e2e/src/observation/metrics.ts");
   const metrics = new MetricsCollector(() => {});
   metrics.beginStep("review");
   const observer = new ConsultationObserver(selectedHistories, () => {}, metrics);

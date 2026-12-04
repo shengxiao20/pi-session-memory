@@ -1,7 +1,9 @@
+// Observe real historical participants, their requests, and their release.
+// Only participant confirmation is preset; answers use the production factory.
 import assert from "node:assert/strict";
-import { createHistoricalAgent, type HistoricalAgentFactory } from "../../../src/consultation/consultation-agent.ts";
-import { ConsultationRuntime } from "../../../src/consultation/consultation-runtime.ts";
-import type { PreparedHistory } from "./fixtures.ts";
+import { createHistoricalAgent, type HistoricalAgentFactory } from "../../../../src/consultation/consultation-agent.ts";
+import { ConsultationRuntime } from "../../../../src/consultation/consultation-runtime.ts";
+import type { PreparedHistory } from "../scenarios/fixtures.ts";
 import type { MetricsCollector } from "./metrics.ts";
 
 export interface ConsultationObservation {

@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Type } from "typebox";
 import { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager, type AgentSession } from "@earendil-works/pi-coding-agent";
-import { MetricsCollector, observeSessionMetrics, readStepMetrics, summarizeUsage, type StepMetrics } from "../../evaluation/e2e/src/metrics.ts";
-import { executeSteps } from "../../evaluation/e2e/src/steps.ts";
-import { judgeStep } from "../../evaluation/e2e/src/judge.ts";
+import { MetricsCollector, observeSessionMetrics, readStepMetrics, summarizeUsage, type StepMetrics } from "../../evaluation/e2e/src/observation/metrics.ts";
+import { executeSteps } from "../../evaluation/e2e/src/execution/steps.ts";
+import { judgeStep } from "../../evaluation/e2e/src/assessment/judge.ts";
 import { currentContextSave } from "../../evaluation/e2e/config/scenarios.ts";
 import { loadReportScenario } from "../../evaluation/e2e/src/report/report-data.ts";
 

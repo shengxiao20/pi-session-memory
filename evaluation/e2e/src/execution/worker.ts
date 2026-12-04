@@ -1,19 +1,21 @@
+// Execute one scenario with the real extension in the parent's private HOME.
+// Each step is captured and graded before the same session receives its next prompt.
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager, type AgentSession, type AgentSessionEvent } from "@earendil-works/pi-coding-agent";
-import { registerMemoryExtension } from "../../../extensions/index.ts";
-import { getDb } from "../../../src/history/storage/db.ts";
-import { checkStep, scenarioVerdict, stepVerdict, type KnowledgeSnapshot, type SavedArtifact, type ToolTrace } from "./checks.ts";
-import { readSavedArtifact, snapshotKnowledge, writeStepTraces } from "./artifacts.ts";
+import { registerMemoryExtension } from "../../../../extensions/index.ts";
+import { getDb } from "../../../../src/history/storage/db.ts";
+import { checkStep, scenarioVerdict, stepVerdict, type KnowledgeSnapshot, type SavedArtifact, type ToolTrace } from "../assessment/checks.ts";
+import { readSavedArtifact, snapshotKnowledge, writeStepTraces } from "../observation/artifacts.ts";
 import { executeSteps } from "./steps.ts";
-import { inspectHistoryFiles, prepareScenario, prepareStepHistories, type PreparedHistory } from "./fixtures.ts";
-import { ConsultationObserver } from "./consultation-observer.ts";
-import { judgeStep } from "./judge.ts";
-import { getScenario, resultTool, type ScenarioStep } from "./scenario.ts";
-import type { RunOptions } from "./cli.ts";
-import { MetricsCollector, observeSessionMetrics } from "./metrics.ts";
+import { inspectHistoryFiles, prepareScenario, prepareStepHistories, type PreparedHistory } from "../scenarios/fixtures.ts";
+import { ConsultationObserver } from "../observation/consultation-observer.ts";
+import { judgeStep } from "../assessment/judge.ts";
+import { getScenario, resultTool, type ScenarioStep } from "../scenarios/scenario.ts";
+import type { RunOptions } from "./options.ts";
+import { MetricsCollector, observeSessionMetrics } from "../observation/metrics.ts";
 
 function saveJson(path: string, value: unknown): void { writeFileSync(path, JSON.stringify(value, null, 2)); }
 
@@ -89,6 +91,7 @@ async function run(options: RunOptions): Promise<void> {
       }
     });
     await session.bindExtensions({ mode: "rpc", onError: error => { extensionErrors.push({ stepId: activeStep?.id, error }); } });
+    // Stage only this step's histories after freezing its initial knowledge state.
     for await (const execution of executeSteps(session, scenario.steps, step => {
       observer.reset();
       activeStep = step;
@@ -104,6 +107,7 @@ async function run(options: RunOptions): Promise<void> {
       const { step, answer, dialogue, continuity } = execution;
       const stepDir = join(output, "steps", step.id);
       assert(before, "Step requires a before snapshot");
+      // Freeze evidence before grading; later steps can change shared files.
       const localTraces = structuredClone(traces.filter(trace => trace.stepId === step.id));
       writeFileSync(join(stepDir, "answer.md"), answer);
       saveJson(join(stepDir, "dialogue.json"), dialogue);
@@ -120,6 +124,7 @@ async function run(options: RunOptions): Promise<void> {
       const errors = extensionErrors.filter(error => error.stepId === undefined || error.stepId === step.id);
       checks.push({ id: "extension-errors", passed: errors.length === 0, evidence: JSON.stringify(errors) });
       saveJson(join(stepDir, "checks.json"), checks);
+      // Deterministic checks and model criteria both contribute to the verdict.
       const verdict = await judgeStep(runtime, judge, step, { fixtures: scenario.fixtures, consultation, executions: localTraces, dialogue, priorArtifact, savedArtifact: artifact, storage, finalAnswer: answer }, stepDir, timeoutMs, metrics);
       saveJson(join(stepDir, "judge.json"), verdict);
       metrics.completeStep();
@@ -142,6 +147,7 @@ async function run(options: RunOptions): Promise<void> {
     saveJson(join(output, "summary.json"), { ...identity, status: "ERROR", durationMs: Date.now() - start, errorStep: activeStep?.id, error: error instanceof Error ? error.stack : String(error) });
     process.exitCode = 1;
   } finally {
+    // Release participants before disposing the main session and database.
     try { await observer.runtime.close(); }
     finally { session?.dispose(); getDb().close(); }
   }

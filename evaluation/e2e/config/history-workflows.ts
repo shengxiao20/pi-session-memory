@@ -1,4 +1,4 @@
-import type { HistoryFixture, Scenario, ScenarioStep } from "../src/scenario.ts";
+import type { HistoryFixture, Scenario, ScenarioStep } from "../src/scenarios/scenario.ts";
 
 const fixtures: readonly HistoryFixture[] = [{
   id: "proposal", cwdName: "atlas-planning", timestamp: "2026-01-05T10:00:00Z", beforeStep: "review",

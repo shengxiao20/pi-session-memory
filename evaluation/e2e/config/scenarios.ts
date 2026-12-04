@@ -1,4 +1,4 @@
-import type { Scenario } from "../src/scenario.ts";
+import type { Scenario } from "../src/scenarios/scenario.ts";
 
 import { normalWorkflow, discussionWorkflow } from "./history-workflows.ts";
 

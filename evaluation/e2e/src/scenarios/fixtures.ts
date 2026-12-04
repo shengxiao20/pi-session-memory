@@ -1,9 +1,11 @@
+// Prepare synthetic conversations through native Pi persistence and indexing.
+// Later revisions enter the sandbox only when their declared step starts.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
-import { backfillAll } from "../../../src/history/import/backfill.ts";
-import { getSession } from "../../../src/history/storage/db.ts";
+import { backfillAll } from "../../../../src/history/import/backfill.ts";
+import { getSession } from "../../../../src/history/storage/db.ts";
 import type { Scenario } from "./scenario.ts";
 
 export interface PreparedHistory { fixtureId: string; sessionId: string; source: string; original: string; turnIds: string[]; }
