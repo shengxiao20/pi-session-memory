@@ -11,11 +11,5 @@ evaluation/**/data/
 evaluation/**/runs/
 evaluation/**/.env
 
-# private ontology evaluation
-evaluation/e2e/config/ontology-search.ts
-evaluation/e2e/config/register-ontology.ts
-evaluation/e2e/fixtures/ontologies/
-tests/evaluation-e2e-ontology.test.ts
-
 # local config
 codegraph.json

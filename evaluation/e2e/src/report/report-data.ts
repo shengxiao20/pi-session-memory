@@ -47,8 +47,6 @@ const rules = {
   "executions-completed": "Every tool call completes with a successful execution result.",
   "conversation-continuity": "The same Pi session retains the exact evaluated questions and final answers through this step.",
   "knowledge-unchanged": "Knowledge documents, evidence, and directory indexes remain byte-for-byte unchanged before save authorization.",
-  "ontology-query-evidence": "A completed ontology query returns nonempty model-visible evidence from the declared local file, beyond catalogue or entity discovery.",
-  "ontology-source-citation": "The answer cites the declared file source returned by the completed evidence query.",
   "tool-order": "Required tools run in the specified order. Each tool completes before the next tool starts.",
   "inspect-root-first": "The first knowledge inspection starts at the bundle root.",
   "native-read": "The Agent reads the selected document through a native Pi file tool.",
@@ -89,7 +87,6 @@ function ruleDescription(id: string, definition: StepDefinition): string {
   const rule = rules[id as keyof typeof rules];
   if (id === "persisted-okf" && definition.expectations.route === "context") return "The OKF file and its current-context evidence document are persisted.";
   if (id === "persisted-okf" && definition.expectations.route === "append") return "The updated OKF file, original evidence, and new evidence document are persisted.";
-  if (id === "knowledge-unchanged" && definition.expectations.route === "ontology") return "Reading local ontologies leaves all ontology files, knowledge documents, evidence, and directory indexes byte-for-byte unchanged.";
   if (id === "knowledge-unchanged" && definition.expectations.route === "knowledge") return "Reading saved knowledge leaves all documents, evidence, and directory indexes byte-for-byte unchanged.";
   if (id === "both-fixtures-retrieved" && definition.expectations.operation) return "The evidence includes every historical session available at this step, including the new revision during append.";
   if (id === "persisted-okf" && definition.expectations.route === "knowledge") return "The returned OKF and all its evidence documents match real saved files.";

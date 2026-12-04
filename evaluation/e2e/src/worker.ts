@@ -10,7 +10,6 @@ import { readSavedArtifact, snapshotKnowledge, writeStepTraces } from "./artifac
 import { executeSteps } from "./steps.ts";
 import { inspectHistoryFiles, prepareScenario, prepareStepHistories, type PreparedHistory } from "./fixtures.ts";
 import { ConsultationObserver } from "./consultation-observer.ts";
-import { prepareOntologyFixtures } from "./ontology-fixtures.ts";
 import { judgeStep } from "./judge.ts";
 import { getScenario, resultTool, type ScenarioStep } from "./scenario.ts";
 import type { RunOptions } from "./cli.ts";
@@ -45,7 +44,6 @@ async function run(options: RunOptions): Promise<void> {
     saveJson(join(output, "steps", activeStep.id, "consultation.json"), value);
   }, metrics);
   try {
-    if (scenario.ontologyFiles) prepareOntologyFixtures(scenario.ontologyFiles, join(knowledgeRoot, "ontologies"));
     fixtures.push(...prepareScenario(scenario, home));
     const runtime = await ModelRuntime.create({ authPath: join(agentDir, "auth.json"), modelsPath: join(agentDir, "models.json"), modelsStorePath: join(home, "models-store.json"), refreshOnCreate: false });
     if (runtime.getError()) throw new Error(runtime.getError());
