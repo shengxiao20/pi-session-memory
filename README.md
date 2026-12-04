@@ -4,6 +4,10 @@ Recover compacted session details, search Pi history with SQLite, compare histor
 
 [Project website](https://shengxiao20.github.io/pi-session-memory/) · [npm](https://www.npmjs.com/package/pi-session-memory) · [CHANGELOG.md](CHANGELOG.md)
 
+[![npm download history](.github/assets/npm-download-history.svg)](https://www.npmjs.com/package/pi-session-memory)
+
+The [download-history workflow](.github/workflows/download-history.yml) updates this chart daily. You can also run it manually from GitHub Actions.
+
 ## Core features
 
 - **Recover remembered details.** Search and read compacted messages on the active Pi session branch, including stored tool arguments and results.
