@@ -8,6 +8,8 @@ export interface ScenarioStep {
   expectations: {
     route: "transcript" | "consultation" | "knowledge" | "context" | "append" | "conversation";
     operation?: "create" | "append" | "reuse";
+    finalOutput?: "saved-path" | "exact-document";
+    executionPolicy?: "completed" | "zero-errors";
     followUpFixture?: string;
     primaryEntity: string;
     requiredTools: readonly string[];
@@ -59,7 +61,10 @@ export function validateScenario(scenario: Scenario): void {
   for (const [index, step] of scenario.steps.entries()) {
     if (!/^[a-z0-9-]+$/.test(step.id) || !step.prompt.trim()) throw new Error("Invalid step ID or prompt");
     if (!step.expectations.primaryEntity || !step.prompt.includes(step.expectations.primaryEntity)) throw new Error("Primary entity must occur verbatim in the prompt");
-    const { route, operation } = step.expectations;
+    const { route, operation, finalOutput, executionPolicy } = step.expectations;
+    if (finalOutput !== undefined && !["saved-path", "exact-document"].includes(finalOutput)) throw new Error("Invalid final output contract");
+    if (executionPolicy !== undefined && !["completed", "zero-errors"].includes(executionPolicy)) throw new Error("Invalid execution policy");
+    if (finalOutput === "saved-path" && ["knowledge", "conversation"].includes(route)) throw new Error("Saved-path output requires a save operation");
     if ((route === "knowledge") !== (operation === "reuse") || (operation === "create" && !isHistorical(step) && route !== "context") || (operation === "append" && !isHistorical(step) && route !== "append")) throw new Error("Operation conflicts with the evidence route");
     const available = scenario.fixtures.filter(fixture => scenario.steps.findIndex(item => item.id === fixture.beforeStep) <= index);
     if (isHistorical(step) && available.length < 2) throw new Error("History review requires two historical fixtures");

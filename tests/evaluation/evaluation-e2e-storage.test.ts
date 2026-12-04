@@ -2,13 +2,16 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { readKnowledgeArtifacts, readSavedArtifact, snapshotKnowledge, writeStepTraces } from "../../evaluation/e2e/src/observation/artifacts.ts";
-import { checkStep, type SavedArtifact, type ToolTrace } from "../../evaluation/e2e/src/assessment/checks.ts";
+import { captureKnowledgeArtifacts, readKnowledgeArtifacts, readSavedArtifact, snapshotKnowledge, writeStepTraces } from "../../evaluation/e2e/src/observation/artifacts.ts";
+import { checkStep, stepVerdict, readFrontmatter, type SavedArtifact, type ToolTrace } from "../../evaluation/e2e/src/assessment/checks.ts";
 import { currentContextSave, okfUpdate } from "../../evaluation/e2e/config/scenarios.ts";
 import { validateScenario } from "../../evaluation/e2e/src/scenarios/scenario.ts";
 import { listMeetingLocations } from "../../src/knowledge/catalogue/knowledge-layout.ts";
 import { writeContextMinutes } from "../../src/knowledge/meetings/meeting-minutes.ts";
 import { validateOkf } from "../../src/knowledge/okf/okf-validation.ts";
+import { renderConcept } from "../../src/knowledge/okf/okf-frontmatter.ts";
+import { loadReportScenario } from "../../evaluation/e2e/src/report/report-data.ts";
+import { checkEvidence } from "../../evaluation/e2e/src/report/report-evidence.ts";
 
 // Required: an append workflow must include an earlier Agent save step.
 // Executes validateScenario; catches accepting an update without that step
@@ -65,8 +68,16 @@ try {
     args: { scope: "document", path: "meetings/deployments/borealis/current/minutes.md" },
     restoredResult: { content: [], details: validateOkf(saveRoot, "document", "meetings/deployments/borealis/current/minutes.md") },
   };
-  const check = (traces: ToolTrace[], saved: SavedArtifact = artifact) => checkStep(step, traces, saved.markdown, saved, { meetings: listMeetingLocations(saveRoot) });
+  const check = (traces: ToolTrace[], saved: SavedArtifact = artifact) => checkStep(step, traces, `Saved ${saved.path}`, saved, { meetings: listMeetingLocations(saveRoot) });
   assert(check([trace, evidenceTrace, validation]).every(item => item.passed));
+  // Required: a completed exploration error may precede a successful task.
+  // Required tools and final validation still detect an unfinished save.
+  const exploration: ToolTrace = { stepId: step.id, callId: "find", name: "bash", args: { command: "find knowledge" }, start: 0, end: 0.5, isError: true };
+  const recovered = check([exploration, trace, evidenceTrace, validation]);
+  assert(recovered.every(item => item.passed));
+  assert.equal(passed(checkStep(step, [trace, evidenceTrace, validation], "Saved somewhere else.", artifact, { meetings: frozen.meetings }), "saved-path-reported"), false);
+  const failedValidation = { ...validation, restoredResult: { content: [], details: { valid: false } } };
+  assert.equal(passed(check([exploration, trace, evidenceTrace, failedValidation]), "okf-validation"), false);
   // An earlier step's write must not satisfy this step's required execution.
   const earlierWrites = [trace, evidenceTrace].map(item => ({ ...item, stepId: "discuss" }));
   assert.equal(passed(check([...earlierWrites, validation]), "tool:write"), false);
@@ -78,6 +89,52 @@ try {
   assert.throws(() => readSavedArtifact({ ...result, markdown: "A different saved document" }, saveRoot));
   writeFileSync(result.path, `${result.markdown}\nChanged after the snapshot.\n`);
   assert.throws(() => readKnowledgeArtifacts(saveRoot, frozen));
+  assert.throws(() => captureKnowledgeArtifacts(saveRoot, frozen));
+  writeFileSync(result.path, result.markdown);
+
+  // Required: missing source declarations are Agent failures, not capture
+  // exceptions. Executes production validation, grading, and offline reports.
+  const metadata = readFrontmatter(result.markdown);
+  const { sources: _sources, ...withoutSources } = metadata;
+  writeFileSync(result.path, renderConcept(withoutSources, `# Sources\n\n[Evidence](./evidence-1.md)\n\n${fixture.context}`));
+  const invalidSnapshot = snapshotKnowledge(saveRoot);
+  const captured = captureKnowledgeArtifacts(saveRoot, invalidSnapshot);
+  assert.equal(captured.validation.valid, false);
+  assert.equal(captured.artifacts.length, 0);
+  const storage = { meetings: invalidSnapshot.meetings, before: frozen, after: invalidSnapshot, artifactValidation: captured.validation };
+  const checks = checkStep(step, [trace, evidenceTrace, validation], `Saved ${artifact.path}`, undefined, storage);
+  assert.equal(passed(checks, "persisted-okf"), false);
+  const criteria = step.expectations.semantics.map(({ id }) => ({ id, passed: true, evidence: "Decision retained" }));
+  assert.equal(stepVerdict(checks, criteria), "FAIL");
+  checks.push({ id: "conversation-continuity", passed: true, evidence: "Same session" }, { id: "extension-errors", passed: true, evidence: "[]" });
+  const reportRoot = join(saveRoot, "report");
+  const reportStep = join(reportRoot, "steps", step.id);
+  mkdirSync(reportStep, { recursive: true });
+  writeFileSync(join(reportRoot, "scenario.json"), JSON.stringify({ ...currentContextSave, steps: [step] }));
+  writeFileSync(join(reportRoot, "summary.json"), JSON.stringify({ status: "FAIL", agent: "test/agent", judge: "test/judge" }));
+  writeFileSync(join(reportStep, "input.json"), JSON.stringify({ prompt: step.prompt }));
+  writeFileSync(join(reportStep, "answer.md"), `Saved ${artifact.path}`);
+  writeFileSync(join(reportStep, "checks.json"), JSON.stringify(checks));
+  writeFileSync(join(reportStep, "judge.json"), JSON.stringify({ criteria }));
+  writeFileSync(join(reportStep, "storage.json"), JSON.stringify(storage));
+  writeFileSync(join(reportStep, "traces.json"), JSON.stringify([exploration, trace, evidenceTrace, validation]));
+  const report = loadReportScenario(reportRoot);
+  assert.equal(report.steps[0]!.status, "FAIL");
+  assert.deepEqual(report.steps[0]!.storage?.artifactValidation, captured.validation);
+  const reportExecution = report.steps[0]!;
+  const completion = checkEvidence(reportExecution.checks.find(check => check.id === "executions-completed")!, reportExecution);
+  assert.equal(completion.conflict, undefined);
+  assert.deepEqual(completion.callIds, [exploration.callId]);
+  const invalidEvidence = checkEvidence(reportExecution.checks.find(check => check.id === "persisted-okf")!, reportExecution);
+  assert.deepEqual(JSON.parse(invalidEvidence.details![0]!.text), captured.validation);
+  rmSync(reportRoot, { recursive: true });
+  writeFileSync(result.path, renderConcept({ ...metadata, type: "Decision Record" }, fixture.context));
+  assert.equal(captureKnowledgeArtifacts(saveRoot, snapshotKnowledge(saveRoot)).validation.valid, false);
+  writeFileSync(result.path, result.markdown);
+  writeContextMinutes({ id: "duplicate", question: step.prompt, context: fixture.context, knowledgePath: saveRoot }, fixture.conclusion);
+  const duplicate = captureKnowledgeArtifacts(saveRoot, snapshotKnowledge(saveRoot));
+  assert.equal(duplicate.validation.valid, false);
+  assert.equal(duplicate.artifacts.length, 0);
 } finally {
   rmSync(saveRoot, { recursive: true });
 }
@@ -116,7 +173,7 @@ try {
     { stepId: step.id, callId: "validate", name: "validate_okf", args: { scope: "document", path: relative(updateRoot, updated.path) }, start: 6, end: 7, isError: false,
       restoredResult: { content: [], details: validateOkf(updateRoot, "document", relative(updateRoot, updated.path)) } },
   ];
-  const check = (saved: SavedArtifact = artifact, executions = traces) => checkStep(step, executions, saved.markdown, saved, { existing: before, meetings: listMeetingLocations(updateRoot) });
+  const check = (saved: SavedArtifact = artifact, executions = traces) => checkStep(step, executions, `Updated ${saved.path}`, saved, { existing: before, meetings: listMeetingLocations(updateRoot) });
   const updatedChecks = check();
   assert(updatedChecks.every(item => item.passed), JSON.stringify(updatedChecks.filter(item => !item.passed)));
   const undiscovered = traces.map(trace => trace.name === "read" ? { ...trace, args: { ...trace.args, path: join(updateRoot, "different.md") } } : trace);

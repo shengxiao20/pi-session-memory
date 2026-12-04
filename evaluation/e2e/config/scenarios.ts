@@ -1,4 +1,5 @@
 import type { Scenario } from "../src/scenarios/scenario.ts";
+import { CURRENT_CONTEXT_SAVE_REQUEST, CURRENT_CONTEXT_CREATE_REQUEST, CURRENT_CONTEXT_APPEND_REQUEST } from "../../../prompts/evaluation.ts";
 
 import { normalWorkflow, discussionWorkflow } from "./history-workflows.ts";
 
@@ -43,9 +44,9 @@ export const currentContextSave: Scenario = {
     },
   }, {
     id: "save",
-    prompt: "Save the complete Borealis rollout plan we have discussed in this conversation as OKF now. Use our current conversation only, without retrieving earlier conversations. Return the complete saved document.",
+    prompt: CURRENT_CONTEXT_SAVE_REQUEST,
     expectations: {
-      route: "context", primaryEntity: "Borealis rollout", requiredTools: ["write", "validate_okf"],
+      route: "context", primaryEntity: "Borealis rollout", finalOutput: "saved-path", executionPolicy: "completed", requiredTools: ["write", "validate_okf"],
       forbiddenTools: ["inspect_memory_knowledge", ...currentContextHistoryForbidden], order: ["write", "validate_okf"],
       semantics: saveSemantics,
     },
@@ -58,9 +59,9 @@ export const okfUpdate: Scenario = {
   fixtures: [],
   steps: [{
     id: "create",
-    prompt: 'Save this current-context plan as OKF titled "Borealis rollout notes" in topic_path deployments/borealis, with a title and description for each of its two segments: a 10% canary for 30 minutes; Priya owns go/no-go; abort if the error rate exceeds 2%. Use this current conversation only, without retrieving history. Return the complete saved document.',
+    prompt: CURRENT_CONTEXT_CREATE_REQUEST,
     expectations: {
-      route: "context", primaryEntity: "Borealis rollout notes", requiredTools: ["write", "validate_okf"],
+      route: "context", primaryEntity: "Borealis rollout notes", finalOutput: "saved-path", executionPolicy: "completed", requiredTools: ["write", "validate_okf"],
       forbiddenTools: ["inspect_memory_knowledge", ...currentContextHistoryForbidden], order: ["write", "validate_okf"], semantics: saveSemantics,
     },
   }, {
@@ -75,9 +76,9 @@ export const okfUpdate: Scenario = {
     },
   }, {
     id: "update",
-    prompt: 'Append the revised plan we just confirmed to the original "Borealis rollout notes" OKF document now. Preserve its path, meeting_id, earlier content, and evidence. Use this current conversation only, without retrieving historical conversations. Return the complete updated document.',
+    prompt: CURRENT_CONTEXT_APPEND_REQUEST,
     expectations: {
-      route: "append", primaryEntity: "Borealis rollout notes", requiredTools: ["read", "write", "validate_okf"],
+      route: "append", primaryEntity: "Borealis rollout notes", finalOutput: "saved-path", executionPolicy: "completed", requiredTools: ["read", "write", "validate_okf"],
       forbiddenTools: currentContextHistoryForbidden, order: ["read", "write", "validate_okf"],
       semantics: [
         { id: "updated-duration", requirement: "The appended decision extends the 10% canary to 45 minutes and clearly supersedes the earlier 30-minute duration." },

@@ -116,6 +116,9 @@ function _checkMeetingSources(
   addIssue: (severity: OkfValidationIssue["severity"], target: string, message: string) => void,
 ): void {
   const directory = dirname(relativePath) === "." ? "" : dirname(relativePath);
+  if (!Array.isArray(metadata.sources)) {
+    addIssue("error", relativePath, "Meeting Minutes requires a sources list.");
+  }
   const sourceIds = new Set<string>();
   for (const source of (metadata.sources ?? []) as OkfSource[]) {
     if (source.id && sourceIds.has(source.id)) {

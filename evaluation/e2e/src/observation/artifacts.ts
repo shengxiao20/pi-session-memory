@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { listMeetingLocations } from "../../../../src/knowledge/catalogue/knowledge-layout.ts";
+import { validateOkf } from "../../../../src/knowledge/okf/okf-validation.ts";
 import { readFrontmatter, type KnowledgeSnapshot, type SavedArtifact, type ToolTrace } from "../assessment/checks.ts";
 
 /** Keep observed executions readable even when the worker is interrupted. */
@@ -39,6 +40,28 @@ export function readKnowledgeArtifacts(knowledgeRoot: string, snapshot: Knowledg
     meeting_id: meeting.meeting_id,
     markdown: snapshot.files.find(file => file.path === meeting.relative_path)?.content,
   }, knowledgeRoot));
+}
+
+/** Classify invalid Agent documents without hiding snapshot or sandbox errors. */
+export function captureKnowledgeArtifacts(knowledgeRoot: string, snapshot: KnowledgeSnapshot) {
+  for (const file of snapshot.files) {
+    assert.equal(readFileSync(inside(knowledgeRoot, resolve(knowledgeRoot, file.path)), "utf8"), file.content, "Saved file must match the frozen snapshot");
+  }
+  const validation = validateOkf(knowledgeRoot, "catalogue");
+  if (validation.valid) {
+    for (const meeting of snapshot.meetings) {
+      const metadata = readFrontmatter(snapshot.files.find(file => file.path === meeting.relative_path)!.content);
+      if (metadata.type !== "Meeting Minutes") {
+        validation.valid = false;
+        validation.issues.push({ severity: "error", path: meeting.relative_path, message: "Managed minutes must have type Meeting Minutes" });
+      }
+    }
+  }
+  if (snapshot.meetings.length > 1) {
+    validation.valid = false;
+    validation.issues.push({ severity: "error", path: "meetings", message: "Scenario requires at most one managed meeting" });
+  }
+  return { validation, artifacts: validation.valid ? readKnowledgeArtifacts(knowledgeRoot, snapshot) : [] };
 }
 
 /** Read persisted files and require equality with the supplied document bytes. */

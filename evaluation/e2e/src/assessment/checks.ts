@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { parse } from "yaml";
+import type { OkfValidationResult } from "../../../../src/knowledge/okf/okf-validation.ts";
 import { isAppend, isHistorical, type ScenarioStep } from "../scenarios/scenario.ts";
 import { checkHistorical, historyCheckIds, type HistoryRuntimeEvidence } from "./history-checks.ts";
 
@@ -27,6 +28,7 @@ export interface KnowledgeSnapshot {
 }
 export interface StorageState {
   existing?: SavedArtifact;
+  artifactValidation?: OkfValidationResult;
   meetings: KnowledgeSnapshot["meetings"];
   before?: KnowledgeSnapshot;
   after?: KnowledgeSnapshot;
@@ -47,7 +49,7 @@ export function expectedCheckIds(step: ScenarioStep): string[] {
   return [...new Set([
     ...step.expectations.requiredTools.map(tool => `tool:${tool}`), ...step.expectations.forbiddenTools.map(tool => `forbidden:${tool}`),
     "executions-completed", "tool-order", "conversation-continuity",
-    ...(step.expectations.route === "conversation" ? [] : [...(step.expectations.route === "knowledge" ? [] : ["complete-original-question"]), "persisted-okf", "final-is-saved-document"]),
+    ...(step.expectations.route === "conversation" ? [] : [...(step.expectations.route === "knowledge" ? [] : ["complete-original-question"]), "persisted-okf", step.expectations.finalOutput === "saved-path" ? "saved-path-reported" : "final-is-saved-document"]),
     ...routeChecks[step.expectations.route], ...historyCheckIds(step),
     ...(isAppend(step) ? ["native-read", ...appendCheckIds] : []),
     ...(isHistorical(step) && step.expectations.operation === "create" ? ["new-meeting"] : []), "extension-errors",
@@ -65,7 +67,7 @@ export function checkStep(step: ScenarioStep, allTraces: ToolTrace[], finalAnswe
     const calls = traces.filter(trace => trace.name === tool);
     add(`forbidden:${tool}`, calls.length === 0, { tool, inspectedCallCount: traces.length, calls });
   }
-  add("executions-completed", traces.every(trace => trace.end !== undefined && trace.isError === false), traces.map(({ callId, name, isError, end }) => ({ callId, name, isError, end })));
+  add("executions-completed", traces.every(trace => trace.end !== undefined && (step.expectations.executionPolicy === "completed" ? typeof trace.isError === "boolean" : trace.isError === false)), traces.map(({ callId, name, isError, end }) => ({ callId, name, isError, end })));
   const ordered = step.expectations.order.map(name => successful(name)[0]);
   add("tool-order", ordered.every((trace, index) => !!trace && (index === 0 || trace.start > ordered[index - 1]!.end!)), ordered.map(trace => trace && { name: trace.name, start: trace.start, end: trace.end }));
   if (route === "conversation" || route === "knowledge") {
@@ -82,8 +84,12 @@ export function checkStep(step: ScenarioStep, allTraces: ToolTrace[], finalAnswe
     add("complete-original-question", question === step.prompt, question);
   }
   const minimumEvidence = isAppend(step) ? (storage?.existing?.evidence.length ?? 1) + 1 : route === "knowledge" ? (storage?.existing?.evidence.length ?? 1) : route === "context" ? 1 : 2;
-  add("persisted-okf", !!artifact?.markdown && artifact.evidence.length >= minimumEvidence, artifact?.path ?? "No saved artifact");
-  add("final-is-saved-document", !!artifact && finalAnswer === artifact.markdown, artifact?.path ?? "No saved artifact");
+  add("persisted-okf", !!artifact?.markdown && storage?.artifactValidation?.valid !== false && artifact.evidence.length >= minimumEvidence, storage?.artifactValidation ?? artifact?.path ?? "No saved artifact");
+  if (step.expectations.finalOutput === "saved-path") {
+    add("saved-path-reported", !!artifact && finalAnswer.includes(artifact.path), artifact?.path ?? "No saved artifact");
+  } else {
+    add("final-is-saved-document", !!artifact && finalAnswer === artifact.markdown, artifact?.path ?? "No saved artifact");
+  }
   if (route === "knowledge") {
     add("native-read", !!nativeRead, nativeRead?.args);
     const previous = storage?.existing;
@@ -107,7 +113,7 @@ export function checkStep(step: ScenarioStep, allTraces: ToolTrace[], finalAnswe
       const pathMatches = _samePath(path, evidence.path) || (trace.name === "bash" && JSON.stringify(trace.args).includes(evidence.path));
       return pathMatches && evidence.markdown.split("\n").filter(Boolean).every(line => payload.includes(line));
     });
-    add("current-context-provenance", !!sources?.length && sources.every(source => source.id.startsWith("context-")) && !!evidence && readFrontmatter(evidence.markdown).type === "Current Context Evidence" && evidenceWritten, { sources, evidence, evidenceWritten });
+    add("current-context-provenance", !!sources?.length && sources.every(source => typeof source.id === "string" && source.id.startsWith("context-")) && !!evidence && readFrontmatter(evidence.markdown).type === "Current Context Evidence" && evidenceWritten, { sources, evidence, evidenceWritten });
   }
   if (route === "context" || (isHistorical(step) && step.expectations.operation === "create")) {
     add("new-meeting", !!artifact && storage?.meetings.length === 1 && storage.meetings[0]?.meeting_id === artifact.meetingId, storage);

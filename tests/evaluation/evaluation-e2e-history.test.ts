@@ -24,10 +24,12 @@ const { checkStep, readFrontmatter } = await import("../../evaluation/e2e/src/as
 const { readSavedArtifact, snapshotKnowledge } = await import("../../evaluation/e2e/src/observation/artifacts.ts");
 const { buildJudgeInput } = await import("../../evaluation/e2e/src/assessment/judge.ts");
 const { recallTurns } = await import("../../src/recall/retriever.ts");
-const { getDb, getHistoryStats } = await import("../../src/history/storage/db.ts");
+const { getDb, getHistoryStats, upsertSession, upsertTurn } = await import("../../src/history/storage/db.ts");
+const { snapshotIndexedEvidence } = await import("../../evaluation/e2e/src/observation/indexed-evidence.ts");
 const { writeTranscriptMinutes } = await import("../../src/knowledge/meetings/meeting-minutes.ts");
 const { inspectMemoryKnowledge, readMemoryKnowledge } = await import("../../src/knowledge/memory-knowledge.ts");
 const { validateOkf } = await import("../../src/knowledge/okf/okf-validation.ts");
+const { renderConcept } = await import("../../src/knowledge/okf/okf-frontmatter.ts");
 const { ConsultationObserver } = await import("../../evaluation/e2e/src/observation/consultation-observer.ts");
 const { loadReportScenario } = await import("../../evaluation/e2e/src/report/report-data.ts");
 const { checkEvidence, judgeEvidence } = await import("../../evaluation/e2e/src/report/report-evidence.ts");
@@ -100,8 +102,27 @@ try {
   creation.add("validate_okf", { scope: "document", path: relative(knowledgeRoot, saved.path) }, savedValidation);
   const original = readSavedArtifact(saved, knowledgeRoot);
   const after = snapshotKnowledge(knowledgeRoot);
-  const runtime = { historyFiles: inspectHistoryFiles(histories), consultation: { selected: [], agents: [] } };
-  assert(checkStep(review, creation.traces, saved.markdown, original, { before, after, meetings: after.meetings }, runtime).every(check => check.passed));
+  const runtime = { historyFiles: inspectHistoryFiles(histories), consultation: { selected: [], agents: [] }, indexedTurns: snapshotIndexedEvidence() };
+  assert(checkStep(review, creation.traces, `Saved ${original.path}`, original, { before, after, meetings: after.meetings }, runtime).every(check => check.passed));
+  // Required: native evidence copies returned turns without writer-specific
+  // headings or metadata. Executes checkStep; summaries and invented IDs fail.
+  const sessionIds = [...new Set(initialTurns.map(turn => turn.session_id))];
+  const nativeArtifact = { ...original, evidence: original.evidence.map((document, index) => ({ ...document,
+    markdown: renderConcept({ type: "Transcript Evidence" }, initialTurns.filter(turn => turn.session_id === sessionIds[index]).map(turn => `${turn.turn_id}\n\n${turn.user_text}\n\n${turn.reply_text}`).join("\n\n")),
+  })) };
+  const nativeChecks = (saved: typeof nativeArtifact) => checkStep(review, creation.traces, `Saved ${saved.path}`, saved, { before, after, meetings: after.meetings }, runtime);
+  assert.equal(passed(nativeChecks(nativeArtifact), "transcript-provenance"), true);
+  const partialArtifact = { ...nativeArtifact, evidence: nativeArtifact.evidence.map((document, index) => {
+    const turn = initialTurns.find(turn => turn.session_id === sessionIds[index])!;
+    return { ...document, markdown: renderConcept({ type: "Transcript Evidence", sources: [{ id: turn.turn_id, resource: "native:history" }] }, `${turn.user_text}\n\n${turn.reply_text}`) };
+  }) };
+  assert.equal(passed(nativeChecks(partialArtifact), "transcript-provenance"), false);
+  const repeatedRecall = creation.traces.flatMap(trace => trace.name === "recall_memory" ? [trace, { ...trace, callId: "second-recall", start: trace.end! + 1, end: trace.end! + 2, restoredResult: { content: [], details: { mode: "transcript", recallMode: "normal", global: { results: [...initialTurns].reverse() }, project: { results: [] } } } }] : [{ ...trace, start: trace.start + 2, end: trace.end! + 2 }]);
+  assert.equal(passed(checkStep(review, repeatedRecall, `Saved ${nativeArtifact.path}`, nativeArtifact, { before, after, meetings: after.meetings }, runtime), "transcript-provenance"), true);
+  const summary = { ...nativeArtifact, evidence: nativeArtifact.evidence.map(document => ({ ...document, markdown: renderConcept({ type: "Transcript Evidence" }, "The final period is 7 days.") })) };
+  assert.equal(passed(nativeChecks(summary), "transcript-provenance"), false);
+  const invented = { ...nativeArtifact, evidence: nativeArtifact.evidence.map(document => ({ ...document, markdown: `${document.markdown}\npi:invented-session:invented-turn\n` })) };
+  assert.equal(passed(nativeChecks(invented), "transcript-provenance"), false);
   const reuse = normalWorkflow.steps[1]!;
   const reading = traceList(reuse);
   reading.catalogue(original.meetingId);
@@ -110,6 +131,8 @@ try {
   const readStorage = { existing: original, before: after, after: snapshotKnowledge(knowledgeRoot), meetings: after.meetings };
   const reuseChecks = checkStep(reuse, reading.traces, read.markdown, reused, readStorage);
   assert(reuseChecks.every(check => check.passed), JSON.stringify(reuseChecks.filter(check => !check.passed)));
+  assert.equal(passed(checkStep(reuse, reading.traces, `Read ${reused.path}`, reused, readStorage), "final-is-saved-document"), false);
+  assert.equal(passed(checkStep(reuse, reading.traces, `\`\`\`markdown\n${reused.markdown}\`\`\``, reused, readStorage), "final-is-saved-document"), false);
   reading.add("recall_memory", {});
   assert.equal(passed(checkStep(reuse, reading.traces, read.markdown, reused, readStorage), "forbidden:recall_memory"), false);
   assert.equal(passed(checkStep(reuse, reading.traces.slice(0, -1), read.markdown, reused, { ...readStorage, after: { ...after, files: after.files.slice(1) } }), "knowledge-unchanged"), false);
@@ -128,10 +151,27 @@ try {
   const revised = readSavedArtifact(updated, knowledgeRoot);
   const final = snapshotKnowledge(knowledgeRoot);
   const updateStorage = { existing: original, before: after, after: final, meetings: final.meetings };
-  const updateRuntime = { ...runtime, historyFiles: inspectHistoryFiles(histories) };
-  assert(checkStep(update, updating.traces, updated.markdown, revised, updateStorage, updateRuntime).every(check => check.passed));
+  const updateRuntime = { ...runtime, historyFiles: inspectHistoryFiles(histories), indexedTurns: snapshotIndexedEvidence() };
+  assert(checkStep(update, updating.traces, `Updated ${revised.path}`, revised, updateStorage, updateRuntime).every(check => check.passed));
   const corrupt = { ...revised, evidence: revised.evidence.map((document, index) => index === original.evidence.length ? { ...document, markdown: document.markdown.replace(revisedTurns[0]!.turn_id, "foreign-turn") } : document) };
   assert.equal(passed(checkStep(update, updating.traces, updated.markdown, corrupt, updateStorage, updateRuntime), "transcript-provenance"), false);
+  // Required: actual indexed turns may come from a non-fixture session. The
+  // independent fixture check still requires all prepared histories.
+  const extra = { ...revisedTurns[0]!, session_id: "pi:current-evaluation", turn_id: "pi:current-evaluation:read-turn", user_text: "Read the saved document.", reply_text: "Saved document read." };
+  upsertSession({ session_id: extra.session_id, source: "pi", cwd: root, started_at: extra.ts, model_id: null, jsonl_path: join(root, "current-evaluation.jsonl") });
+  upsertTurn({ ...extra, tool_names: '["read"]', user_message_id: "read-turn" });
+  const withReturned = (returned: typeof revisedTurns) => updating.traces.map(trace => trace.name === "recall_memory" ? { ...trace, restoredResult: { content: [], details: { mode: "transcript", recallMode: "normal", global: { results: returned }, project: { results: [] } } } } : trace);
+  const indexedRuntime = { ...updateRuntime, indexedTurns: snapshotIndexedEvidence() };
+  const indexChecks = (returned: typeof revisedTurns) => checkStep(update, withReturned(returned), `Updated ${revised.path}`, revised, updateStorage, indexedRuntime);
+  const extraChecks = indexChecks([...revisedTurns, extra]);
+  assert.equal(passed(extraChecks, "indexed-evidence"), true);
+  assert.equal(passed(extraChecks, "both-fixtures-retrieved"), true);
+  assert.equal(passed(indexChecks([...revisedTurns, { ...extra, turn_id: "pi:current-evaluation:missing-turn" }]), "indexed-evidence"), false);
+  assert.equal(passed(indexChecks([...revisedTurns, { ...extra, session_id: histories[0]!.sessionId }]), "indexed-evidence"), false);
+  assert.equal(passed(indexChecks([...revisedTurns, { ...extra, reply_text: "Invented indexed reply." }]), "indexed-evidence"), false);
+  const omitted = indexChecks(revisedTurns.filter(turn => turn.session_id !== histories[0]!.sessionId));
+  assert.equal(passed(omitted, "indexed-evidence"), true);
+  assert.equal(passed(omitted, "both-fixtures-retrieved"), false);
   writeFileSync(histories[0]!.source, histories[0]!.original + "\n");
   assert.equal(passed(checkStep(update, updating.traces, updated.markdown, revised, updateStorage, { ...runtime, historyFiles: inspectHistoryFiles(histories) }), "historical-files-unchanged"), false);
   writeFileSync(histories[0]!.source, histories[0]!.original);
@@ -192,9 +232,26 @@ try {
   const discussionAfter = snapshotKnowledge(discussionRoot);
   const observed = observer.snapshot();
   const storage = { before: discussionBefore, after: discussionAfter, meetings: discussionAfter.meetings };
-  const nativeState = { historyFiles: inspectHistoryFiles(histories.slice(0, 2)), consultation: observed };
-  const checks = checkStep(step, calls.traces, artifact.markdown, artifact, storage, nativeState);
+  const nativeState = { historyFiles: inspectHistoryFiles(histories.slice(0, 2)), consultation: observed, indexedTurns: snapshotIndexedEvidence() };
+  const checks = checkStep(step, calls.traces, `Saved ${artifact.path}`, artifact, storage, nativeState);
   assert(checks.every(check => check.passed), JSON.stringify(checks.filter(check => !check.passed)));
+  // Required: copied private answers retain source identity without fixed
+  // headings. Executes real finish results through the provenance checker.
+  const nativeConsultation = { ...artifact, evidence: artifact.evidence.map((document, index) => ({ ...document,
+    markdown: renderConcept({ type: "Consultation Evidence" }, `${finished.answers[index]!.question}\n\n${finished.answers[index]!.answer}`),
+  })) };
+  const provenance = (saved: typeof artifact) => passed(checkStep(step, calls.traces, `Saved ${saved.path}`, saved, storage, nativeState), "consultation-provenance");
+  assert.equal(provenance(nativeConsultation), true);
+  const earlyAnswers = { ...nativeConsultation, evidence: nativeConsultation.evidence.map((document, index) => ({ ...document,
+    markdown: renderConcept({ type: "Consultation Evidence" }, `${index < consultation.answers.length ? consultation.answers[index]!.question : finished.answers[index]!.question}\n\n${finished.answers[index]!.answer}`),
+  })) };
+  assert.equal(provenance(earlyAnswers), true);
+  const substituted = { ...nativeConsultation, evidence: nativeConsultation.evidence.map((document, index) => index === 0 ? { ...document, markdown: renderConcept({ type: "Consultation Evidence" }, `${finished.answers[0]!.question}\n\nA summary of the answer.`) } : document) };
+  assert.equal(provenance(substituted), false);
+  const wrongSources = { ...nativeConsultation, markdown: artifact.markdown.replaceAll("consultation-1", "transcript-1") };
+  assert.equal(provenance(wrongSources), false);
+  const swappedSources = { ...nativeConsultation, markdown: artifact.markdown.replaceAll("consultation-1", "TEMP").replaceAll("consultation-2", "consultation-1").replaceAll("TEMP", "consultation-2") };
+  assert.equal(provenance(swappedSources), false);
   assert.equal(frozen.agents.reduce((count, agent) => count + agent.requests.length, 0), 2);
   assert.equal(observed.agents.reduce((count, agent) => count + agent.requests.length, 0), 3);
   assert(observed.agents.every(agent => agent.released));
@@ -237,7 +294,7 @@ try {
   const appendedValidation = validateOkf(discussionRoot, "document", relative(discussionRoot, appendedMinutes.path));
   appendCalls.add("validate_okf", { scope: "document", path: relative(discussionRoot, appendedMinutes.path) }, appendedValidation);
   const appendedSnapshot = snapshotKnowledge(discussionRoot);
-  const appendChecks = checkStep(appendStep, appendCalls.traces, appendedArtifact.markdown, appendedArtifact, { existing: artifact, before: discussionAfter, after: appendedSnapshot, meetings: appendedSnapshot.meetings }, { historyFiles: inspectHistoryFiles(histories), consultation: observer.snapshot() });
+  const appendChecks = checkStep(appendStep, appendCalls.traces, `Updated ${appendedArtifact.path}`, appendedArtifact, { existing: artifact, before: discussionAfter, after: appendedSnapshot, meetings: appendedSnapshot.meetings }, { historyFiles: inspectHistoryFiles(histories), consultation: observer.snapshot(), indexedTurns: snapshotIndexedEvidence() });
   assert(appendChecks.every(check => check.passed), JSON.stringify(appendChecks.filter(check => !check.passed)));
   assert.equal(artifact.evidence.length, 3);
   assert.equal(appendedArtifact.evidence.length, 7);
@@ -274,6 +331,11 @@ try {
   const report = reportScenario.steps[0]!;
   assert.equal(reportScenario.steps[2]!.checks.find(check => check.id === "native-read")?.status, "PASS");
   assert.deepEqual(report.consultation, observed);
+  const reusedReport = { ...report, answer: "Read the saved file.", storage: { existing: artifact, meetings: discussionAfter.meetings } };
+  const reuseFailure = checkEvidence({ id: "reused-saved-document", rule: "", status: "FAIL", evidence: "" }, reusedReport);
+  assert.equal(reuseFailure.conflict, undefined);
+  const reuseSuccess = checkEvidence({ id: "reused-saved-document", rule: "", status: "PASS", evidence: "" }, { ...reusedReport, answer: artifact.markdown });
+  assert.equal(reuseSuccess.conflict, undefined);
   const evidence = checkEvidence(report.checks.find(check => check.id === "real-historical-agents")!, report);
   assert.deepEqual(JSON.parse(evidence.details![0]!.text), observed);
   const source = (readFrontmatter(artifact.markdown).sources as { id: string; resource: string }[])[2]!;

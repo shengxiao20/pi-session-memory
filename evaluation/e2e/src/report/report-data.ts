@@ -25,6 +25,7 @@ export interface ReportStep {
   traces: ToolTrace[];
   tracesRecorded: boolean;
   requiredOrder: readonly string[];
+  executionPolicy?: ScenarioStep["expectations"]["executionPolicy"];
   artifact?: SavedArtifact;
   consultation?: ConsultationObservation;
   metrics?: StepMetrics;
@@ -60,6 +61,7 @@ const rules = {
   "complete-original-question": "The save request includes the complete original user question.",
   "persisted-okf": "The OKF file is persisted with at least two evidence documents.",
   "final-is-saved-document": "The Agent's final answer matches the saved OKF file exactly.",
+  "saved-path-reported": "The Agent's final answer cites the persisted OKF file path.",
   "transcript-provenance": "Saved transcript sources and evidence correspond to history that was actually retrieved or read.",
   "both-fixtures-retrieved": "The retrieval results include both historical sessions prepared for this scenario.",
   "extension-errors": "The extension reports zero execution errors.",
@@ -78,7 +80,7 @@ const rules = {
   "participants-released": "Every historical Agent is released when the main Agent receives the evidence bundle.",
   "consultation-provenance": "New consultation evidence contains the actual private questions, answers, and each participant's indexed history.",
   "historical-files-unchanged": "Original native Pi history files remain byte-for-byte unchanged.",
-  "indexed-evidence": "Returned evidence IDs belong to the real prepared historical sessions and their SQLite-indexed turns.",
+  "indexed-evidence": "Returned evidence IDs belong to real SQLite-indexed turns with matching session IDs.",
   "reused-saved-document": "Knowledge reuse returns the same meeting, path, document bytes, and evidence without writing.",
 } as const;
 
@@ -87,6 +89,7 @@ function ruleDescription(id: string, definition: StepDefinition): string {
   if (id.startsWith("forbidden:")) return `The Agent must avoid calling ${id.slice(10)} in this step.`;
   assert(Object.hasOwn(rules, id), `Unknown report check ID: ${id}`);
   const rule = rules[id as keyof typeof rules];
+  if (id === "executions-completed" && definition.expectations.executionPolicy === "completed") return "Every tool call completes. Required tools must succeed, and saved documents must pass validation. Captured errors remain visible.";
   if (id === "persisted-okf" && definition.expectations.route === "context") return "The OKF file and its current-context evidence document are persisted.";
   if (id === "persisted-okf" && definition.expectations.route === "append") return "The updated OKF file, original evidence, and new evidence document are persisted.";
   if (id === "knowledge-unchanged" && definition.expectations.route === "knowledge") return "Reading saved knowledge leaves all documents, evidence, and directory indexes byte-for-byte unchanged.";
@@ -154,7 +157,7 @@ export function loadReportScenario(directory: string): ReportScenario {
     assert(traces.every(trace => trace.stepId === step.id), "Step traces must belong to the evaluated step");
     const recordedMetrics = optionalJson<unknown>(join(stepDir, "metrics.json"));
     const metrics = recordedMetrics === undefined ? undefined : readStepMetrics(recordedMetrics, step.id);
-    return { id: step.id, status, sessionId: input?.sessionId, dialogue: optionalJson<ConversationTurn[]>(join(stepDir, "dialogue.json")), question: input?.prompt ?? step.prompt, submitted: !!input, answer: existsSync(answerPath) ? readFileSync(answerPath, "utf8") : undefined, checks: checkRows, reviews: reviewRows, reviewAnswer, traces, tracesRecorded: recordedTraces !== undefined, metrics, requiredOrder: step.expectations.order, artifact: optionalJson<SavedArtifact>(join(stepDir, "artifact.json")), consultation: optionalJson<ConsultationObservation>(join(stepDir, "consultation.json")), storage: optionalJson<StorageState>(join(stepDir, "storage.json")) };
+    return { id: step.id, status, sessionId: input?.sessionId, dialogue: optionalJson<ConversationTurn[]>(join(stepDir, "dialogue.json")), question: input?.prompt ?? step.prompt, submitted: !!input, answer: existsSync(answerPath) ? readFileSync(answerPath, "utf8") : undefined, checks: checkRows, reviews: reviewRows, reviewAnswer, traces, tracesRecorded: recordedTraces !== undefined, metrics, requiredOrder: step.expectations.order, executionPolicy: step.expectations.executionPolicy, artifact: optionalJson<SavedArtifact>(join(stepDir, "artifact.json")), consultation: optionalJson<ConsultationObservation>(join(stepDir, "consultation.json")), storage: optionalJson<StorageState>(join(stepDir, "storage.json")) };
   });
   if (summary.status === "PASS") assert(steps.length > 0 && steps.every(step => step.status === "PASS"), "Passing scenario requires every step to pass");
   return { id: definition.id, description: definition.description, run: basename(directory), status: summary.status, agent: summary.agent, judge: summary.judge, durationMs: summary.durationMs, error: summary.error, steps };

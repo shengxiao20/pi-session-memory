@@ -5,10 +5,21 @@ import { readFrontmatter, type CheckAdder, type SavedArtifact, type StorageState
 import type { ScenarioStep } from "../scenarios/scenario.ts";
 import type { ConsultationObservation } from "../observation/consultation-observer.ts";
 import type { inspectHistoryFiles } from "../scenarios/fixtures.ts";
+import type { IndexedTurn } from "../observation/indexed-evidence.ts";
+import { transcriptProvenance, consultationProvenance, type PrivateAnswer } from "./evidence-provenance.ts";
+
+type RetrievedTurn = Pick<IndexedTurn, "session_id" | "turn_id"> & Partial<Pick<IndexedTurn, "user_text" | "reply_text">>;
+
+function _matchesIndexed(turn: RetrievedTurn, indexed: IndexedTurn): boolean {
+  return turn.turn_id === indexed.turn_id && turn.session_id === indexed.session_id &&
+    (!("user_text" in turn) || turn.user_text === indexed.user_text) &&
+    (!("reply_text" in turn) || turn.reply_text === indexed.reply_text);
+}
 
 export interface HistoryRuntimeEvidence {
   historyFiles: ReturnType<typeof inspectHistoryFiles>;
   consultation: ConsultationObservation;
+  indexedTurns: IndexedTurn[];
 }
 
 export function historyCheckIds(step: ScenarioStep): string[] {
@@ -29,21 +40,26 @@ export function checkHistorical(step: ScenarioStep, traces: ToolTrace[], artifac
     mode?: string; recallMode?: string;
     global?: { results?: { session_id: string; turn_id: string }[] };
     project?: { results?: { session_id: string; turn_id: string }[] };
-    consultation?: { status: string; consultation_id: string; answers: { sessionId: string }[] };
+    consultation?: { status: string; consultation_id: string; answers: PrivateAnswer[] };
   } | undefined;
-  let returned: { session_id: string; turn_id: string }[];
+  let returned: RetrievedTurn[];
   if (step.expectations.route === "transcript") {
-    returned = [...(details?.global?.results ?? []), ...(details?.project?.results ?? [])];
+    returned = [];
+    for (const trace of traces.filter(trace => trace.end !== undefined && trace.isError === false)) {
+      if (trace.name === "recall_memory") {
+        const result = trace.restoredResult?.details as typeof details;
+        returned.push(...(result?.global?.results ?? []), ...(result?.project?.results ?? []));
+      } else if (trace.name === "fetch_session") {
+        const fetched = trace.restoredResult?.details as { session_id?: string; fetchedTurnIds?: string[] } | undefined;
+        for (const turn_id of fetched?.fetchedTurnIds ?? []) returned.push({ session_id: fetched?.session_id!, turn_id });
+      } else if (trace.name === "review_jev_filtered") {
+        for (const item of (trace.restoredResult?.details as { results?: { turn: IndexedTurn }[] } | undefined)?.results ?? []) returned.push(item.turn);
+      }
+    }
+    returned = [...new Map(returned.map(turn => [turn.turn_id, turn])).values()];
     add("real-cross-session-retrieval", details?.mode === "transcript" && details.recallMode === "normal" && new Set(returned.map(turn => turn.session_id)).size >= 2, details);
-    const turns = new Set(returned.map(turn => turn.turn_id));
-    for (const trace of successful("fetch_session")) {
-      for (const id of (trace.restoredResult?.details as { fetchedTurnIds?: string[] } | undefined)?.fetchedTurnIds ?? []) turns.add(id);
-    }
-    for (const trace of successful("review_jev_filtered")) {
-      for (const item of (trace.restoredResult?.details as { results?: { turn: { turn_id: string } }[] } | undefined)?.results ?? []) turns.add(item.turn.turn_id);
-    }
-    const evidenceSources = documents?.flatMap(document => (readFrontmatter(document.markdown).sources ?? []) as { id: string }[]) ?? [];
-    add("transcript-provenance", Array.isArray(sources) && sources.length >= 2 && sources.every(source => source.id.startsWith("transcript-")) && evidenceSources.length >= 2 && evidenceSources.every(source => turns.has(source.id)), { sources, evidenceSources });
+    const indexed = returned.flatMap(turn => runtime?.indexedTurns.filter(item => _matchesIndexed(turn, item)) ?? []);
+    add("transcript-provenance", transcriptProvenance(artifact, sources, indexed, oldCount), { sources, returned, evidencePaths: documents?.map(document => document.path) });
   } else {
     const consultation = details?.consultation;
     const agents = observed?.agents ?? [];
@@ -59,23 +75,19 @@ export function checkHistorical(step: ScenarioStep, traces: ToolTrace[], artifac
     const privateRequests = privateAnswers.map(request => ({ sessionId: request.sessionId, question: request.question }));
     add("participant-privacy", agents.length >= 2 && privateRequests.every(request => privateAnswers.filter(answer => answer.sessionId !== request.sessionId && answer.answer).every(answer => !request.question.includes(answer.answer!))), { requests: privateRequests });
     add("participants-released", agents.length >= 2 && agents.every(agent => agent.released), agents.map(({ sessionId, released }) => ({ sessionId, released })));
-    const matched = new Set<number>();
-    const provenance = documents?.every(document => {
-      const metadata = readFrontmatter(document.markdown);
-      const index = privateAnswers.findIndex(answer => document.markdown.includes(`# Question\n\n${answer.question}`) && !!answer.answer && document.markdown.includes(`# Answer\n\n${answer.answer}`));
-      if (index < 0 || matched.has(index) || metadata.type !== "Consultation Evidence") return false;
-      matched.add(index);
-      const actor = agents.find(agent => agent.sessionId === privateAnswers[index]!.sessionId);
-      const historical = metadata.sources as { id: string }[] | undefined;
-      return !!historical?.length && historical.every(source => actor?.turnIds.includes(source.id));
-    });
-    add("consultation-provenance", !!sources && sources.length >= 3 && sources.every(source => source.id.startsWith("consultation-")) && sources.length === privateAnswers.length && !!provenance && matched.size === privateAnswers.length, { sources, answerCount: privateAnswers.length, matchedAnswers: [...matched], evidencePaths: documents?.map(document => document.path) });
+    const finished = finish?.restoredResult?.details as { status?: string; answers?: PrivateAnswer[] } | undefined;
+    const answers = finished?.answers ?? [];
+    const visibleAnswers = [...(consultation?.answers ?? []), ...followUps.flatMap(trace => trace.restoredResult?.details ? [trace.restoredResult.details as PrivateAnswer] : []), ...answers];
+    const nativeAnswers = answers.every(answer => privateAnswers.some(request => request.sessionId === answer.sessionId && request.question === answer.question && request.answer === answer.answer));
+    const indexed = returned.flatMap(turn => runtime?.indexedTurns.filter(item => _matchesIndexed(turn, item)) ?? []);
+    add("consultation-provenance", finished?.status === "finished" && nativeAnswers && consultationProvenance(artifact, sources, answers, visibleAnswers, indexed, oldCount), { sources, answers, nativeAnswers, evidencePaths: documents?.map(document => document.path) });
   }
   const histories = runtime?.historyFiles ?? [];
   add("both-fixtures-retrieved", histories.length >= 2 && histories.every(history => returned.some(turn => turn.session_id === history.sessionId)), histories.map(({ fixtureId, sessionId }) => ({ fixtureId, sessionId })));
   if (step.expectations.operation) {
     add("historical-files-unchanged", histories.length >= 2 && histories.every(history => history.unchanged), histories.map(({ fixtureId, sessionId, unchanged }) => ({ fixtureId, sessionId, unchanged })));
-    add("indexed-evidence", returned.length > 0 && returned.every(turn => histories.some(history => history.sessionId === turn.session_id && history.turnIds.includes(turn.turn_id))), { returned, histories: histories.map(({ fixtureId, sessionId, turnIds }) => ({ fixtureId, sessionId, turnIds })) });
+    const indexed = runtime?.indexedTurns ?? [];
+    add("indexed-evidence", returned.length > 0 && returned.every(turn => indexed.some(item => _matchesIndexed(turn, item))), { returned, indexed });
   }
   if (sources && artifact) {
     for (const source of sources) {

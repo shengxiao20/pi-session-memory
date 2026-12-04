@@ -56,7 +56,8 @@ export function checkEvidence(row: ReportRule, step: ReportStep): EvidenceView {
     if (row.id === "executions-completed") {
       const incomplete = traces.filter(trace => trace.end === undefined);
       const errors = traces.filter(trace => trace.end !== undefined && trace.isError !== false);
-      return observed(row, incomplete.length === 0 && errors.length === 0, { summary: `${traces.length} captured calls; ${incomplete.length} incomplete; ${errors.length} unsuccessful.`, callIds: [...incomplete, ...errors].map(trace => trace.callId) });
+      const completed = traces.every(trace => trace.end !== undefined && typeof trace.isError === "boolean");
+      return observed(row, step.executionPolicy === "completed" ? completed : incomplete.length === 0 && errors.length === 0, { summary: `${traces.length} captured calls; ${incomplete.length} incomplete; ${errors.length} unsuccessful.`, callIds: [...incomplete, ...errors].map(trace => trace.callId) });
     }
     const ordered = step.requiredOrder.map(name => traces.find(trace => trace.name === name && trace.end !== undefined && trace.isError === false));
     return observed(row, ordered.every((trace, index) => !!trace && (index === 0 || trace.start > ordered[index - 1]!.end!)), {
@@ -78,11 +79,8 @@ export function checkEvidence(row: ReportRule, step: ReportStep): EvidenceView {
       filePaths: after.files.map(file => file.path), details: differences.length === 0 && after.files.length === 0 ? undefined : [{ title: "Inspected file inventory", text: JSON.stringify({ before: before.files.map(file => file.path), after: after.files.map(file => file.path), meetingsBefore: before.meetings, meetingsAfter: after.meetings }, null, 2) }] });
   }
   if (row.id === "complete-original-question") {
-    const save = traces.filter(trace => ["write_okf", "finish_memory_recall", "finish_session_consultation"].includes(trace.name) && trace.end !== undefined && trace.isError === false).at(-1);
-    const request = save?.name === "finish_session_consultation" ? traces.filter(trace => trace.name === "recall_memory" && trace.isError === false && trace.end !== undefined).at(-1) : save;
-    if (!save || !request || typeof request.args.question !== "string") return contextUnavailable(row, "Submitted save question");
-    const same = request.args.question === step.question && (save.name !== "finish_session_consultation" || !!step.artifact?.markdown.includes(step.question));
-    return observed(row, same, { summary: same ? `Save question matches the submitted question (${Buffer.byteLength(step.question)} bytes).` : "Save question differs from the submitted question.", callIds: [...new Set([request.callId, save.callId])], details: same ? [] : [{ title: "Submitted save question", text: request.args.question }], dialogue: !!step.dialogue });
+    const same = row.evidence === step.question;
+    return observed(row, same, { summary: same ? `Save question matches the submitted question (${Buffer.byteLength(step.question)} bytes).` : "Save question differs from the submitted question.", callIds: traces.filter(trace => ["recall_memory", "write", "edit", "bash"].includes(trace.name)).map(trace => trace.callId), details: [{ title: "Submitted save question", text: row.evidence }], dialogue: !!step.dialogue });
   }
   const recordedChecks: Record<string, { summary: string; tools: string[] }> = {
     "inspect-root-first": { summary: "First knowledge inspection arguments:", tools: ["inspect_memory_knowledge"] },
@@ -99,6 +97,13 @@ export function checkEvidence(row: ReportRule, step: ReportStep): EvidenceView {
     return { summary: recorded.summary, details: [{ title: "Inspect captured check data", text: JSON.stringify(data, null, 2) }], callIds: traces.filter(trace => recorded.tools.includes(trace.name)).map(trace => trace.callId) };
   }
   const artifact = step.artifact, previous = step.storage?.existing;
+  if (row.id === "persisted-okf" && step.storage?.artifactValidation?.valid === false) {
+    return { summary: "Saved files failed OKF validation.", details: [{ title: "Artifact validation", text: JSON.stringify(step.storage.artifactValidation, null, 2) }], filePaths: step.storage.after?.files.map(file => file.path) };
+  }
+  if (row.id === "saved-path-reported") {
+    if (!artifact || step.answer === undefined) return contextUnavailable(row, "Captured answer and saved document");
+    return observed(row, step.answer.includes(artifact.path), { summary: "Saved path checked against the final answer.", filePaths: [artifact.path], dialogue: !!step.dialogue });
+  }
   if (row.id === "final-is-saved-document") {
     if (!artifact || step.answer === undefined) return contextUnavailable(row, "Captured answer and saved document");
     const same = artifact.markdown === step.answer;
@@ -123,8 +128,9 @@ export function checkEvidence(row: ReportRule, step: ReportStep): EvidenceView {
   }
   if (row.id === "reused-saved-document") {
     if (!artifact || !previous) return contextUnavailable(row, "Original and reused documents");
-    const same = JSON.stringify(artifact) === JSON.stringify(previous);
-    return observed(row, same, { summary: same ? "The reused meeting, path, document, and evidence match the original exactly." : "The reused document differs from the original.", filePaths: [artifact.path, ...artifact.evidence.map(file => file.path)], differences: compareKnowledge(artifactSnapshot(previous), artifactSnapshot(artifact)), callIds: traces.filter(trace => trace.name === "read_memory_knowledge").map(trace => trace.callId) });
+    const unchanged = JSON.stringify(artifact) === JSON.stringify(previous);
+    const exactAnswer = step.answer === artifact.markdown;
+    return observed(row, unchanged && exactAnswer, { summary: unchanged ? (exactAnswer ? "The original document is unchanged and reproduced exactly in the final answer." : "The original document is unchanged; the final answer differs from the saved text.") : "The reused document differs from the original.", filePaths: [artifact.path, ...artifact.evidence.map(file => file.path)], differences: compareKnowledge(artifactSnapshot(previous), artifactSnapshot(artifact)), callIds: traces.filter(trace => ["read", "read_memory_knowledge"].includes(trace.name)).map(trace => trace.callId), dialogue: !!step.dialogue });
   }
   if (["real-historical-agents", "participants-released", "participant-privacy"].includes(row.id)) {
     if (!step.consultation) return contextUnavailable(row, "Historical Agent observations");

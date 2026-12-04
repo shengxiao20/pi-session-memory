@@ -1,4 +1,5 @@
 import type { HistoryFixture, Scenario, ScenarioStep } from "../src/scenarios/scenario.ts";
+import { HISTORICAL_REVIEW_REQUEST, HISTORICAL_APPEND_REQUEST } from "../../../prompts/evaluation.ts";
 
 const fixtures: readonly HistoryFixture[] = [{
   id: "proposal", cwdName: "atlas-planning", timestamp: "2026-01-05T10:00:00Z", beforeStep: "review",
@@ -51,7 +52,7 @@ function reuseStep(id: "reuse" | "read-update"): ScenarioStep {
     id,
     prompt: 'Look back at the saved "Atlas audit retention decisions" OKF document. Use its injected relative_path with the native read tool. Return the complete current saved text, including frontmatter, without retrieving history or changing files.',
     expectations: {
-      route: "knowledge", operation: "reuse", primaryEntity: "Atlas audit retention",
+      route: "knowledge", operation: "reuse", primaryEntity: "Atlas audit retention", finalOutput: "exact-document", executionPolicy: "completed",
       requiredTools: ["read"], order: ["read"],
       forbiddenTools: [...forbidden, "write", "edit", "bash", "recall_memory", "fetch_session", "review_jev_filtered", "finish_session_consultation", "follow_up_session"],
       semantics: [{ id: "exact-knowledge-reuse", requirement: "The answer reproduces the exact saved document available through this step, preserving its decisions, evidence, metadata, and uncertainty without adding prose or claiming a new save." }],
@@ -68,9 +69,9 @@ function historicalWorkflow(mode: "normal" | "discussion"): Scenario {
   const privateQuestion = discussion ? " Privately ask the provisional-proposal participant whether its recommendation was final. Compare the private answers before you write, and keep each participant's answer private from other participants." : "";
   const review: ScenarioStep = {
     id: "review",
-    prompt: 'Look back at our earlier conversations about Atlas audit retention. What retention period did we finally choose, and why? Create an OKF document titled "Atlas audit retention decisions" in the user-selected knowledge root. Follow the OKF spec in the prompts, use native file tools, validate the saved files, and return the complete saved document.' + privateQuestion,
+    prompt: HISTORICAL_REVIEW_REQUEST + privateQuestion,
     expectations: {
-      route: discussion ? "consultation" : "transcript", operation: "create", primaryEntity: "Atlas audit retention",
+      route: discussion ? "consultation" : "transcript", operation: "create", primaryEntity: "Atlas audit retention", finalOutput: "saved-path", executionPolicy: "completed",
       ...(discussion ? { followUpFixture: "proposal" } : {}),
       requiredTools: ["recall_memory", ...(discussion ? ["follow_up_session", "finish_session_consultation"] : []), "write", "validate_okf"],
       order: ["recall_memory", ...(discussion ? ["follow_up_session", "finish_session_consultation"] : []), "write", "validate_okf"],
@@ -80,7 +81,7 @@ function historicalWorkflow(mode: "normal" | "discussion"): Scenario {
   };
   const update: ScenarioStep = {
     id: "update",
-    prompt: 'Append new historical evidence to the original "Atlas audit retention decisions" OKF document. Read the exact existing file first, then review the newly available conversations and record the latest decision and its reasons. Preserve the existing meeting_id, path, earlier body, and evidence. Reuse the existing directory titles and descriptions exactly. Write with native Pi file tools, run validate_okf, and return the complete updated document.' + (discussion ? " Privately ask the latest-decision participant whether its new period replaces the previous final decision. Compare all private answers before writing. Keep each participant's answer private from other participants." : ""),
+    prompt: HISTORICAL_APPEND_REQUEST + (discussion ? " Privately ask the latest-decision participant whether its new period replaces the previous final decision. Compare all private answers before writing. Keep each participant's answer private from other participants." : ""),
     expectations: {
       ...review.expectations, operation: "append", order: ["read", "recall_memory", ...(discussion ? ["follow_up_session", "finish_session_consultation"] : []), "write", "validate_okf"],
       requiredTools: ["read", ...review.expectations.requiredTools], forbiddenTools: routeForbidden,

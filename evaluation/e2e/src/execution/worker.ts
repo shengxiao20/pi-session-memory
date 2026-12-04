@@ -8,7 +8,8 @@ import { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager
 import { registerMemoryExtension } from "../../../../extensions/index.ts";
 import { getDb } from "../../../../src/history/storage/db.ts";
 import { checkStep, scenarioVerdict, stepVerdict, type KnowledgeSnapshot, type SavedArtifact, type ToolTrace } from "../assessment/checks.ts";
-import { readKnowledgeArtifacts, snapshotKnowledge, writeStepTraces } from "../observation/artifacts.ts";
+import { captureKnowledgeArtifacts, snapshotKnowledge, writeStepTraces } from "../observation/artifacts.ts";
+import { snapshotIndexedEvidence } from "../observation/indexed-evidence.ts";
 import { executeSteps } from "./steps.ts";
 import { inspectHistoryFiles, prepareScenario, prepareStepHistories, type PreparedHistory } from "../scenarios/fixtures.ts";
 import { ConsultationObserver } from "../observation/consultation-observer.ts";
@@ -112,13 +113,13 @@ async function run(options: RunOptions): Promise<void> {
       writeFileSync(join(stepDir, "answer.md"), answer);
       saveJson(join(stepDir, "dialogue.json"), dialogue);
       const after = snapshotKnowledge(knowledgeRoot);
-      const storage = { existing: priorArtifact, meetings: after.meetings, before, after };
+      const captured = captureKnowledgeArtifacts(knowledgeRoot, after);
+      const storage = { existing: priorArtifact, meetings: after.meetings, before, after, artifactValidation: captured.validation };
       saveJson(join(stepDir, "storage.json"), storage);
-      assert(after.meetings.length <= 1, "Scenario requires at most one managed meeting");
-      const [artifact] = readKnowledgeArtifacts(knowledgeRoot, after);
+      const [artifact] = captured.artifacts;
       if (artifact) saveJson(join(stepDir, "artifact.json"), artifact);
       const consultation = observer.snapshot();
-      const checks = checkStep(step, localTraces, answer, artifact, storage, { historyFiles: inspectHistoryFiles(fixtures), consultation });
+      const checks = checkStep(step, localTraces, answer, artifact, storage, { historyFiles: inspectHistoryFiles(fixtures), consultation, indexedTurns: snapshotIndexedEvidence() });
       checks.push({ id: "conversation-continuity", passed: continuity, evidence: JSON.stringify({ sessionId: execution.sessionId, dialogue }) });
       const errors = extensionErrors.filter(error => error.stepId === undefined || error.stepId === step.id);
       checks.push({ id: "extension-errors", passed: errors.length === 0, evidence: JSON.stringify(errors) });

@@ -21,7 +21,9 @@ for (const execution of [
   const trace: ToolTrace = { stepId: "review", callId: "recall", name: "recall_memory", args: {}, ...execution };
   const checks = checkStep(reviewStep, [trace], "I recalled and saved the history.");
   assert.equal(checks.find(check => check.id === "tool:recall_memory")?.passed, false);
-  assert.equal(checks.find(check => check.id === "executions-completed")?.passed, false);
+  assert.equal(checks.find(check => check.id === "executions-completed")?.passed, "end" in execution);
+  const strictStep = { ...reviewStep, expectations: { ...reviewStep.expectations, executionPolicy: "zero-errors" as const } };
+  assert.equal(checkStep(strictStep, [trace], "").find(check => check.id === "executions-completed")?.passed, false);
   assert.equal(checks.find(check => check.id === "persisted-okf")?.passed, false);
 }
 
@@ -65,7 +67,9 @@ const reportRoot = mkdtempSync(join(tmpdir(), "pi-e2e-report-"));
 try {
   const save = (name: string, value: unknown) => writeFileSync(join(reportRoot, name), JSON.stringify(value));
   mkdirSync(join(reportRoot, "steps/review"), { recursive: true });
-  save("scenario.json", normalWorkflow);
+  // Retained runs keep the full-document contract saved with their scenarios.
+  const retainedWorkflow = { ...normalWorkflow, steps: normalWorkflow.steps.map(step => ({ ...step, expectations: { ...step.expectations, finalOutput: undefined, executionPolicy: undefined } })) };
+  save("scenario.json", retainedWorkflow);
   save("summary.json", { status: "ERROR", agent: "test/agent", judge: "test/reviewer", error: "Review interrupted" });
   save("steps/review/input.json", { prompt: "The actual submitted question" });
   const answer = "The actual Agent answer\n";
