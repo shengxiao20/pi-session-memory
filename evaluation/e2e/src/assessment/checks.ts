@@ -49,7 +49,7 @@ export function expectedCheckIds(step: ScenarioStep): string[] {
     "executions-completed", "tool-order", "conversation-continuity",
     ...(step.expectations.route === "conversation" ? [] : [...(step.expectations.route === "knowledge" ? [] : ["complete-original-question"]), "persisted-okf", "final-is-saved-document"]),
     ...routeChecks[step.expectations.route], ...historyCheckIds(step),
-    ...(isAppend(step) ? appendCheckIds : []),
+    ...(isAppend(step) ? ["native-read", ...appendCheckIds] : []),
     ...(isHistorical(step) && step.expectations.operation === "create" ? ["new-meeting"] : []), "extension-errors",
   ])];
 }
@@ -73,7 +73,7 @@ export function checkStep(step: ScenarioStep, allTraces: ToolTrace[], finalAnswe
     if (route === "conversation") return checks;
   }
   const fileMutations = traces.filter(trace => ["write", "edit", "bash"].includes(trace.name) && trace.end !== undefined && trace.isError === false);
-  const save = fileMutations.filter(trace => _nativePath(trace) === artifact?.path).at(-1) ?? fileMutations.at(-1);
+  const save = fileMutations.filter(trace => _samePath(_nativePath(trace), artifact?.path)).at(-1) ?? fileMutations.at(-1);
   const finish = successful("finish_session_consultation").at(-1);
   const validation = successful("validate_okf").at(-1);
   const nativeRead = successful("read").at(-1);
@@ -104,7 +104,7 @@ export function checkStep(step: ScenarioStep, allTraces: ToolTrace[], finalAnswe
     const evidenceWritten = !!evidence && fileMutations.some(trace => {
       const path = trace.args.path ?? trace.args.file_path;
       const payload = [trace.args.content, trace.args.newText, trace.args.command].filter((value): value is string => typeof value === "string").join("\n");
-      const pathMatches = path === evidence.path || (trace.name === "bash" && JSON.stringify(trace.args).includes(evidence.path));
+      const pathMatches = _samePath(path, evidence.path) || (trace.name === "bash" && JSON.stringify(trace.args).includes(evidence.path));
       return pathMatches && evidence.markdown.split("\n").filter(Boolean).every(line => payload.includes(line));
     });
     add("current-context-provenance", !!sources?.length && sources.every(source => source.id.startsWith("context-")) && !!evidence && readFrontmatter(evidence.markdown).type === "Current Context Evidence" && evidenceWritten, { sources, evidence, evidenceWritten });

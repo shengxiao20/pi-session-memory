@@ -8,12 +8,12 @@ import { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager
 import { registerMemoryExtension } from "../../../../extensions/index.ts";
 import { getDb } from "../../../../src/history/storage/db.ts";
 import { checkStep, scenarioVerdict, stepVerdict, type KnowledgeSnapshot, type SavedArtifact, type ToolTrace } from "../assessment/checks.ts";
-import { readSavedArtifact, snapshotKnowledge, writeStepTraces } from "../observation/artifacts.ts";
+import { readKnowledgeArtifacts, snapshotKnowledge, writeStepTraces } from "../observation/artifacts.ts";
 import { executeSteps } from "./steps.ts";
 import { inspectHistoryFiles, prepareScenario, prepareStepHistories, type PreparedHistory } from "../scenarios/fixtures.ts";
 import { ConsultationObserver } from "../observation/consultation-observer.ts";
 import { judgeStep } from "../assessment/judge.ts";
-import { getScenario, resultTool, type ScenarioStep } from "../scenarios/scenario.ts";
+import { getScenario, type ScenarioStep } from "../scenarios/scenario.ts";
 import type { RunOptions } from "./options.ts";
 import { MetricsCollector, observeSessionMetrics } from "../observation/metrics.ts";
 
@@ -114,9 +114,8 @@ async function run(options: RunOptions): Promise<void> {
       const after = snapshotKnowledge(knowledgeRoot);
       const storage = { existing: priorArtifact, meetings: after.meetings, before, after };
       saveJson(join(stepDir, "storage.json"), storage);
-      const saveName = resultTool(step);
-      const save = localTraces.filter(trace => trace.name === saveName && trace.end !== undefined && trace.isError === false).at(-1);
-      const artifact = save ? readSavedArtifact(save.restoredResult?.details, knowledgeRoot) : undefined;
+      assert(after.meetings.length <= 1, "Scenario requires at most one managed meeting");
+      const [artifact] = readKnowledgeArtifacts(knowledgeRoot, after);
       if (artifact) saveJson(join(stepDir, "artifact.json"), artifact);
       const consultation = observer.snapshot();
       const checks = checkStep(step, localTraces, answer, artifact, storage, { historyFiles: inspectHistoryFiles(fixtures), consultation });

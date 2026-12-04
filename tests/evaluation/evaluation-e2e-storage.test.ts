@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { readSavedArtifact, snapshotKnowledge, writeStepTraces } from "../../evaluation/e2e/src/observation/artifacts.ts";
+import { readKnowledgeArtifacts, readSavedArtifact, snapshotKnowledge, writeStepTraces } from "../../evaluation/e2e/src/observation/artifacts.ts";
 import { checkStep, type SavedArtifact, type ToolTrace } from "../../evaluation/e2e/src/assessment/checks.ts";
 import { currentContextSave, okfUpdate } from "../../evaluation/e2e/config/scenarios.ts";
 import { validateScenario } from "../../evaluation/e2e/src/scenarios/scenario.ts";
@@ -44,8 +44,13 @@ const passed = (checks: ReturnType<typeof checkStep>, id: string) => {
 const saveRoot = mkdtempSync(join(tmpdir(), "pi-e2e-context-"));
 try {
   const step = currentContextSave.steps[2]!;
+  assert.deepEqual(readKnowledgeArtifacts(saveRoot, snapshotKnowledge(saveRoot)), []);
   const result = writeContextMinutes({ id: "current", question: step.prompt, context: fixture.context, knowledgePath: saveRoot }, fixture.conclusion);
   const artifact = readSavedArtifact(result, saveRoot);
+  const frozen = snapshotKnowledge(saveRoot);
+  // Capture persisted bytes without a writer tool result. Detects loss of
+  // native-written documents or passing consultation results to the reader.
+  assert.deepEqual(readKnowledgeArtifacts(saveRoot, frozen), [artifact]);
   const trace: ToolTrace = {
     stepId: step.id, callId: "save", name: "write", start: 1, end: 2, isError: false,
     args: { path: result.path, content: result.markdown },
@@ -53,7 +58,7 @@ try {
   const evidenceFile = artifact.evidence.at(-1)!;
   const evidenceTrace: ToolTrace = {
     stepId: step.id, callId: "evidence", name: "write", start: 2, end: 3, isError: false,
-    args: { path: evidenceFile.path, content: evidenceFile.markdown },
+    args: { path: join(saveRoot, evidenceFile.path), content: evidenceFile.markdown },
   };
   const validation: ToolTrace = {
     stepId: step.id, callId: "validate", name: "validate_okf", start: 4, end: 5, isError: false,
@@ -71,6 +76,8 @@ try {
   // Required: persisted bytes must match the writer result. Exercises
   // readSavedArtifact; catches accepting a claimed document over the real file.
   assert.throws(() => readSavedArtifact({ ...result, markdown: "A different saved document" }, saveRoot));
+  writeFileSync(result.path, `${result.markdown}\nChanged after the snapshot.\n`);
+  assert.throws(() => readKnowledgeArtifacts(saveRoot, frozen));
 } finally {
   rmSync(saveRoot, { recursive: true });
 }
@@ -97,14 +104,15 @@ try {
   const conclusion = { ...fixture.conclusion, decisions: "Extend the 10% canary to 45 minutes, replacing the 30-minute duration [context-1]." };
   const updated = writeContextMinutes({ id: "update", question: step.prompt, context, knowledgePath: updateRoot }, conclusion, initial.meeting_id);
   const artifact = readSavedArtifact(updated, updateRoot);
+  assert.deepEqual(readKnowledgeArtifacts(updateRoot, snapshotKnowledge(updateRoot)), [artifact]);
   const newEvidence = artifact.evidence.at(-1)!;
   assert.equal(passed(confirmationChecks(snapshotKnowledge(updateRoot), []), "knowledge-unchanged"), false);
   assert.equal(snapshot.files.find(file => file.path === before.path)?.content, before.markdown);
   assert.equal(snapshot.files.some(file => file.content.includes("45 minutes")), false);
   const traces: ToolTrace[] = [
     { stepId: step.id, callId: "read", name: "read", args: { path: before.path }, start: 1, end: 2, isError: false },
-    { stepId: step.id, callId: "write", name: "write", args: { path: before.path, content: updated.markdown }, start: 3, end: 4, isError: false },
-    { stepId: step.id, callId: "write-evidence", name: "write", args: { path: newEvidence.path, content: newEvidence.markdown }, start: 4, end: 5, isError: false },
+    { stepId: step.id, callId: "write", name: "write", args: { path: updated.path, content: updated.markdown }, start: 3, end: 4, isError: false },
+    { stepId: step.id, callId: "write-evidence", name: "write", args: { path: join(updateRoot, newEvidence.path), content: newEvidence.markdown }, start: 4, end: 5, isError: false },
     { stepId: step.id, callId: "validate", name: "validate_okf", args: { scope: "document", path: relative(updateRoot, updated.path) }, start: 6, end: 7, isError: false,
       restoredResult: { content: [], details: validateOkf(updateRoot, "document", relative(updateRoot, updated.path)) } },
   ];

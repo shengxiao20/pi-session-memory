@@ -31,10 +31,6 @@ export interface Scenario {
   steps: readonly ScenarioStep[];
 }
 
-export function resultTool(step: ScenarioStep): string | undefined {
-  return { transcript: "finish_memory_recall", consultation: "finish_session_consultation", knowledge: "read_memory_knowledge", context: "write_okf", append: "write_okf", conversation: undefined }[step.expectations.route];
-}
-
 export function isHistorical(step: ScenarioStep): boolean {
   return step.expectations.route === "transcript" || step.expectations.route === "consultation";
 }

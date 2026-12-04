@@ -32,7 +32,16 @@ export function snapshotKnowledge(root: string): KnowledgeSnapshot {
   return { files, meetings: listMeetingLocations(root) };
 }
 
-/** Read real persisted files and require equality with the actual writer result. */
+/** Capture managed documents from native-written files and frozen snapshots. */
+export function readKnowledgeArtifacts(knowledgeRoot: string, snapshot: KnowledgeSnapshot): SavedArtifact[] {
+  return snapshot.meetings.map(meeting => readSavedArtifact({
+    path: resolve(knowledgeRoot, meeting.relative_path),
+    meeting_id: meeting.meeting_id,
+    markdown: snapshot.files.find(file => file.path === meeting.relative_path)?.content,
+  }, knowledgeRoot));
+}
+
+/** Read persisted files and require equality with the supplied document bytes. */
 export function readSavedArtifact(result: unknown, knowledgeRoot: string): SavedArtifact {
   const details = result as { path?: string; meeting_id?: string; markdown?: string } | undefined;
   assert(typeof details?.path === "string" && typeof details.meeting_id === "string", "Saved result must include a path and meeting ID");

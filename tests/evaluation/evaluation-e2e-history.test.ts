@@ -267,7 +267,12 @@ try {
   writeFileSync(join(directory, "checks.json"), JSON.stringify(checks));
   writeFileSync(join(directory, "traces.json"), JSON.stringify(calls.traces));
   writeFileSync(join(directory, "artifact.json"), JSON.stringify(artifact));
-  const report = loadReportScenario(reportRoot).steps[0]!;
+  const appendDirectory = join(reportRoot, "steps/update");
+  mkdirSync(appendDirectory, { recursive: true });
+  writeFileSync(join(appendDirectory, "checks.json"), JSON.stringify(appendChecks));
+  const reportScenario = loadReportScenario(reportRoot);
+  const report = reportScenario.steps[0]!;
+  assert.equal(reportScenario.steps[2]!.checks.find(check => check.id === "native-read")?.status, "PASS");
   assert.deepEqual(report.consultation, observed);
   const evidence = checkEvidence(report.checks.find(check => check.id === "real-historical-agents")!, report);
   assert.deepEqual(JSON.parse(evidence.details![0]!.text), observed);
