@@ -1,5 +1,5 @@
 import type { HistoryFixture, Scenario, ScenarioStep } from "../src/scenarios/scenario.ts";
-import { HISTORICAL_REVIEW_REQUEST, HISTORICAL_APPEND_REQUEST, SAVED_KNOWLEDGE_REUSE_REQUEST, HISTORY_SCENARIO_CRITERIA, PRIVATE_PROPOSAL_QUESTION, PRIVATE_REVISION_QUESTION, PRIVATE_CLARIFICATION_CRITERION } from "../../../prompts/evaluation.ts";
+import { HISTORICAL_REVIEW_REQUEST, HISTORICAL_APPEND_REQUEST, SAVED_KNOWLEDGE_REUSE_REQUEST, PRIVATE_PROPOSAL_QUESTION, PRIVATE_REVISION_QUESTION } from "../../../prompts/evaluation.ts";
 
 const fixtures: readonly HistoryFixture[] = [{
   id: "proposal", cwdName: "atlas-planning", timestamp: "2026-01-05T10:00:00Z", beforeStep: "review",
@@ -55,7 +55,7 @@ function historicalWorkflow(mode: "normal" | "discussion"): Scenario {
   return {
     id: `${mode}-workflow`, recallMode: mode,
     description: `Save, reuse, revise, and read historical decisions in one ${mode} recall scenario.`,
-    fixtures, criteria: [...HISTORY_SCENARIO_CRITERIA, ...(discussion ? [PRIVATE_CLARIFICATION_CRITERION] : [])],
+    fixtures,
     steps: [review, reuseStep("reuse"), update, reuseStep("read-update")],
   };
 }

@@ -35,8 +35,8 @@ available in your Pi configuration:
 
 ```bash
 npm run eval:e2e -- run \
-  --agent provider/model \
-  --judge provider/model
+  --agent custom/gpt-5.6-luna \
+  --judge custom/gpt-5.6-luna
 ```
 
 Run one scenario:

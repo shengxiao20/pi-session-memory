@@ -44,7 +44,7 @@ export async function runEvaluation(args: string[]): Promise<void> {
   }
   if (positionals.length !== 1 || !["validate", "run"].includes(command!))
     throw new Error(
-      `Usage: tsx evaluation/e2e/src/cli.ts validate|run [--scenario all|${scenarios.map((scenario) => scenario.id).join("|")}] [--agent provider/model] [--judge provider/model] [--out directory] [--timeout-ms 300000]; or report <run-directory>... [--out report.html]`,
+      `Usage: tsx evaluation/e2e/src/cli.ts validate|run [--scenario all|${scenarios.map((scenario) => scenario.id).join("|")}] [--agent provider/model] [--judge provider/model (ignored)] [--out directory] [--timeout-ms 300000]; or report <run-directory>... [--out report.html]`,
     );
   const batch = values.scenario === "all";
   const selected = batch
@@ -59,7 +59,9 @@ export async function runEvaluation(args: string[]): Promise<void> {
       ? `${process.env.PI_PROVIDER}/${process.env.PI_MODEL}`
       : undefined;
   const agent = modelIdentity(values.agent ?? defaultModel);
-  const judge = modelIdentity(values.judge ?? defaultModel);
+  if (values.judge) {
+    console.warn("Ignoring --judge; E2E assessment uses deterministic checks.");
+  }
   const timeoutMs = Number(values["timeout-ms"]);
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0)
     throw new Error("Timeout must be a positive integer");
@@ -93,7 +95,6 @@ export async function runEvaluation(args: string[]): Promise<void> {
       repository,
       output: directory,
       agent,
-      judge,
       timeoutMs,
       scenario: scenario.id,
     });

@@ -4,7 +4,6 @@ export interface RunOptions {
   output: string;
   home: string;
   agent: string;
-  judge: string;
   timeoutMs: number;
   scenario: string;
 }

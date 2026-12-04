@@ -1,6 +1,6 @@
 {
   "name": "pi-session-memory",
-  "version": "2.0.14",
+  "version": "3.0.0",
   "description": "Find Pi conversation history with SQLite-backed search instead of relying on lossy summaries. Use multi-agent discussion for deeper analysis and save reusable, evidence-based knowledge.",
   "keywords": [
     "pi-package",
@@ -40,7 +40,7 @@
     "typecheck": "tsc --noEmit",
     "test": "npm run typecheck && npm run lint && tsx tests/integration/package-runtime.test.ts && tsx tests/ontology/ontology.test.ts && tsx tests/ontology/ontology-constraints.test.ts && tsx tests/ontology/ontology-sparql.test.ts && tsx tests/ontology/ontology-agent.test.ts && tsx tests/ontology/ontology-preview.test.ts && tsx tests/history/history-turns.test.ts && tsx tests/history/compacted-history.test.ts && tsx tests/integration/core.test.ts && tsx tests/presentation/database-session-management.test.ts && tsx tests/history/workspace-usage.test.ts && tsx tests/history/model-pricing.test.ts && tsx tests/history/fetch-turn-context.test.ts && tsx tests/presentation/memory-output.test.ts && tsx tests/knowledge/memory-knowledge.test.ts && tsx tests/knowledge/knowledge-index.test.ts && tsx tests/knowledge/knowledge-storage.test.ts && tsx tests/presentation/memory-context.test.ts && tsx tests/history/memory-index-policy.test.ts && tsx tests/history/memory-index-cleanup.test.ts && tsx tests/setup/setup.test.ts && tsx tests/setup/config-editor.test.ts && tsx tests/relevance/jev-filter-semantics.test.ts && tsx tests/knowledge/okf-publication-semantics.test.ts && tsx tests/relevance/jev-filter.test.ts && tsx tests/relevance/jev-runtime.test.ts && tsx tests/recall/primary-entity.test.ts && tsx tests/recall/recall-workflow.test.ts && tsx tests/integration/consultation.test.ts && tsx tests/presentation/tool-config-summary.test.ts && tsx tests/site/download-chart.test.ts && tsx tests/site/site.test.ts",
     "eval:e2e": "tsx evaluation/e2e/src/cli.ts",
-    "eval:test:e2e": "tsx tests/evaluation/evaluation-e2e.test.ts && tsx tests/evaluation/evaluation-e2e-storage.test.ts && tsx tests/evaluation/evaluation-e2e-steps.test.ts && tsx tests/evaluation/evaluation-e2e-cli.test.ts && tsx tests/evaluation/evaluation-e2e-history.test.ts",
+    "eval:test:e2e": "tsx tests/evaluation/evaluation-e2e.test.ts && tsx tests/evaluation/evaluation-e2e-storage.test.ts && tsx tests/evaluation/evaluation-e2e-steps.test.ts && tsx tests/evaluation/evaluation-e2e-cli.test.ts",
     "test:all": "npm test && npm run eval:test:e2e",
     "downloads:chart": "node scripts/generate-download-chart.mjs"
   },

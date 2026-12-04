@@ -38,11 +38,11 @@ const worker = mock.method(childProcess, "spawn", (_command: string, args: reado
       return;
     }
     const status = run.scenario === failedScenario ? "ERROR" : "PASS";
-    writeFileSync(join(run.output, "summary.json"), JSON.stringify({ status, assessmentScope: "scenario", agent: run.agent, judge: run.judge }));
+    writeFileSync(join(run.output, "summary.json"), JSON.stringify({ status, assessmentScope: "scenario", assessmentVersion: 2, agent: run.agent }));
     if (status === "PASS") {
       const scenario = getScenario(run.scenario), trajectory = trajectoryFixture(scenario);
       writeFileSync(join(run.output, "trajectory.json"), JSON.stringify(trajectory));
-      writeFileSync(join(run.output, "assessment.json"), JSON.stringify({ scope: "scenario", scenarioId: scenario.id, status: "PASS", checks: [{ id: "worker-check", status: "PASS", evidence: "Observed result", eventRefs: [], snapshotRefs: [] }], criteria: scenario.criteria.map(({ id }) => ({ id, status: "PASS", evidence: "Observed result", eventRefs: [], snapshotRefs: [] })) }));
+      writeFileSync(join(run.output, "assessment.json"), JSON.stringify({ scope: "scenario", version: 2, scenarioId: scenario.id, status: "PASS", checks: [{ id: "worker-check", status: "PASS", evidence: "Observed result", eventRefs: [], snapshotRefs: [] }] }));
       for (const step of scenario.steps) {
         const directory = join(run.output, "steps", step.id);
         mkdirSync(directory, { recursive: true });
@@ -69,6 +69,7 @@ try {
   assert.equal(new Set(calls.map(run => run.home)).size, expectedScenarios.length);
   assert.deepEqual(calls.map(run => run.output), expectedScenarios.map(id => join(batchOutput, "raw", id)));
   assert(calls.every(run => !existsSync(run.home)), "Each temporary environment must be removed");
+  assert(calls.every(run => !("judge" in run)), "A Judge model is not sent to the worker");
   assert(calls.every(run => JSON.parse(readFileSync(join(run.output, "scenario.json"), "utf8")).id === run.scenario));
   assert.equal(process.exitCode, 0);
   // Required: the retained raw data rebuilds every selected scenario in order.

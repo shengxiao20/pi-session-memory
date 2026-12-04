@@ -49,6 +49,7 @@ function scenarioFindings(scenario: ReportScenario, index: number): string {
   if (scenario.assessmentScope !== "scenario") return '<p class="model-note">Archived step assessment · recorded verdicts are unchanged.</p>';
   const assessment = scenario.assessment;
   if (!assessment) return '<section class="step"><h3>Scenario assessment</h3><p class="empty">Assessment is unavailable. Review the retained trajectory and run error.</p></section>';
+  const criteria = "criteria" in assessment ? assessment.criteria : [];
   const reference = (ref: string, snapshot: boolean): string => {
     const base = `scenario-${index}`;
     if (ref === "final") return `<a href="#${base}-final">Final snapshot</a>`;
@@ -60,16 +61,20 @@ function scenarioFindings(scenario: ReportScenario, index: number): string {
     }
     return `<span>${escapeHtml(ref)}</span>`;
   };
-  const table = (rows: typeof assessment.checks, title: string): string => `<section class="check-group"><h3>${title}</h3><div class="table-scroll"><table><thead><tr><th>Scenario requirement</th><th>Result</th><th>Evidence</th></tr></thead><tbody>${rows.map(row => `<tr><td data-label="Scenario requirement"><code>${escapeHtml(row.id)}</code><p class="rule">${escapeHtml(scenario.requirements?.find(item => item.id === row.id)?.requirement ?? "Whole-trajectory behavior check")}</p></td><td data-label="Result">${badge(row.status)}</td><td data-label="Evidence"><p class="evidence-summary">${escapeHtml(row.evidence)}</p><ul class="evidence-links">${[...row.eventRefs.map(ref => reference(ref, false)), ...row.snapshotRefs.map(ref => reference(ref, true))].map(link => `<li>${link}</li>`).join("")}</ul></td></tr>`).join("")}</tbody></table></div></section>`;
-  return `<section class="step">${table(assessment.checks, "Scenario checks")}${table(assessment.criteria, "Whole-trajectory Judge")}<details class="review-answer"><summary>Judge raw response</summary>${textBlock(scenario.reviewAnswer ?? "No response recorded")}</details>${scenario.trajectory ? historicalAgents({ ...scenario.steps[0]!, consultation: scenario.trajectory.consultation }) : ""}<details class="captured-files"><summary>Final knowledge snapshot</summary>${textBlock(JSON.stringify(scenario.trajectory?.finalKnowledge, null, 2), "evidence", `scenario-${index}-final`)}</details></section>`;
+  const table = (rows: typeof assessment.checks, title: string): string => `<section class="check-group"><h3>${title}</h3><div class="table-scroll"><table><thead><tr><th>Scenario requirement</th><th>Result</th><th>Evidence</th></tr></thead><tbody>${rows.map(row => `<tr><td data-label="Scenario requirement"><code>${escapeHtml(row.id)}</code><p class="rule">${escapeHtml(scenario.requirements?.find(item => item.id === row.id)?.requirement ?? (scenario.assessmentVersion === 2 ? "Deterministic tool or completion check" : "Whole-trajectory behavior check"))}</p></td><td data-label="Result">${badge(row.status)}</td><td data-label="Evidence"><p class="evidence-summary">${escapeHtml(row.evidence)}</p><ul class="evidence-links">${[...row.eventRefs.map(ref => reference(ref, false)), ...row.snapshotRefs.map(ref => reference(ref, true))].map(link => `<li>${link}</li>`).join("")}</ul></td></tr>`).join("")}</tbody></table></div></section>`;
+  const judgeSection = criteria.length
+    ? `${table(criteria, "Whole-trajectory Judge")}<details class="review-answer"><summary>Judge raw response</summary>${textBlock(scenario.reviewAnswer ?? "No response recorded")}</details>`
+    : "";
+  const title = scenario.assessmentVersion === 2 ? "Deterministic checks" : "Scenario checks";
+  return `<section class="step">${table(assessment.checks, title)}${judgeSection}${scenario.trajectory ? historicalAgents({ ...scenario.steps[0]!, consultation: scenario.trajectory.consultation }) : ""}<details class="captured-files"><summary>Final knowledge snapshot</summary>${textBlock(JSON.stringify(scenario.trajectory?.finalKnowledge, null, 2), "evidence", `scenario-${index}-final`)}</details></section>`;
 }
 
 function scenarioSection(scenario: ReportScenario, index: number): string {
   return `<section class="scenario" id="scenario-${index}">
     <header class="scenario-header"><div><p class="eyebrow">SCENARIO ${index + 1}</p><h2>${escapeHtml(scenario.id)}</h2><p>${escapeHtml(scenario.description)}</p></div>${badge(scenario.status)}</header>
-    <dl class="run-info"><div><dt>Run</dt><dd>${escapeHtml(scenario.run)}</dd></div><div><dt>Agent</dt><dd>${escapeHtml(scenario.agent)}</dd></div><div><dt>Judge</dt><dd>${escapeHtml(scenario.judge)}</dd></div><div><dt>Duration</dt><dd>${scenario.durationMs === undefined ? "Pending" : `${(scenario.durationMs / 1000).toFixed(1)} seconds`}</dd></div></dl>
+    <dl class="run-info"><div><dt>Run</dt><dd>${escapeHtml(scenario.run)}</dd></div><div><dt>Agent</dt><dd>${escapeHtml(scenario.agent)}</dd></div>${scenario.assessmentVersion === 2 ? "" : `<div><dt>Judge</dt><dd>${escapeHtml(scenario.judge ?? "Unavailable")}</dd></div>`}<div><dt>Duration</dt><dd>${scenario.durationMs === undefined ? "Pending" : `${(scenario.durationMs / 1000).toFixed(1)} seconds`}</dd></div></dl>
     ${renderScenarioMetrics([...scenario.steps, ...(scenario.metrics ? [{ metrics: scenario.metrics }] : [])])}
-    ${scenario.agent === scenario.judge ? '<p class="model-note">Agent and Judge use the same model. The Judge uses an independent context.</p>' : ""}
+    ${scenario.assessmentVersion !== 2 && scenario.judge && scenario.agent === scenario.judge ? '<p class="model-note">Agent and Judge use the same model. The Judge uses an independent context.</p>' : ""}
     ${scenario.error ? `<div class="error-panel"><h3>Run error</h3>${textBlock(scenario.error)}</div>` : ""}
     ${scenarioFindings(scenario, index)}
     ${scenario.steps.map((step, stepIndex) => `<article class="step" id="scenario-${index}-step-${stepIndex}">

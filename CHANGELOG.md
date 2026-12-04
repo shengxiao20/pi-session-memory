@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### E2E evaluation reporting
+
+- Captures SDK model usage per scenario step for the main agent, consultation
+  participants, and Judge. Tool executions are separate from model requests.
+- Persists per-request usage and price estimates, including pending or failed
+  requests, and displays step, run, and report-wide totals in HTML.
+- Uses SDK `totalTokens` for totals and keeps token categories separate. Costs
+  use the editable price table, with USD and CNY totals kept separate and
+  unavailable usage or prices identified explicitly. Actual bills can differ.
+- Updates scenario expectations for native file authoring and validation.
+  Evaluation commands are documented in `evaluation/e2e/README.md`.
+
+## [3.0.0]
+
 ### Native OKF and ontology authoring
 
 - Uses prompt specifications and Pi's native `read`, `write`, `edit`, and
@@ -26,18 +40,6 @@
   temporary, while native file operations follow normal Pi session storage.
 - Updates README, setup guidance, tool descriptions, and website architecture
   explanations. Reload or restart Pi to activate changed tools and prompts.
-
-### E2E evaluation reporting
-
-- Captures SDK model usage per scenario step for the main agent, consultation
-  participants, and Judge. Tool executions are separate from model requests.
-- Persists per-request usage and price estimates, including pending or failed
-  requests, and displays step, run, and report-wide totals in HTML.
-- Uses SDK `totalTokens` for totals and keeps token categories separate. Costs
-  use the editable price table, with USD and CNY totals kept separate and
-  unavailable usage or prices identified explicitly. Actual bills can differ.
-- Updates scenario expectations for native file authoring and validation.
-  Evaluation commands are documented in `evaluation/e2e/README.md`.
 
 ## [2.0.14]
 

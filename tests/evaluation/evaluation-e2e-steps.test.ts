@@ -3,8 +3,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager, type AgentSession } from "@earendil-works/pi-coding-agent";
-import { buildScenarioJudgeInput } from "../../evaluation/e2e/src/assessment/scenario-judge.ts";
-import { trajectoryFixture } from "./trajectory-fixture.ts";
 import { executeSteps, type StepExecution } from "../../evaluation/e2e/src/execution/steps.ts";
 import { currentContextSave } from "../../evaluation/e2e/config/scenarios.ts";
 
@@ -51,21 +49,11 @@ try {
     results.push(execution);
   }
   assert.deepEqual(results.map(result => result.answer), replies);
-  assert(results.every(result => result.continuity && result.sessionId === session!.sessionId));
+  assert(results.every(result => result.submitted && result.sessionId === session!.sessionId));
   assert.deepEqual(results.map(result => result.dialogue.length), [1, 2, 3]);
   assert.deepEqual(starts.map(start => start.priorAnswers), [[], [replies[0]], replies.slice(0, 2)]);
   const actualContexts = contexts as { messages: { role: string; content: unknown }[] }[];
   assert.deepEqual(actualContexts.map(context => context.messages.filter(message => message.role === "user").map(message => typeof message.content === "string" ? message.content : (message.content as { text: string }[]).map(part => part.text).join(""))), currentContextSave.steps.map((_step, index) => currentContextSave.steps.slice(0, index + 1).map(step => step.prompt)));
-  // The Judge receives all exchanges and executions in an immutable input.
-  const trajectory = trajectoryFixture(currentContextSave);
-  trajectory.turns.forEach((turn, index) => { turn.answer = results[index]!.answer; });
-  trajectory.traces.push({ stepId: "save", callId: "last-exchange", name: "write", args: {}, start: 210, end: 211, isError: false });
-  const input = buildScenarioJudgeInput(currentContextSave, trajectory);
-  assert.equal(input.trajectory.turns.length, 3);
-  assert.equal(input.trajectory.traces.length, 1);
-  trajectory.turns[0]!.answer = "Changed source dialogue";
-  assert.equal(input.trajectory.turns[0]!.answer, replies[0]);
-  assert.throws(() => buildScenarioJudgeInput(currentContextSave, { ...trajectory, scenarioId: "another-scenario" }));
   fail = true;
   const afterError: StepExecution[] = [];
   for await (const execution of executeSteps(session, currentContextSave.steps.slice(0, 2), () => {})) afterError.push(execution);

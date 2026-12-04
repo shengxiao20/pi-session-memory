@@ -8,7 +8,6 @@ import { registerMemoryExtension } from "../../../../extensions/index.ts";
 import { getDb } from "../../../../src/history/storage/db.ts";
 import type { KnowledgeSnapshot, ToolTrace } from "../assessment/checks.ts";
 import { checkScenario } from "../assessment/scenario-checks.ts";
-import { judgeScenario } from "../assessment/scenario-judge.ts";
 import { assessmentVerdict, type ObservedEffect, type ScenarioTrajectory, type TrajectoryTurn } from "../assessment/trajectory.ts";
 import { captureKnowledgeArtifacts, snapshotKnowledge, writeStepTraces } from "../observation/artifacts.ts";
 import { snapshotIndexedEvidence } from "../observation/indexed-evidence.ts";
@@ -21,7 +20,7 @@ import { MetricsCollector, observeSessionMetrics } from "../observation/metrics.
 
 function saveJson(path: string, value: unknown): void { writeFileSync(path, JSON.stringify(value, null, 2)); }
 async function run(options: RunOptions): Promise<void> {
-  const { output, home, agent, judge, timeoutMs } = options;
+  const { output, home, agent, timeoutMs } = options;
   assert.equal(homedir(), home, "Worker HOME must be isolated before importing plugin code");
   assert.equal(process.env.MEMORY_DB_PATH, join(home, "memory.db"));
   const scenario = getScenario(options.scenario);
@@ -34,9 +33,10 @@ async function run(options: RunOptions): Promise<void> {
   let activeStep: ScenarioStep | undefined, before: KnowledgeSnapshot | undefined;
   let sequence = 0, turnStart = 0;
   let session: AgentSession | undefined;
-  const start = Date.now(), identity = { agent, judge, assessmentScope: "scenario" };
+  let phase = "scenario-setup";
+  const start = Date.now(), identity = { agent, assessmentScope: "scenario", assessmentVersion: 2 };
   const fixtures: PreparedHistory[] = [];
-  const metrics = new MetricsCollector(value => saveJson(value.stepId === "scenario-judge" ? join(output, "metrics.json") : join(output, "steps", value.stepId, "metrics.json"), value));
+  const metrics = new MetricsCollector(value => saveJson(join(output, "steps", value.stepId, "metrics.json"), value));
   const observer = new ConsultationObserver(fixtures, value => saveJson(join(output, "consultation.json"), value), metrics, () => ++sequence);
   const saveEvents = () => saveJson(join(output, "events.json"), { traces, effects, turns, extensionErrors });
   try {
@@ -86,6 +86,7 @@ async function run(options: RunOptions): Promise<void> {
       }
     });
     await session.bindExtensions({ mode: "rpc", onError: error => { extensionErrors.push({ stepId: activeStep?.id, error }); } });
+    phase = "scenario-execution";
     for await (const execution of executeSteps(session, scenario.steps, step => {
       activeStep = step;
       turnStart = ++sequence;
@@ -103,20 +104,19 @@ async function run(options: RunOptions): Promise<void> {
       if (execution.answer !== undefined) writeFileSync(join(directory, "answer.md"), execution.answer);
       saveJson(join(directory, "dialogue.json"), execution.dialogue);
       saveJson(join(directory, "storage.json"), storage);
-      turns.push({ stepId: execution.step.id, question: execution.step.prompt, submitted: execution.submitted, ...(execution.answer !== undefined ? { answer: execution.answer } : {}), status: execution.error ? "incomplete" : "complete", ...(execution.error ? { error: execution.error } : {}), sessionId: execution.sessionId, continuity: execution.continuity, start: turnStart, end: ++sequence, storage, historyFiles: inspectHistoryFiles(fixtures) });
+      turns.push({ stepId: execution.step.id, question: execution.step.prompt, submitted: execution.submitted, ...(execution.answer !== undefined ? { answer: execution.answer } : {}), status: execution.error ? "incomplete" : "complete", ...(execution.error ? { error: execution.error } : {}), sessionId: execution.sessionId, start: turnStart, end: ++sequence, storage, historyFiles: inspectHistoryFiles(fixtures) });
       saveEvents();
       metrics.completeStep();
     }
+    phase = "trajectory-capture";
     const finalKnowledge = snapshotKnowledge(knowledgeRoot), captured = captureKnowledgeArtifacts(knowledgeRoot, finalKnowledge);
     const trajectory: ScenarioTrajectory = structuredClone({ scope: "scenario", scenarioId: scenario.id, turns, traces, effects, consultation: observer.snapshot(), indexedTurns: snapshotIndexedEvidence(), extensionErrors, finalKnowledge, artifacts: captured.artifacts, validation: captured.validation });
     saveJson(join(output, "trajectory.json"), trajectory);
+    phase = "scenario-assessment";
     const checks = checkScenario(scenario, trajectory);
     saveJson(join(output, "checks.json"), checks);
-    metrics.beginStep("scenario-judge");
-    const criteria = await judgeScenario(runtime, judge, scenario, trajectory, output, timeoutMs, metrics);
-    metrics.completeStep();
-    const status = assessmentVerdict(checks, criteria);
-    saveJson(join(output, "assessment.json"), { scope: "scenario", scenarioId: scenario.id, checks, criteria, status });
+    const status = assessmentVerdict(checks);
+    saveJson(join(output, "assessment.json"), { scope: "scenario", version: 2, scenarioId: scenario.id, checks, status });
     saveJson(join(output, "summary.json"), { ...identity, status, durationMs: Date.now() - start });
     process.exitCode = status === "PASS" ? 0 : 1;
   } catch (error) {
@@ -125,7 +125,7 @@ async function run(options: RunOptions): Promise<void> {
       const after = snapshotKnowledge(knowledgeRoot);
       saveJson(join(output, "steps", activeStep.id, "storage.json"), { meetings: after.meetings, before, after });
     }
-    saveJson(join(output, "summary.json"), { ...identity, status: "ERROR", durationMs: Date.now() - start, errorStep: activeStep?.id, error: error instanceof Error ? error.stack : String(error) });
+    saveJson(join(output, "summary.json"), { ...identity, status: "ERROR", durationMs: Date.now() - start, errorStage: phase, ...(phase === "scenario-execution" && activeStep ? { errorStep: activeStep.id } : {}), error: error instanceof Error ? error.stack : String(error) });
     process.exitCode = 1;
   } finally {
     // Harness cleanup happens after observations, so leaked participants stay visible.

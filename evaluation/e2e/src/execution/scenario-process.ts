@@ -32,7 +32,7 @@ function collectSecrets(value: unknown): string[] {
 export async function runScenario(
   options: Omit<RunOptions, "home">,
 ): Promise<boolean> {
-  const { repository, output, agent, judge, timeoutMs } = options;
+  const { repository, output, agent, timeoutMs } = options;
   const scenario = getScenario(options.scenario);
   writeFileSync(
     join(output, "scenario.json"),
@@ -133,10 +133,10 @@ export async function runScenario(
           {
             scenario: scenario.id,
             assessmentScope: "scenario",
+            assessmentVersion: 2,
             status: "ERROR",
             error: `${error}\n${result.stderr}\n${result.stdout}`,
             agent,
-            judge,
           },
           null,
           2,

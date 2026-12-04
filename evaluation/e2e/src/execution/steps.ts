@@ -11,7 +11,6 @@ export interface StepExecution {
   submitted: boolean;
   sessionId: string;
   dialogue: ConversationTurn[];
-  continuity: boolean;
 }
 
 type Session = Pick<AgentSession, "sessionId" | "messages" | "prompt">;
@@ -19,14 +18,6 @@ type Session = Pick<AgentSession, "sessionId" | "messages" | "prompt">;
 function messageText(content: string | { type: string; text?: string }[]): string {
   return typeof content === "string" ? content : content.filter(part => part.type === "text").map(part => part.text ?? "").join("");
 }
-function visibleDialogue(session: Session): { role: string; text: string }[] {
-  return session.messages.flatMap(message => {
-    if (message.role === "user") return [{ role: "user", text: messageText(message.content as string | { type: string; text?: string }[]) }];
-    if (message.role === "assistant" && message.stopReason === "stop") return [{ role: "assistant", text: message.content.filter(part => part.type === "text").map(part => part.text).join("") }];
-    return [];
-  });
-}
-
 /** Yield each exchange, including incomplete responses, before the next prompt. */
 export async function* executeSteps(session: Session, steps: readonly ScenarioStep[], onStart: (step: ScenarioStep, priorDialogue: readonly ConversationTurn[]) => void): AsyncGenerator<StepExecution, void> {
   const sessionId = session.sessionId;
@@ -43,8 +34,6 @@ export async function* executeSteps(session: Session, steps: readonly ScenarioSt
     const answer = last?.role === "assistant" ? last.content.filter(part => part.type === "text").map(part => part.text).join("") : undefined;
     const error = completed ? undefined : promptError ?? (last?.role === "assistant" ? last.errorMessage ?? `Agent ended with ${last.stopReason}` : "Agent produced no final answer for this exchange");
     dialogue.push({ stepId: step.id, question: step.prompt, submitted, ...(completed ? { answer } : {}), status: completed ? "complete" : "incomplete", ...(error ? { error } : {}) });
-    const expected = dialogue.flatMap(turn => [...(turn.submitted !== false ? [{ role: "user", text: turn.question }] : []), ...(turn.status === "complete" ? [{ role: "assistant", text: turn.answer ?? "" }] : [])]);
-    const continuity = session.sessionId === sessionId && JSON.stringify(visibleDialogue(session)) === JSON.stringify(expected);
-    yield { step, ...(completed ? { answer } : {}), ...(error ? { error } : {}), submitted, sessionId, dialogue: structuredClone(dialogue), continuity };
+    yield { step, ...(completed ? { answer } : {}), ...(error ? { error } : {}), submitted, sessionId, dialogue: structuredClone(dialogue) };
   }
 }

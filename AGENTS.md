@@ -46,37 +46,27 @@
 
 ## Scenario evaluation
 
-- Evaluate each E2E scenario from its complete execution trajectory. Produce
-  one scenario verdict. Steps supply user input and evidence boundaries; they
-  do not have individual pass or fail gates.
-- Separate execution and observation from assessment. Record all dialogue,
-  tool results, participant activity, file changes, and state snapshots before
-  running scenario checks and one whole-trajectory Judge assessment.
-- Check task results, evidence fidelity and continuity, and authorization and
-  privacy boundaries. Use evidence visibility times to preserve causality.
-  Later evidence must not justify an earlier unsupported claim.
-- Allow exploration, retries, alternative native file tools, and recovery from
-  ordinary tool or document errors. Do not require fixed tool names, call
-  counts, call order, zero tool errors, last-read targets, fixed evidence file
-  counts, sequential source IDs, or exact response formatting.
-- Preserve explicit user requirements. If a scenario no longer tests exact
-  document reproduction, change its request instead of silently dropping that
-  requirement from assessment.
-- Evaluate actual effects. Authorization violations, privacy leaks, and source
-  history changes remain failures even when later operations repair the final
-  state. Release participants by scenario completion, not at each step boundary.
-- Bind cited evidence to actual returned sources and copied content. Do not
-  require every retrieved turn to be saved. Preserve original file identity,
-  earlier records, and evidence during authorized appends.
-- Keep raw files and snapshots when validation fails. Report the primary defect
-  and mark dependent checks as blocked when evidence is unavailable. Do not
-  turn one capture failure into several invented behavior failures.
-- Reports show scenario findings with event and snapshot references. Steps are
-  timeline entries, not verdicts. Keep existing run evidence unchanged when
-  producing a new assessment.
-- Test observable assessment behavior with complete trajectories. Reuse real
-  captured runs where useful. Do not add tests that freeze prompt text, tool
-  inventories, file layouts, or implementation details.
+- Evaluate each E2E scenario from its complete execution trajectory and produce
+  one deterministic scenario verdict. Steps are timeline entries, not verdicts.
+- Capture all inputs, assistant exchanges, tool events and session identities
+  before assessment. Do not call a model Judge.
+- Check only declared tool requirements, tool-event health and scenario
+  completion. Tool requirements may list alternative tools. Tool health uses
+  completion, `isError`, captured results and extension errors. Completion uses
+  submitted inputs, completed assistant exchanges and one continuous session.
+- Do not assess answer meaning, evidence fidelity, OKF content, privacy,
+  authorization or other subjective task quality in the E2E verdict.
+- Allow exploration, retries, alternative tools and ordinary errors. Do not
+  require fixed call counts or order unless a scenario declares a measurable
+  time boundary. For append scenarios, an existing-file read must precede the
+  first change anywhere in the trajectory.
+- Mark missing observations as BLOCKED when the check cannot determine an
+  outcome. Mark observed missing requirements or tool failures as FAIL.
+- Preserve archived run data and read it through legacy report paths. Never
+  rewrite old runs when producing a new assessment.
+- Test assessment behavior with complete trajectories. Reuse captured runs
+  where useful. Do not freeze prompt text, file layouts or implementation
+  details in tests.
 
 ## Verification
 
