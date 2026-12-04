@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import { parseOntology } from "./ontology-graph.ts";
-import { parseConstraints, validateOntology, type ShaclReport } from "./ontology-constraints.ts";
+import { parseOntology } from "./engine/ontology-graph.ts";
+import { parseConstraints, validateOntology, type ShaclReport } from "./engine/ontology-constraints.ts";
 
 export interface OntologyFileTarget { path: string; shapes?: string | null; }
 export interface OntologyFileResult {

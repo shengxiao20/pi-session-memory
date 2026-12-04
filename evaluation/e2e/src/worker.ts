@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager, type AgentSession, type AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import { registerMemoryExtension } from "../../../extensions/index.ts";
-import { getDb } from "../../../src/history/db.ts";
+import { getDb } from "../../../src/history/storage/db.ts";
 import { checkStep, scenarioVerdict, stepVerdict, type KnowledgeSnapshot, type SavedArtifact, type ToolTrace } from "./checks.ts";
 import { readSavedArtifact, snapshotKnowledge, writeStepTraces } from "./artifacts.ts";
 import { executeSteps } from "./steps.ts";

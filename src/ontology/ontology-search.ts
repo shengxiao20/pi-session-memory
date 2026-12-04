@@ -1,8 +1,8 @@
-import type { OntologyGraph } from "./ontology-graph.ts";
+import type { OntologyGraph } from "./engine/ontology-graph.ts";
 import type { OntologyDraft } from "./ontology-drafts.ts";
 import { readOntologies } from "./ontology-storage.ts";
-import { executeSparql, type SparqlResult } from "./ontology-sparql.ts";
-import type { EvidenceTerm } from "./ontology-constraints.ts";
+import { executeSparql, type SparqlResult } from "./engine/ontology-sparql.ts";
+import type { EvidenceTerm } from "./engine/ontology-constraints.ts";
 
 interface OntologySource { id: string; name: string; path?: string; revision?: number; graph: OntologyGraph; }
 export interface OntologySearchOptions {
@@ -51,6 +51,7 @@ export async function queryOntologies(directory: string, draft: OntologyDraft | 
     ...(draft ? [{ id: `draft:r${draft.revision}`, name: draft.title, revision: draft.revision, graph: draft.graph }] : []),
   ];
   if (sources.reduce((bytes, source) => bytes + Buffer.byteLength(source.graph.turtle, "utf8"), 0) > 1_000_000) throw new Error("The ontology query library exceeds the 1 MB local input limit");
+  // Keep file identity in named graphs so generated queries can cite each row.
   const metadata = sources.map(source => ({ id: source.id, name: source.name, path: source.path, revision: source.revision,
     named_graph: _namedGraph(source.id), prefixes: source.graph.prefixes, total_triples: source.graph.quads.length,
     ...(source.revision !== undefined && draft?.validation ? { validation: { conforms: draft.validation.conforms, targeted_nodes: draft.validation.targeted_nodes } } : {}) }));
@@ -93,6 +94,7 @@ export async function queryOntologies(directory: string, draft: OntologyDraft | 
   const result = await executeSparql(sources.map(source => ({ graph: _namedGraph(source.id), turtle: source.graph.turtle })), sparql, options.limit, signal);
   const scope = sources.map(source => source.id);
   const rows = result.rows ?? [];
+  // Raw SPARQL reports input scope; generated queries retain per-row sources.
   const rowSources = rows.map(row => options.mode === "query" ? scope : metadata.filter(source => source.named_graph === row.source?.value).map(source => source.id));
   const kinds = rows.filter(row => row.p).map(row => DEFINITIONS.includes(row.p.value) || (row.p.value === TYPE && DECLARATIONS.includes(row.o.value)) ? "definition" as const :
     METADATA.includes(row.p.value) || row.p.value.startsWith("http://purl.org/dc/") ? "metadata" as const : "assertion" as const);

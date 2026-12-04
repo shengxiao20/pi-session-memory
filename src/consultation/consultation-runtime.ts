@@ -6,7 +6,7 @@ import type { ConsultationAnswer, ConsultationRecord } from "../contracts/consul
 import { getDiscussionTurnThreshold, getDiscussionConfiguration } from "../settings/config.ts";
 import { createHistoricalAgent, type HistoricalAgent, type HistoricalAgentFactory } from "./consultation-agent.ts";
 import { selectConsultationParticipants } from "./consultation-selection.ts";
-import { resolveKnowledgePath } from "../knowledge/knowledge-storage.ts";
+import { resolveKnowledgePath } from "../knowledge/publication/knowledge-storage.ts";
 
 /** Keep every historical Pi session above the exclusive unique returned-turn threshold. */
 export function selectConsultationSessions(turns: RecallTurnResult[], mainSessionId: string): RecallTurnResult[][] {

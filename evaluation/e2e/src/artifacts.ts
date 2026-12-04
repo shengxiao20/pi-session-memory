@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { listMeetingLocations } from "../../../src/knowledge/knowledge-layout.ts";
+import { listMeetingLocations } from "../../../src/knowledge/catalogue/knowledge-layout.ts";
 import { readFrontmatter, type KnowledgeSnapshot, type SavedArtifact, type ToolTrace } from "./checks.ts";
 
 /** Keep observed executions readable even when the worker is interrupted. */

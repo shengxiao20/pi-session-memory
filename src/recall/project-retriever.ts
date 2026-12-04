@@ -1,4 +1,4 @@
-import { getDb } from "../history/db.ts";
+import { getDb } from "../history/storage/db.ts";
 import { getRecallLimit } from "../settings/config.ts";
 import { recallTurns } from "./retriever.ts";
 import type { RecallTurnResult } from "../contracts/recall.ts";

@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { MessageEndEvent } from "@earendil-works/pi-coding-agent";
 import type { RecallTurnResult } from "../contracts/recall.ts";
-import { resolveKnowledgePath } from "../knowledge/knowledge-storage.ts";
-import { writeContextMinutes, writeTranscriptMinutes, type MeetingConclusion } from "../knowledge/meeting-minutes.ts";
+import { resolveKnowledgePath } from "../knowledge/publication/knowledge-storage.ts";
+import { writeContextMinutes, writeTranscriptMinutes, type MeetingConclusion } from "../knowledge/meetings/meeting-minutes.ts";
 
 export type FinalAssistantMessage = Extract<MessageEndEvent["message"], { role: "assistant" }>;
 

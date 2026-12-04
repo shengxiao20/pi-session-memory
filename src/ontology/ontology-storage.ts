@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { linkSync, lstatSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { knowledgePath, readKnowledgeText } from "../knowledge/knowledge-layout.ts";
-import { parseOntology, type OntologyGraph } from "./ontology-graph.ts";
+import { knowledgePath, readKnowledgeText } from "../knowledge/catalogue/knowledge-layout.ts";
+import { parseOntology, type OntologyGraph } from "./engine/ontology-graph.ts";
 
 export interface StoredOntology { name: string; path: string; graph: OntologyGraph; shapes?: OntologyGraph; }
 interface Publication { path: string; ino: number; dev: number; }

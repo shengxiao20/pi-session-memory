@@ -5,7 +5,7 @@ import type { ConsultationAnswer } from "../contracts/consultation.ts";
 import { HISTORICAL_CONSULTANT_SYSTEM_PROMPT } from "../../prompts/models.ts";
 import { HISTORICAL_COMPACTED_TOOL_PROMPTS } from "../../prompts/tools.ts";
 import { TOOL_NAMES } from "../../prompts/tool-names.ts";
-import { createCompactedHistoryTools } from "../history/compacted-history-tools.ts";
+import { createCompactedHistoryTools } from "../history/compaction/compacted-history-tools.ts";
 export interface HistoricalAgent {
   ask(question: string, signal?: AbortSignal): Promise<ConsultationAnswer>;
   abort(): Promise<void>;
@@ -15,7 +15,7 @@ export type HistoricalAgentFactory = (turns: RecallTurnResult[], context: Extens
 
 /** Load the original Pi history into memory; consultation never appends to its JSONL file. */
 export const createHistoricalAgent: HistoricalAgentFactory = async (turns, context) => {
-  const { getSession } = await import("../history/db.ts");
+  const { getSession } = await import("../history/storage/db.ts");
   const stored = getSession(turns[0].session_id);
   if (stored.session.source !== "pi") throw new Error("Consultation requires a native Pi session");
   if (stored.session.session_id === `pi:${context.sessionManager.getSessionId()}`) throw new Error("Cannot consult the active main session");

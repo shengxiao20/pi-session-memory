@@ -6,7 +6,7 @@ import { readFileSync, mkdirSync, writeFileSync, renameSync, rmSync } from "node
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getMemoryConfigPath, validateMemoryConfig } from "../settings/config.ts";
-import { resolveKnowledgePath } from "../knowledge/knowledge-storage.ts";
+import { resolveKnowledgePath } from "../knowledge/publication/knowledge-storage.ts";
 import { resolveOntologyPath } from "../ontology/ontology-path.ts";
 
 const GUIDE_PATH = fileURLToPath(new URL("../../prompts/setup.md", import.meta.url));

@@ -1,8 +1,8 @@
 import { existsSync, lstatSync, readFileSync } from "node:fs";
-import { resolveKnowledgePath } from "./knowledge-storage.ts";
-import { knowledgePath, listMeetingLocations, validateMeetingId, type MeetingLocation } from "./knowledge-layout.ts";
-import { readDirectoryIndex, validateDirectoryEntries, type IndexEntry } from "./knowledge-index.ts";
-import { readConceptMetadata } from "./okf-frontmatter.ts";
+import { resolveKnowledgePath } from "./publication/knowledge-storage.ts";
+import { knowledgePath, listMeetingLocations, validateMeetingId, type MeetingLocation } from "./catalogue/knowledge-layout.ts";
+import { readDirectoryIndex, validateDirectoryEntries, type IndexEntry } from "./catalogue/knowledge-index.ts";
+import { readConceptMetadata } from "./okf/okf-frontmatter.ts";
 import { ONTOLOGY_DIRECTORY } from "../ontology/ontology-names.ts";
 
 export interface KnowledgeEntry extends MeetingLocation {

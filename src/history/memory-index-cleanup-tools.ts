@@ -2,7 +2,7 @@ import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-c
 import { Type } from "typebox";
 import { TOOL_PROMPTS } from "../../prompts/tools.ts";
 import { TOOL_NAMES } from "../../prompts/tool-names.ts";
-import { cleanMemoryToolTurns, formatMemoryToolCleanup } from "./memory-index-cleanup.ts";
+import { cleanMemoryToolTurns, formatMemoryToolCleanup } from "./storage/memory-index-cleanup.ts";
 
 /** Expose explicit manual cleanup without starting transcript recall or an OKF conclusion workflow. */
 export function registerMemoryCleanupTools(registerTool: ExtensionAPI["registerTool"]): void {

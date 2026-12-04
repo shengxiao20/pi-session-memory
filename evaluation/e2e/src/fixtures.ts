@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
-import { backfillAll } from "../../../src/history/backfill.ts";
-import { getSession } from "../../../src/history/db.ts";
+import { backfillAll } from "../../../src/history/import/backfill.ts";
+import { getSession } from "../../../src/history/storage/db.ts";
 import type { Scenario } from "./scenario.ts";
 
 export interface PreparedHistory { fixtureId: string; sessionId: string; source: string; original: string; turnIds: string[]; }

@@ -3,8 +3,8 @@ import { TOOL_PROMPTS } from "../../prompts/tools.ts";
 import { TOOL_NAMES } from "../../prompts/tool-names.ts";
 import { PARAMETER_HELP } from "../../prompts/parameters.ts";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { validateOkf, type OkfValidationScope } from "./okf-validation.ts";
-import { resolveKnowledgePath } from "./knowledge-storage.ts";
+import { validateOkf, type OkfValidationScope } from "./okf/okf-validation.ts";
+import { resolveKnowledgePath } from "./publication/knowledge-storage.ts";
 
 /** Expose read-only OKF validation; native Pi tools edit the selected files. */
 export function registerMemoryKnowledgeTools(registerTool: ExtensionAPI["registerTool"]): void {

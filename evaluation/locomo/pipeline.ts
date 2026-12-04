@@ -28,7 +28,7 @@ export async function evaluateSample(sample: Sample, config: EvalConfig, directo
   const turns = historyTurns(sample);
   const availableIds = new Set(turns.map(turn => turn.dialogueId));
   const dialogueByTurn = new Map(turns.map(turn => [turn.turnId, turn.dialogueId]));
-  const { getDb, upsertSession, insertTurn } = await import("../../src/history/db.ts");
+  const { getDb, upsertSession, insertTurn } = await import("../../src/history/storage/db.ts");
   const { recallSequentially } = await import("../../src/recall/recall-workflow.ts");
   const { filterRecallWithJev } = await import("../../src/relevance/jev-filter.ts");
   const { JevRuntime } = await import("../../src/relevance/jev-runtime.ts");

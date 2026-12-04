@@ -8,8 +8,8 @@ import { resolveOntologyPath } from "./ontology-path.ts";
 import { readOntologies, readOntology } from "./ontology-storage.ts";
 import { ONTOLOGY_PREVIEW_COMMAND, ONTOLOGY_SEARCH_COMMAND, ONTOLOGY_SEARCH_TOOL_NAME, ONTOLOGY_SEARCH_TOOLS } from "./ontology-names.ts";
 import { queryOntologies, type OntologySearchOptions, type OntologySearchResult } from "./ontology-search.ts";
-import { clearOntologyWidget, ontologyDisplayText } from "./ontology-view.ts";
-import { OntologyPreview } from "./ontology-preview.ts";
+import { clearOntologyWidget, ontologyDisplayText } from "./visualization/ontology-view.ts";
+import { OntologyPreview } from "./visualization/ontology-preview.ts";
 
 export interface OntologyCommands {
   search(args: string, ctx: ExtensionCommandContext): Promise<void>;

@@ -1,6 +1,6 @@
 import { withFileMutationQueue, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { DISCUSSION_TURN_THRESHOLD_ENV, getDiscussionTurnThreshold, validateMemoryConfig } from "../settings/config.ts";
-import { resolveKnowledgePath } from "../knowledge/knowledge-storage.ts";
+import { resolveKnowledgePath } from "../knowledge/publication/knowledge-storage.ts";
 import { resolveOntologyPath } from "../ontology/ontology-path.ts";
 import { configureMemory, readMemorySetup } from "./setup.ts";
 import { CONFIG_FIELDS, completeConfigDraft, createConfigDraft, formatConfigField, getConfigFieldValue, parseConfigFieldValue, setConfigFieldValue } from "./config-fields.ts";

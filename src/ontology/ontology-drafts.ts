@@ -1,6 +1,6 @@
-import { parseOntology, type OntologyGraph } from "./ontology-graph.ts";
+import { parseOntology, type OntologyGraph } from "./engine/ontology-graph.ts";
 import { ontologyFilePath, publishOntologyBundle } from "./ontology-storage.ts";
-import { parseConstraints, validateOntology, type OntologyConstraints, type ShaclReport } from "./ontology-constraints.ts";
+import { parseConstraints, validateOntology, type OntologyConstraints, type ShaclReport } from "./engine/ontology-constraints.ts";
 
 export interface OntologyDraft {
   revision: number;

@@ -1,4 +1,4 @@
-import type { MeetingConclusion } from "../../src/knowledge/meeting-minutes.ts";
+import type { MeetingConclusion } from "../../src/knowledge/meetings/meeting-minutes.ts";
 import type { RecallTurnResult } from "../../src/contracts/recall.ts";
 
 /** Shared explicit topic metadata for output, tool and SDK integration tests. */
