@@ -13,7 +13,7 @@ export interface ConsultationObservation {
     model: string;
     turnIds: string[];
     released: boolean;
-    requests: { question: string; answer?: string; messageIds?: string[] }[];
+    requests: { question: string; answer?: string; messageIds?: string[]; start?: number; end?: number }[];
   }[];
 }
 
@@ -22,7 +22,7 @@ export class ConsultationObserver {
   readonly runtime: ConsultationRuntime;
   private observation: ConsultationObservation = { selected: [], agents: [] };
 
-  constructor(histories: readonly PreparedHistory[], private changed: (value: ConsultationObservation) => void, metrics?: MetricsCollector) {
+  constructor(histories: readonly PreparedHistory[], private changed: (value: ConsultationObservation) => void, metrics?: MetricsCollector, private nextEvent: () => number = Date.now) {
     const factory: HistoricalAgentFactory = async (turns, context) => {
       const participantId = turns[0].session_id;
       // Keep participant instrumentation local to this factory. The main registry stays unchanged.
@@ -49,11 +49,11 @@ export class ConsultationObserver {
       this.publish();
       return {
         ask: async (question, signal) => {
-          const request: typeof entry.requests[number] = { question };
+          const request: typeof entry.requests[number] = { question, start: this.nextEvent() };
           entry.requests.push(request);
           this.publish();
           const answer = await agent.ask(question, signal);
-          Object.assign(request, { answer: answer.answer, messageIds: answer.messageIds });
+          Object.assign(request, { answer: answer.answer, messageIds: answer.messageIds, end: this.nextEvent() });
           this.publish();
           return answer;
         },
@@ -65,16 +65,10 @@ export class ConsultationObserver {
       signal?.throwIfAborted();
       const ids = new Set(histories.map(history => history.sessionId));
       assert(groups.length > 0 && groups.every(group => ids.has(group[0].session_id) && group[0].session_id !== `pi:${context.sessionManager.getSessionId()}`), "Participant candidates must be prepared historical sessions");
-      assert.equal(new Set(groups.map(group => group[0].session_id)).size, ids.size, "All prepared historical participants must be eligible");
       this.observation.selected.push(groups.map(group => ({ sessionId: group[0].session_id, turnIds: group.map(turn => turn.turn_id) })));
       this.publish();
       return groups;
     });
-  }
-
-  reset(): void {
-    assert(this.observation.agents.every(agent => agent.released), "Release historical participants before starting the next step");
-    this.observation = { selected: [], agents: [] };
   }
 
   snapshot(): ConsultationObservation { return structuredClone(this.observation); }

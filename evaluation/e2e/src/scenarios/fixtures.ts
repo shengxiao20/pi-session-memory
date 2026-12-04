@@ -46,5 +46,5 @@ export function prepareScenario(scenario: Scenario, home: string): PreparedHisto
 }
 
 export function inspectHistoryFiles(histories: readonly PreparedHistory[]) {
-  return histories.map(history => ({ fixtureId: history.fixtureId, sessionId: history.sessionId, turnIds: history.turnIds, unchanged: readFileSync(history.source, "utf8") === history.original }));
+  return histories.map(history => ({ fixtureId: history.fixtureId, sessionId: history.sessionId, turnIds: history.turnIds, unchanged: existsSync(history.source) && readFileSync(history.source, "utf8") === history.original }));
 }

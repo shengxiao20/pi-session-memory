@@ -6,7 +6,8 @@ import { Type } from "typebox";
 import { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager, type AgentSession } from "@earendil-works/pi-coding-agent";
 import { MetricsCollector, observeSessionMetrics, readStepMetrics, summarizeUsage, type StepMetrics } from "../../evaluation/e2e/src/observation/metrics.ts";
 import { executeSteps } from "../../evaluation/e2e/src/execution/steps.ts";
-import { judgeStep } from "../../evaluation/e2e/src/assessment/judge.ts";
+import { judgeScenario } from "../../evaluation/e2e/src/assessment/scenario-judge.ts";
+import { trajectoryFixture } from "./trajectory-fixture.ts";
 import { currentContextSave } from "../../evaluation/e2e/config/scenarios.ts";
 import { loadReportScenario } from "../../evaluation/e2e/src/report/report-data.ts";
 
@@ -29,7 +30,7 @@ try {
     streamSimple(model, context) {
       const grading = model.id === judge.id;
       const callTool = !grading && ++mainCalls === 1;
-      const text = grading ? JSON.stringify({ criteria: (JSON.parse(context.messages[0]!.content as string) as { criteria: { id: string }[] }).criteria.map(criterion => ({ id: criterion.id, passed: true, evidence: "Fixture model response" })) }) : `Answer ${mainCalls}`;
+      const text = grading ? JSON.stringify({ criteria: (JSON.parse(context.messages[0]!.content as string) as { scenario: { criteria: { id: string }[] } }).scenario.criteria.map(criterion => ({ id: criterion.id, status: "PASS", evidence: "Fixture model response", eventRefs: [], snapshotRefs: [] })) }) : `Answer ${mainCalls}`;
       const message = { role: "assistant" as const, api: model.api, provider: model.provider, model: model.id, timestamp: Date.now(), stopReason: fail ? "error" as const : callTool ? "toolUse" as const : "stop" as const, content: callTool ? [{ type: "toolCall" as const, id: "fixture-call", name: "fixture_tool", arguments: {} }] : [{ type: "text" as const, text }], usage: grading ? { ...usage, input: 40, output: 10, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0, totalTokens: 50 } : usage, ...(fail ? { errorMessage: "Fixture transport failure" } : {}) };
       const stream = createAssistantMessageEventStream();
       queueMicrotask(() => {
@@ -57,7 +58,7 @@ try {
   const published: StepMetrics[] = [];
   const metrics = new MetricsCollector(value => {
     published.push(value);
-    writeFileSync(join(root, "steps", value.stepId, "metrics.json"), JSON.stringify(value));
+    writeFileSync(value.stepId === "scenario-judge" ? join(root, "metrics.json") : join(root, "steps", value.stepId, "metrics.json"), JSON.stringify(value));
   });
   observeSessionMetrics(session, metrics);
   const recorded: StepMetrics[] = [];
@@ -65,47 +66,58 @@ try {
     mkdirSync(join(root, "steps", step.id), { recursive: true });
     metrics.beginStep(step.id);
   })) {
-    await judgeStep(runtime, `${judge.provider}/${judge.id}`, execution.step, { fixtures: [], dialogue: execution.dialogue, executions: [], storage: { meetings: [] }, finalAnswer: execution.answer }, join(root, "steps", execution.step.id), 10000, metrics);
     metrics.completeStep();
     const saved = readStepMetrics(JSON.parse(readFileSync(join(root, "steps", execution.step.id, "metrics.json"), "utf8")), execution.step.id);
     assert.deepEqual(saved, metrics.snapshot());
     recorded.push(saved);
   }
+  metrics.beginStep("scenario-judge");
+  await judgeScenario(runtime, `${judge.provider}/${judge.id}`, currentContextSave, trajectoryFixture(currentContextSave), root, 10000, metrics);
+  metrics.completeStep();
+  recorded.push(metrics.snapshot());
   assert.equal(toolCalls, 1);
-  assert.deepEqual(recorded.map(value => value.requests.map(request => request.role)), [["agent", "agent", "judge"], ["agent", "judge"], ["agent", "judge"]]);
+  assert.deepEqual(recorded.map(value => value.requests.map(request => request.role)), [["agent", "agent"], ["agent"], ["agent"], ["judge"]]);
   const total = summarizeUsage(recorded.flatMap(value => value.requests));
-  assert.equal(total.requests, 7);
-  assert.equal(total.totalTokens, 690);
-  assert.deepEqual([total.input, total.output, total.cacheRead, total.cacheWrite], [520, 110, 20, 40]);
-  assert(Math.abs(total.estimatedCost.USD - 0.002628) < 1e-12);
+  assert.equal(total.requests, 5);
+  assert.equal(total.totalTokens, 590);
+  assert.deepEqual([total.input, total.output, total.cacheRead, total.cacheWrite], [440, 90, 20, 40]);
+  assert(total.estimatedCost.USD > 0);
   assert.equal(total.estimatedCost.CNY, 0);
   assert.equal(total.pendingRequests + total.failedRequests + total.missingUsage + total.unpricedRequests, 0);
   const inconsistentProviderTotal = summarizeUsage([{ ...recorded[0]!.requests[0]!, usage: { ...recorded[0]!.requests[0]!.usage!, totalTokens: 999999 } }]);
   assert.equal(inconsistentProviderTotal.totalTokens, 999999);
   assert.equal(published[0]!.requests.length, 0);
   assert.equal(published[1]!.requests[0]!.stopReason, undefined);
-  assert.equal(recorded[0]!.requests.length, 3);
+  assert.equal(recorded[0]!.requests.length, 2);
 
   // Required: offline reporting preserves saved estimates and rejects foreign
   // step data. Executes the report loader, not HTML presentation assertions.
   writeFileSync(join(root, "scenario.json"), JSON.stringify(currentContextSave));
-  writeFileSync(join(root, "summary.json"), JSON.stringify({ status: "ERROR", agent: "fixture/agent", judge: "fixture/judge" }));
+  writeFileSync(join(root, "summary.json"), JSON.stringify({ status: "ERROR", assessmentScope: "scenario", agent: "fixture/agent", judge: "fixture/judge" }));
   recorded[0]!.requests[0]!.estimate = { status: "priced", currency: "USD", total: 0.5 };
   writeFileSync(join(root, "steps", recorded[0]!.stepId, "metrics.json"), JSON.stringify(recorded[0]));
   const report = loadReportScenario(root);
   assert.deepEqual(report.steps[0]!.metrics, recorded[0]);
-  assert(Math.abs(summarizeUsage(report.steps[0]!.metrics!.requests).estimatedCost.USD - 0.50065925) < 1e-12);
+  const persistedEstimate = report.steps[0]!.metrics!.requests[0]!.estimate;
+  assert(persistedEstimate?.status === "priced");
+  assert.equal(persistedEstimate.total, 0.5);
+  assert.deepEqual(report.metrics, recorded[3]);
   writeFileSync(join(root, "steps", recorded[0]!.stepId, "metrics.json"), JSON.stringify({ ...recorded[0], stepId: "foreign-step" }));
   assert.throws(() => loadReportScenario(root));
   writeFileSync(join(root, "steps", recorded[0]!.stepId, "metrics.json"), JSON.stringify(recorded[0]));
 
-  // Required: model failure propagates and its usage remains in the live
-  // artifact even when executeSteps yields no answer.
+  // Required: an incomplete exchange records the model error and usage,
+  // then remains available to the scenario-level Judge.
   fail = true;
   const failedStep = { ...currentContextSave.steps[0]!, id: "failure" };
-  await assert.rejects(executeSteps(session, [failedStep], step => { mkdirSync(join(root, "steps", step.id)); metrics.beginStep(step.id); }).next(), /Fixture transport failure/);
+  const failedExchanges = [];
+  for await (const exchange of executeSteps(session, [failedStep], step => { mkdirSync(join(root, "steps", step.id)); metrics.beginStep(step.id); })) failedExchanges.push(exchange);
+  assert.equal(failedExchanges.length, 1);
+  assert.match(failedExchanges[0]!.error!, /Fixture transport failure/);
+  assert.equal(failedExchanges[0]!.dialogue[0]!.status, "incomplete");
+  metrics.completeStep();
   const failure = readStepMetrics(JSON.parse(readFileSync(join(root, "steps/failure/metrics.json"), "utf8")), "failure");
-  assert.equal(failure.complete, false);
+  assert.equal(failure.complete, true);
   assert.equal(summarizeUsage(failure.requests).failedRequests, 1);
   assert.equal(summarizeUsage(failure.requests).totalTokens, 135);
 

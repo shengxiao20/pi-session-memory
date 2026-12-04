@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { mock } from "node:test";
-import { expectedCheckIds } from "../../evaluation/e2e/src/assessment/checks.ts";
+import { trajectoryFixture } from "./trajectory-fixture.ts";
 import { runEvaluation, type RunOptions } from "../../evaluation/e2e/src/execution/runner.ts";
 import { getScenario } from "../../evaluation/e2e/src/scenarios/scenario.ts";
 import { loadReportRun } from "../../evaluation/e2e/src/report/report-data.ts";
@@ -38,15 +38,17 @@ const worker = mock.method(childProcess, "spawn", (_command: string, args: reado
       return;
     }
     const status = run.scenario === failedScenario ? "ERROR" : "PASS";
-    writeFileSync(join(run.output, "summary.json"), JSON.stringify({ status, agent: run.agent, judge: run.judge }));
+    writeFileSync(join(run.output, "summary.json"), JSON.stringify({ status, assessmentScope: "scenario", agent: run.agent, judge: run.judge }));
     if (status === "PASS") {
-      for (const step of getScenario(run.scenario).steps) {
+      const scenario = getScenario(run.scenario), trajectory = trajectoryFixture(scenario);
+      writeFileSync(join(run.output, "trajectory.json"), JSON.stringify(trajectory));
+      writeFileSync(join(run.output, "assessment.json"), JSON.stringify({ scope: "scenario", scenarioId: scenario.id, status: "PASS", checks: [{ id: "worker-check", status: "PASS", evidence: "Observed result", eventRefs: [], snapshotRefs: [] }], criteria: scenario.criteria.map(({ id }) => ({ id, status: "PASS", evidence: "Observed result", eventRefs: [], snapshotRefs: [] })) }));
+      for (const step of scenario.steps) {
         const directory = join(run.output, "steps", step.id);
         mkdirSync(directory, { recursive: true });
         writeFileSync(join(directory, "input.json"), JSON.stringify({ prompt: step.prompt }));
         writeFileSync(join(directory, "answer.md"), "Worker fixture answer");
-        writeFileSync(join(directory, "checks.json"), JSON.stringify(expectedCheckIds(step).map(id => ({ id, passed: true, evidence: "[]" }))));
-        writeFileSync(join(directory, "judge.json"), JSON.stringify({ criteria: step.expectations.semantics.map(({ id }) => ({ id, passed: true, evidence: "Worker fixture verdict" })) }));
+        writeFileSync(join(directory, "traces.json"), "[]");
       }
     }
     child.emit("close", status === "PASS" && run.scenario !== nonzeroScenario ? 0 : 1);

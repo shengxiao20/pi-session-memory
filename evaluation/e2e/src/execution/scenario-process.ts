@@ -132,6 +132,7 @@ export async function runScenario(
         JSON.stringify(
           {
             scenario: scenario.id,
+            assessmentScope: "scenario",
             status: "ERROR",
             error: `${error}\n${result.stderr}\n${result.stdout}`,
             agent,

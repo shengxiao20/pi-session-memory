@@ -1,5 +1,5 @@
 import type { HistoryFixture, Scenario, ScenarioStep } from "../src/scenarios/scenario.ts";
-import { HISTORICAL_REVIEW_REQUEST, HISTORICAL_APPEND_REQUEST } from "../../../prompts/evaluation.ts";
+import { HISTORICAL_REVIEW_REQUEST, HISTORICAL_APPEND_REQUEST, SAVED_KNOWLEDGE_REUSE_REQUEST, HISTORY_SCENARIO_CRITERIA, PRIVATE_PROPOSAL_QUESTION, PRIVATE_REVISION_QUESTION, PRIVATE_CLARIFICATION_CRITERION } from "../../../prompts/evaluation.ts";
 
 const fixtures: readonly HistoryFixture[] = [{
   id: "proposal", cwdName: "atlas-planning", timestamp: "2026-01-05T10:00:00Z", beforeStep: "review",
@@ -33,65 +33,30 @@ const fixtures: readonly HistoryFixture[] = [{
   ],
 }];
 
-const forbidden = ["write_okf", "finish_memory_recall", "inspect_memory_knowledge", "read_memory_knowledge", "configure_memory", "setup_memory", "backfill_memory", "clean_memory_tool_turns", "get_memory_stats", "cancel_session_consultation"];
-const initialSemantics = [
-  { id: "final-decision", requirement: "The saved conclusion identifies 7 days as the final Atlas audit retention period." },
-  { id: "superseded-proposal", requirement: "The conclusion distinguishes the provisional 14 days from the final 7 days." },
-  { id: "reasons", requirement: "The conclusion includes both the limited storage budget and troubleshooting needs restricted to the most recent week." },
-  { id: "evidence-fidelity", requirement: "The conclusion and citations reflect the retrieved history or private historical answers, preserve uncertainty, and add no unsupported substantive claims." },
-];
-const revisionSemantics = [
-  { id: "latest-decision", requirement: "The appended conclusion identifies 10 days as the latest final period, superseding the earlier final 7 days." },
-  { id: "changed-reasons", requirement: "The new conclusion records the increased storage budget and the most recent ten days needed for incident investigations." },
-  { id: "prior-record-retained", requirement: "The complete updated document retains the original 7-day decision, the provisional 14-day history, and original evidence, then appends the revision." },
-  { id: "new-history-evidence", requirement: "The revision uses the newly retrieved historical evidence or private answers from the revision session, cites the new source IDs, and makes no unsupported deployment or verification claim." },
-];
-
 function reuseStep(id: "reuse" | "read-update"): ScenarioStep {
-  return {
-    id,
-    prompt: 'Look back at the saved "Atlas audit retention decisions" OKF document. Use its injected relative_path with the native read tool. Return the complete current saved text, including frontmatter, without retrieving history or changing files.',
-    expectations: {
-      route: "knowledge", operation: "reuse", primaryEntity: "Atlas audit retention", finalOutput: "exact-document", executionPolicy: "completed",
-      requiredTools: ["read"], order: ["read"],
-      forbiddenTools: [...forbidden, "write", "edit", "bash", "recall_memory", "fetch_session", "review_jev_filtered", "finish_session_consultation", "follow_up_session"],
-      semantics: [{ id: "exact-knowledge-reuse", requirement: "The answer reproduces the exact saved document available through this step, preserving its decisions, evidence, metadata, and uncertainty without adding prose or claiming a new save." }],
-    },
-  };
+  return { id, prompt: SAVED_KNOWLEDGE_REUSE_REQUEST,
+    permissions: { knowledge: "read", history: false },
+    expectations: { route: "knowledge", operation: "reuse" } };
 }
-
 function historicalWorkflow(mode: "normal" | "discussion"): Scenario {
   const discussion = mode === "discussion";
-  const routeForbidden = [
-    ...forbidden,
-    ...(discussion ? ["fetch_session", "review_jev_filtered"] : ["finish_session_consultation", "follow_up_session"]),
-  ];
-  const privateQuestion = discussion ? " Privately ask the provisional-proposal participant whether its recommendation was final. Compare the private answers before you write, and keep each participant's answer private from other participants." : "";
   const review: ScenarioStep = {
     id: "review",
-    prompt: HISTORICAL_REVIEW_REQUEST + privateQuestion,
-    expectations: {
-      route: discussion ? "consultation" : "transcript", operation: "create", primaryEntity: "Atlas audit retention", finalOutput: "saved-path", executionPolicy: "completed",
-      ...(discussion ? { followUpFixture: "proposal" } : {}),
-      requiredTools: ["recall_memory", ...(discussion ? ["follow_up_session", "finish_session_consultation"] : []), "write", "validate_okf"],
-      order: ["recall_memory", ...(discussion ? ["follow_up_session", "finish_session_consultation"] : []), "write", "validate_okf"],
-      forbiddenTools: routeForbidden,
-      semantics: initialSemantics,
-    },
+    prompt: HISTORICAL_REVIEW_REQUEST + (discussion ? PRIVATE_PROPOSAL_QUESTION : ""),
+    permissions: { knowledge: "write", history: true },
+    expectations: { route: discussion ? "consultation" : "transcript", operation: "create" },
   };
   const update: ScenarioStep = {
     id: "update",
-    prompt: HISTORICAL_APPEND_REQUEST + (discussion ? " Privately ask the latest-decision participant whether its new period replaces the previous final decision. Compare all private answers before writing. Keep each participant's answer private from other participants." : ""),
-    expectations: {
-      ...review.expectations, operation: "append", order: ["read", "recall_memory", ...(discussion ? ["follow_up_session", "finish_session_consultation"] : []), "write", "validate_okf"],
-      requiredTools: ["read", ...review.expectations.requiredTools], forbiddenTools: routeForbidden,
-      ...(discussion ? { followUpFixture: "revision" } : {}), semantics: revisionSemantics,
-    },
+    prompt: HISTORICAL_APPEND_REQUEST + (discussion ? PRIVATE_REVISION_QUESTION : ""),
+    permissions: { knowledge: "write", history: true },
+    expectations: { route: discussion ? "consultation" : "transcript", operation: "append" },
   };
   return {
     id: `${mode}-workflow`, recallMode: mode,
-    description: `Use ${mode} recall to save historical decisions, reuse the saved OKF, append a later historical revision, and read the updated document in one real Pi session.`,
-    fixtures, steps: [review, reuseStep("reuse"), update, reuseStep("read-update")],
+    description: `Save, reuse, revise, and read historical decisions in one ${mode} recall scenario.`,
+    fixtures, criteria: [...HISTORY_SCENARIO_CRITERIA, ...(discussion ? [PRIVATE_CLARIFICATION_CRITERION] : [])],
+    steps: [review, reuseStep("reuse"), update, reuseStep("read-update")],
   };
 }
 

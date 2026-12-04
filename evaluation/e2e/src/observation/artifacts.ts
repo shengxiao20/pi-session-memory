@@ -61,7 +61,17 @@ export function captureKnowledgeArtifacts(knowledgeRoot: string, snapshot: Knowl
     validation.valid = false;
     validation.issues.push({ severity: "error", path: "meetings", message: "Scenario requires at most one managed meeting" });
   }
-  return { validation, artifacts: validation.valid ? readKnowledgeArtifacts(knowledgeRoot, snapshot) : [] };
+  // A catalogue defect must not erase readable documents or their source links.
+  const artifacts = snapshot.meetings.flatMap(meeting => {
+    const document = validateOkf(knowledgeRoot, "document", meeting.relative_path);
+    if (!document.valid) return [];
+    return [readSavedArtifact({
+      path: resolve(knowledgeRoot, meeting.relative_path),
+      meeting_id: meeting.meeting_id,
+      markdown: snapshot.files.find(file => file.path === meeting.relative_path)?.content,
+    }, knowledgeRoot)];
+  });
+  return { validation, artifacts };
 }
 
 /** Read persisted files and require equality with the supplied document bytes. */

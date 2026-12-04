@@ -51,7 +51,7 @@
     .badge { display: inline-block; flex: none; border-radius: 5px; padding: 3px 10px; font: 700 11px/1.65 ui-monospace, monospace; letter-spacing: .4px; }
     .pass { color: #116149; background: #def5eb; }
     .fail { color: #9f1d27; background: #fee6e8; }
-    .error { color: #8c4310; background: #fff0da; }
+    .error, .blocked { color: #8c4310; background: #fff0da; }
     .pending { color: #536273; background: #eaf0f5; }
     .run-info { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 0 28px; padding: 16px; background: #f7f9fb; border-radius: 8px; }
     .run-info dt { font-size: 11px; color: var(--muted); }
@@ -135,13 +135,13 @@
   <header class="hero">
     <p class="eyebrow">PI SESSION MEMORY · E2E</p>
     <div class="hero-title"><h1>Scenario test report</h1>{{status}}</div>
-    <p class="hero-description">Review each scenario's questions, answers, real tool execution, check rules, and review Agent responses.</p>
+    <p class="hero-description">Review one verdict per scenario, linked findings, and the complete execution timeline. Archived step verdicts remain labeled.</p>
     <div class="counts">{{counts}}</div>
   </header>
   <div class="layout">
     <nav class="navigation" aria-label="Scenario navigation"><h2>Scenarios</h2><ul>{{navigation}}</ul></nav>
     <main>{{scenarios}}</main>
   </div>
-  <footer>Fixed template v1 · Saved run data · Evidence-based verdicts · Available offline</footer>
+  <footer>Fixed template v2 · Complete scenario trajectories · Saved evidence · Available offline</footer>
 </body>
 </html>
