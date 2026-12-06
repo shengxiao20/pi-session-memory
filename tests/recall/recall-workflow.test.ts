@@ -18,7 +18,7 @@ const { getDb, getSession, insertTurn, upsertSession } = await import("../../src
 const { recallTurns } = await import("../../src/recall/retriever.ts");
 const { recallProjectMemory } = await import("../../src/recall/project-retriever.ts");
 const { recallSequentially } = await import("../../src/recall/recall-workflow.ts");
-const options = { entities: ["target app", "needle"], primary_entity: "target app", question: "What did we decide about the target app needle?" };
+const options = { entities: ["target app", "needle"], question: "What did we decide about the target app needle?" };
 
 function addSession(session_id: string, source: "pi", cwd: string): void {
   upsertSession({ session_id, source, cwd, started_at: 1, model_id: null, jsonl_path: join(home, `${source}.jsonl`) });
@@ -42,15 +42,15 @@ const keepAll = async (_question: string, turns: RecallTurnResult[]) => reviewRe
 try {
   addSession("pi:target", "pi", "C:\\work\\target-app\\");
   addSession("pi:other", "pi", "/work/other-project");
-  const otherId = addTurn("pi:other", "global", 200, "needle outside the named project");
+  const otherId = addTurn("pi:other", "global", 200, "needle");
   const sharedId = addTurn("pi:target", "shared", 100, "needle identical transcript");
   const uniqueId = addTurn("pi:target", "unique", 90, "needle identical transcript");
   const belowLimitId = addTurn("pi:target", "below-limit", 80, "needle older candidate");
   const storedBefore = getSession("pi:target");
-  const literalGlobal = recallTurns(options);
-  const literalProject = recallProjectMemory(options);
-  assert.deepEqual(ids(literalGlobal), [otherId, sharedId]);
-  assert.deepEqual(ids(literalProject.results), [sharedId, uniqueId]);
+  const globalCandidates = recallTurns(options);
+  const projectCandidates = recallProjectMemory(options);
+  assert.deepEqual(ids(globalCandidates), [otherId, sharedId]);
+  assert.deepEqual(ids(projectCandidates.results), [sharedId, uniqueId]);
 
   const inputs: RecallTurnResult[][] = [];
   const progress: RecallWorkflowProgress[] = [];
@@ -60,13 +60,13 @@ try {
     update("reviewing candidates");
     return reviewResult(turns);
   }, (update) => progress.push(update));
-  assert.deepEqual(inputs, [literalGlobal, literalProject.results], "each existing search must keep its exact candidate ordering and limit");
-  assert.deepEqual(partialOverlap.global.results, literalGlobal);
+  assert.deepEqual(inputs, [globalCandidates, projectCandidates.results], "each existing search must keep its exact candidate ordering and limit");
+  assert.deepEqual(partialOverlap.global.results, globalCandidates);
   assert.deepEqual(ids(partialOverlap.project.results), [uniqueId], "deduplicate exact IDs, not identical text with a different ID");
   assert.equal(partialOverlap.project.duplicatesRemoved, 1);
   assert.equal(partialOverlap.project.stats.retained, 2, "Jev statistics must remain pre-deduplication statistics");
   assert.ok(!ids(partialOverlap.project.results).includes(belowLimitId), "deduplication must not refill from below the SQL limit");
-  assert.deepEqual(partialOverlap.project.sessions, literalProject.sessions);
+  assert.deepEqual(partialOverlap.project.sessions, projectCandidates.sessions);
   assert.deepEqual(progress.map((update) => update.stage), ["global", "global", "project", "project"]);
 
   let reviews = 0;
@@ -89,7 +89,7 @@ try {
   assert.deepEqual(ids(rejectedInProject.project.filteredOut.map((entry) => entry.turn)), [sharedId], "existing Jev audit evidence must not be changed");
   assert.deepEqual(getSession("pi:target"), storedBefore, "workflow must not alter indexed originals");
 
-  const noProject = await recallSequentially({ ...options, entities: ["missing directory", "needle"], primary_entity: "needle" }, keepAll, () => {});
+  const noProject = await recallSequentially({ ...options, entities: ["missing directory", "needle"] }, keepAll, () => {});
   assert.deepEqual(ids(noProject.global.results), [otherId, sharedId], "global search must remain unconditional when no project matches");
   assert.deepEqual(noProject.project.results, []);
   assert.equal(noProject.project.duplicatesRemoved, 0);
@@ -114,7 +114,7 @@ try {
   await Promise.resolve();
   assert.equal(orderedInputs.length, 1, "project review must not start while global review is pending");
   assert.deepEqual(orderedProgress.map((update) => update.stage), ["global"]);
-  const insertedAfterGlobalSearch = addTurn("pi:target", "inserted", 95, "needle added while global review waits");
+  const insertedAfterGlobalSearch = addTurn("pi:target", "inserted", 95, "needle identical transcript");
   releaseGlobal();
   const ordered = await pending;
   assert.deepEqual(ids(orderedInputs[1]!), [sharedId, insertedAfterGlobalSearch], "project retrieval itself must start only after global review completes");

@@ -131,7 +131,8 @@ export const TOOL_PROMPTS = {
       "Searches indexed conversation turns rather than complete message " +
       "entries or tool payloads. One call searches global turns, " +
       "then sessions whose stored directory names match the supplied " +
-      "entities. Each stage ranks and limits results before Jev " +
+      "entities. Transcript turns use SQLite FTS5 BM25 ranking, with " +
+      "higher scores ranked first. Each stage limits results before Jev " +
       "filtering; project results are deduplicated against global " +
       "turn IDs without refilling. Scope comes from supplied entities. " +
       "normal returns transcripts; discussion returns private answers " +
@@ -150,7 +151,7 @@ export const TOOL_PROMPTS = {
   [tools.reviewJevFiltered]: {
     description:
       "Audit possible Jev false negatives after SQLite history recall. " +
-      "Reuse the original entities, primary_entity and complete question. " +
+      "Reuse the original entities and complete question. " +
       "Returns only filtered-out turns with their maximum Jev noul relevance.",
     promptSnippet: "Audit transcript evidence omitted by Jev filtering.",
   },

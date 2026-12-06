@@ -63,11 +63,8 @@ export function registerRecallTools(
           minLength: 1,
           description: PARAMETER_HELP.recall.entities,
         }),
+        { minItems: 1 },
       ),
-      primary_entity: Type.String({
-        minLength: 1,
-        description: PARAMETER_HELP.recall.primaryEntity,
-      }),
       question: Type.String({
         minLength: 1,
         description: PARAMETER_HELP.recall.question,
@@ -225,11 +222,7 @@ export function registerRecallTools(
     description: TOOL_PROMPTS[TOOL_NAMES.reviewJevFiltered].description,
     promptSnippet: TOOL_PROMPTS[TOOL_NAMES.reviewJevFiltered].promptSnippet,
     parameters: Type.Object({
-      entities: Type.Array(Type.String({ minLength: 1 })),
-      primary_entity: Type.String({
-        minLength: 1,
-        description: PARAMETER_HELP.recall.reviewPrimaryEntity,
-      }),
+      entities: Type.Array(Type.String({ minLength: 1 }), { minItems: 1 }),
       question: Type.String({
         minLength: 1,
         description: PARAMETER_HELP.recall.reviewQuestion,
@@ -237,10 +230,7 @@ export function registerRecallTools(
     }),
     async execute(_id, options, _signal, update) {
       validateRecallQuery(options);
-      const globalLiteral = recallTurns({
-        entities: options.entities,
-        primary_entity: options.primary_entity,
-      });
+      const globalLiteral = recallTurns({ entities: options.entities });
       const projectLiteral = recallProjectMemory(options).results;
       const literal = [
         ...new Map(

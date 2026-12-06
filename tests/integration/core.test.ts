@@ -44,7 +44,8 @@ for (const [index, text] of ["deploy memory testing", "deploy memory release", "
   assert.equal(insertTurn({ turn_id: `pi:project-a:user-${index + 1}`, session_id: "pi:project-a", turn_index: index, ts: index + 1, user_text: text, reply_text: "confirmed", tool_names: null, user_message_id: `user-${index + 1}` }), true);
 }
 assert.deepEqual(recallTurns({ entities: ["deploy"] }).map((turn) => turn.turn_id), ["pi:project-a:user-2", "pi:project-a:user-1"]);
-assert.deepEqual(recallTurns({ entities: ["%_\\"] }).map((turn) => turn.turn_id), ["pi:project-a:user-3"]);
+assert.deepEqual(recallTurns({ entities: ["marker"] }).map((turn) => turn.turn_id), ["pi:project-a:user-3"]);
+assert.deepEqual(recallTurns({ entities: ["%_\\"] }), [], "punctuation without tokens does not match transcript text");
 assert.deepEqual(recallTurns({ entities: ["deploy"], cwd: "/wrong" }), []);
 assert.deepEqual(recallTurns({ entities: ["deploy"], sessionIds: ["pi:missing"] }), []);
 for (let index = 0; index < 6; index++) {
@@ -53,12 +54,16 @@ for (let index = 0; index < 6; index++) {
 assert.equal(recallTurns({ entities: ["complete"] }).length, 2, "recall uses the configured result limit");
 upsertSession({ session_id: "pi:memory-project", source: "pi", cwd: "C:\\work\\pi-session-memory\\", started_at: 11, model_id: null, jsonl_path: "/tmp/pi-session-memory.jsonl" });
 assert.equal(insertTurn({ turn_id: "pi:memory-project:user-1", session_id: "pi:memory-project", turn_index: 0, ts: 11, user_text: "设计数据库 schema", reply_text: "SQLite tables", tool_names: null, user_message_id: "memory-user-1" }), true);
-const bilingualTopicEntities = ["数据库", "database"];
+const bilingualTopicEntities = ["设计数据库", "database"];
 assert.deepEqual(recallTurns({ entities: bilingualTopicEntities }).map((turn) => turn.turn_id), ["pi:memory-project:user-1"]);
-const projectEntities = ["pi session memory", "数据库", "database"];
+const projectEntities = ["pi session memory", ...bilingualTopicEntities];
 const projectRecall = recallProjectMemory({ entities: projectEntities });
 assert.deepEqual(projectRecall.results.map((turn) => turn.turn_id), ["pi:memory-project:user-1"]);
-assert.equal(recallTurns({ entities: ["pi-session-memory"] }).length, 0);
+assert.deepEqual(
+  recallTurns({ entities: ["pi-session-memory"] }).map((turn) => turn.turn_id),
+  ["pi:project-a:user-2", "pi:project-a:user-1"],
+  "hyphenated phrases are tokenized into searchable terms",
+);
 const missingProjectEntities = ["pi session memory", "不存在主题", "nonexistent topic"];
 const noTopicProjectRecall = recallProjectMemory({ entities: missingProjectEntities });
 assert.deepEqual(noTopicProjectRecall.results, []);
@@ -76,7 +81,7 @@ assert.deepEqual(olderProjectMatch.results.map((turn) => turn.turn_id), ["pi:mem
 assert.deepEqual(olderProjectMatch.sessions.map((session) => session.session_id), ["pi:memory-project"]);
 upsertSession({ session_id: "pi:native-app", source: "pi", cwd: "/workspace/pi-native-app", started_at: 12, model_id: null, jsonl_path: "/tmp/pi-native-app.jsonl" });
 assert.equal(insertTurn({ turn_id: "pi:native-app:user-1", session_id: "pi:native-app", turn_index: 0, ts: 12, user_text: "数据库 design", reply_text: "SQLite", tool_names: null, user_message_id: "native-app-user-1" }), true);
-assert.deepEqual(recallProjectMemory({ entities: ["pi native app", ...bilingualTopicEntities] }).sessions.map((session) => session.session_id), ["pi:native-app"]);
+assert.deepEqual(recallProjectMemory({ entities: ["pi native app", "数据库", "database"] }).sessions.map((session) => session.session_id), ["pi:native-app"]);
 assert.deepEqual(fetchTurnContext("pi:project-a:user-2", 0, 0).stored.turns.map((turn) => turn.turn_id), ["pi:project-a:user-2"]);
 upsertSession({ session_id: "pi:session-uuid", source: "pi", cwd: "/workspace/project-a", started_at: 10, model_id: null, jsonl_path: "/tmp/session.jsonl" });
 assert.equal(insertTurn({ turn_id: "pi:session-uuid:user-1", session_id: "pi:session-uuid", turn_index: 0, ts: 10, user_text: "Pi source-prefix test", reply_text: "confirmed", tool_names: null, user_message_id: "user-1" }), true);

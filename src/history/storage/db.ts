@@ -42,7 +42,7 @@ export function getDb(): DatabaseSync {
     _migrate(db);
     db.exec(SCHEMA);
     installMemoryTurnExclusion(db);
-    db.function("memory_lower", { deterministic: true }, text => (text as string).toLowerCase());
+    _installRecallFts(db);
     _db = db;
     return db;
   } catch (error) {
@@ -71,6 +71,40 @@ function _migrate(db: DatabaseSync): void {
   db.exec("DROP TABLE IF EXISTS memory_sources");
   db.exec("DROP TABLE IF EXISTS cache_migration_audit");
   db.exec("DROP TABLE IF EXISTS memories");
+}
+
+/** Maintain a token index for BM25 recall over existing and new raw turns. */
+function _installRecallFts(db: DatabaseSync): void {
+  const indexExists = db.prepare(
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'turns_fts'",
+  ).get() !== undefined;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.exec(`CREATE VIRTUAL TABLE IF NOT EXISTS turns_fts USING fts5(
+      user_text, reply_text, content = 'turns', content_rowid = 'rowid',
+      tokenize = 'unicode61'
+    )`);
+    db.exec(`CREATE TRIGGER IF NOT EXISTS turns_fts_insert AFTER INSERT ON turns BEGIN
+      INSERT INTO turns_fts(rowid, user_text, reply_text)
+      VALUES (new.rowid, new.user_text, new.reply_text);
+    END`);
+    db.exec(`CREATE TRIGGER IF NOT EXISTS turns_fts_delete AFTER DELETE ON turns BEGIN
+      INSERT INTO turns_fts(turns_fts, rowid, user_text, reply_text)
+      VALUES ('delete', old.rowid, old.user_text, old.reply_text);
+    END`);
+    db.exec(`CREATE TRIGGER IF NOT EXISTS turns_fts_update
+      AFTER UPDATE OF user_text, reply_text ON turns BEGIN
+      INSERT INTO turns_fts(turns_fts, rowid, user_text, reply_text)
+      VALUES ('delete', old.rowid, old.user_text, old.reply_text);
+      INSERT INTO turns_fts(rowid, user_text, reply_text)
+      VALUES (new.rowid, new.user_text, new.reply_text);
+    END`);
+    if (!indexExists) db.exec("INSERT INTO turns_fts(turns_fts) VALUES ('rebuild')");
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
 }
 
 export interface SessionRow { session_id: string; source: "pi"; cwd: string; started_at: number; model_id: string | null; jsonl_path: string; }

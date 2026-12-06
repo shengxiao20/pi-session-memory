@@ -41,16 +41,15 @@ export const PARAMETER_HELP = {
   },
   recall: {
     entities:
-      "Literal topic entities for global search and discovery of stored " +
-      "session directory names for project search.",
-    primaryEntity:
-      "Complete core phrase copied verbatim from question and included " +
-      "in entities. A literal case-insensitive hit adds +10 per turn " +
-      "before ranking and limiting results.",
-    question:
-      `${COMPLETE_REQUEST_HELP} Must contain primary_entity verbatim; ` +
-      "also used for Jev relevance filtering.",
-    reviewPrimaryEntity: `Same primary_entity as ${tools.recallMemory}.`,
+      "Specific search phrases derived from the request's intent. Cover " +
+      "the main subject, requested action, related components, and " +
+      "distinctive details. Include likely alternate names, acronyms, or " +
+      "language variants when they name the same concept. SQLite FTS5 " +
+      "tokenizes these phrases and ranks matching turns with BM25; recall " +
+      "does not require an exact substring. Project discovery separately " +
+      "matches each phrase's token sequence in stored session directory " +
+      "names. Avoid generic terms and loosely related concepts.",
+    question: `${COMPLETE_REQUEST_HELP} Also used for Jev relevance filtering.`,
     reviewQuestion:
       `${COMPLETE_REQUEST_HELP} ` + `Same question as ${tools.recallMemory}.`,
     fetchTurnId:

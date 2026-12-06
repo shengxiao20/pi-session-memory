@@ -4,10 +4,8 @@ import { recallTurns } from "./retriever.ts";
 import type { RecallTurnResult } from "../contracts/recall.ts";
 
 export interface ProjectRecallOptions {
-  /** Literal entities used both to discover stored session directory names and search matched sessions' turns. */
+  /** Search phrases used for session-directory discovery and BM25 transcript search. */
   entities: string[];
-  /** Complete phrase bonus for transcript ranking; low-level literal retrieval may omit it. */
-  primary_entity?: string;
 }
 
 export interface ProjectSessionCandidate {
@@ -28,7 +26,7 @@ export interface ProjectRecallResult {
 export function recallProjectMemory(options: ProjectRecallOptions): ProjectRecallResult {
   const projectSessions = findProjectSessions(options);
   const results = projectSessions.length
-    ? recallTurns({ entities: options.entities, primary_entity: options.primary_entity, sessionIds: projectSessions.map((session) => session.session_id) })
+    ? recallTurns({ entities: options.entities, sessionIds: projectSessions.map((session) => session.session_id) })
     : [];
   const resultSessionIds = new Set(results.map((result) => result.session_id));
   const sessions = results.length
@@ -55,7 +53,7 @@ export function findProjectSessions(options: ProjectRecallOptions): ProjectSessi
 
 /** Render entity-to-session-name discovery separately from matched-session turn search. */
 export function formatProjectRecallResults(result: ProjectRecallResult, options: ProjectRecallOptions): string {
-  const header = ["# Project recall results", ...(options.primary_entity === undefined ? [] : [`**Primary entity:** \`${options.primary_entity}\` · transcript complete phrase bonus: +10`]), `**Session-name entities:** ${options.entities.map((entity) => `\`${entity}\``).join(", ")}`, "**Session-name match:** any entity's normalized token sequence in the final directory name of stored session CWDs", `**Matched sessions:** ${result.sessions.length}`, `**Transcript results:** ${result.results.length}`].join("\n");
+  const header = ["# Project recall results", `**Session-name entities:** ${options.entities.map((entity) => `\`${entity}\``).join(", ")}`, "**Session-name match:** any entity's normalized token sequence in the final directory name of stored session CWDs", "**Transcript ranking:** SQLite FTS5 BM25 · higher scores rank first", `**Matched sessions:** ${result.sessions.length}`, `**Transcript results:** ${result.results.length}`].join("\n");
   if (result.results.length) {
     const turns = result.results.map((turn) => `### Matched project session · turn ${turn.turn_index}\n**Fetch turn ID:** \`${turn.turn_id}\` (pass this exact value to \`fetch_session.turn_id\`)\n**Session ID:** \`${turn.session_id}\`\n**You:** ${turn.user_text}\n${turn.reply_text ? `**Assistant:** ${turn.reply_text}` : ""}`).join("\n\n");
     return `${header}\n\n## Entity matches within discovered project sessions\n${turns}`;

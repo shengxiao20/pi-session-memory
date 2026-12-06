@@ -483,7 +483,7 @@ extension({
 } as any);
 const finishConsultationParameters = extensionTools.get("finish_session_consultation").parameters;
 assert.ok(Value.Check(finishConsultationParameters, { consultation_id: "active-consultation" }));
-const discussionOptions = { entities: ["historical", "consultation"], primary_entity: "historical", question: "What does historical evidence say about consultation?" };
+const discussionOptions = { entities: ["historical", "consultation"], question: "What does historical evidence say about consultation?" };
 const startDiscussion = async () => {
   const callsBefore = calls.length;
   const picker = simulateSelection(["\r"]);

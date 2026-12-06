@@ -28,7 +28,7 @@ export async function recallSequentially(
     stage: "global", message: `Global recall: ${message}\nProject recall: waiting for global recall.`,
   });
   globalProgress("searching all indexed turns…");
-  const global = await review(options.question, recallTurns({ entities: options.entities, primary_entity: options.primary_entity }), globalProgress);
+  const global = await review(options.question, recallTurns({ entities: options.entities }), globalProgress);
 
   const projectProgress = (message: string) => progress({
     stage: "project", message: `Global recall: complete — ${global.results.length} turns returned.\nProject recall: ${message}`,
