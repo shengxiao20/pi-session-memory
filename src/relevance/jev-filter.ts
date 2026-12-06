@@ -18,7 +18,7 @@ interface JevWorkItem {
 }
 
 export interface JevFilterStats {
-  /** Whether jev actively filtered candidates or literal recall remained in use. */
+  /** Whether jev filtered candidates or the ranked recall results remained in use. */
   status: "filtered" | "disabled" | "unavailable";
   model: JevModel;
   contextWindow: number;
@@ -31,7 +31,7 @@ export interface JevFilterStats {
 export interface JevFilteredOutTurn { turn: RecallTurnResult; noul: number; }
 export interface JevFilterResult { results: RecallTurnResult[]; filteredOut: JevFilteredOutTurn[]; stats: JevFilterStats; }
 
-/** Judge each already-ranked literal recall candidate against the complete user question through Jev noul decisions. */
+/** Judge each ranked recall candidate against the complete user question through Jev noul decisions. */
 export async function filterRecallWithJev(runtime: JevRuntime, question: string, candidates: RecallTurnResult[]): Promise<JevFilterResult> {
   const model = runtime.selectedModel();
   const contextWindow = runtime.contextWindow();

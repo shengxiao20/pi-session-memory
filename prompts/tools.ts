@@ -111,6 +111,28 @@ export const TOOL_PROMPTS = {
       "replacement; the result contains the saved path and settings.",
     promptGuidelines: [SETUP_NOTICE],
   },
+  [tools.generateOkfFrontmatter]: {
+    description:
+      "Generate YAML frontmatter for an OKF concept without writing a " +
+      "file. Pass semantic fields in a metadata mapping. Code supplies " +
+      "generated.by and generated.at, serializes the mapping, and defaults " +
+      "new Meeting Minutes to status: draft when omitted. Do not include " +
+      "generated in the input. Use native Pi file tools to write the " +
+      "returned frontmatter and body, then validate the saved files.",
+    promptSnippet: "Generate code-owned OKF frontmatter for a concept.",
+    promptGuidelines: [OKF_OUTPUT_NOTICE],
+  },
+  [tools.generateOkfDirectoryIndex]: {
+    description:
+      "Generate Markdown for an OKF directory index without writing a " +
+      "file. Supply the complete set of immediate-child entries. Code " +
+      "sorts and escapes links, rejects duplicate or invalid targets, and " +
+      "adds the okf_version header only when root is true. Preserve all " +
+      "existing entries when updating an index. Use native Pi file tools " +
+      "to write the result, then validate the saved files.",
+    promptSnippet: "Generate code-owned OKF directory navigation.",
+    promptGuidelines: [OKF_OUTPUT_NOTICE],
+  },
   [tools.validateOkf]: {
     description:
       "Validate saved OKF frontmatter, evidence links and navigation " +
@@ -131,9 +153,10 @@ export const TOOL_PROMPTS = {
       "Searches indexed conversation turns rather than complete message " +
       "entries or tool payloads. One call searches global turns, " +
       "then sessions whose stored directory names match the supplied " +
-      "entities. Transcript turns use SQLite FTS5 BM25 ranking, with " +
-      "higher scores ranked first. Each stage limits results before Jev " +
-      "filtering; project results are deduplicated against global " +
+      "entities. SQLite FTS5 finds transcript candidates. Ranking " +
+      "prioritizes the first core entity, literal entity-phrase coverage, " +
+      "and recency. Each stage limits results before Jev filtering; " +
+      "project results are deduplicated against global " +
       "turn IDs without refilling. Scope comes from supplied entities. " +
       "normal returns transcripts; discussion returns private answers " +
       "from user-confirmed historical sessions. choice asks through a " +

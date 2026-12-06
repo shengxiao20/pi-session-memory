@@ -71,8 +71,7 @@ export class ConsultationPresentation {
       answer(value, this.number(args.consultation_id!, value.sessionId));
       if (options.expanded) text(`Consultation: ${args.consultation_id}`);
     } else if (tool === "finish_session_consultation") {
-      const value = result.details as { path: string };
-      text(`Draft OKF minutes saved: ${value.path}`);
+      text("Consultation finished. OKF minutes save after the final response.");
       if (options.expanded) text(`Consultation: ${args.consultation_id}`);
     } else if (tool === "cancel_session_consultation") {
       text("Consultation cancelled. Historical participants released.");

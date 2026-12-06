@@ -2,17 +2,28 @@
 
 ## [Unreleased]
 
-### E2E evaluation reporting
+## [3.2.0]
 
-- Captures SDK model usage per scenario step for the main agent, consultation
-  participants, and Judge. Tool executions are separate from model requests.
-- Persists per-request usage and price estimates, including pending or failed
-  requests, and displays step, run, and report-wide totals in HTML.
-- Uses SDK `totalTokens` for totals and keeps token categories separate. Costs
-  use the editable price table, with USD and CNY totals kept separate and
-  unavailable usage or prices identified explicitly. Actual bills can differ.
-- Updates scenario expectations for native file authoring and validation.
-  Evaluation commands are documented in `evaluation/e2e/README.md`.
+### Code-generated OKF structure and E2E workflow
+
+- Adds `generate_okf_frontmatter` and `generate_okf_directory_index`. Code
+  serializes OKF metadata and navigation; native Pi file tools still write.
+- Adds the project `/e2e` command. Each run writes `scenario-io.json` with
+  deterministic verdicts and scenario inputs and outputs; E2E commands no
+  longer generate HTML reports.
+- Keeps raw traces and SDK usage estimates for deterministic assessment and
+  archived-run compatibility. The Pi command reviews only scenario I/O.
+- Updates E2E guidance and scenario checks for generated OKF structure.
+
+## [3.1.0]
+
+### History retrieval
+
+- Uses SQLite FTS5 to find transcript candidates, then ranks them by core
+  entity match, literal entity-phrase coverage, and recency.
+- Places the core subject first in `entities`; `question` remains the complete
+  request and is not converted into the FTS query.
+- Keeps Jev relevance filtering separate from candidate retrieval.
 
 ## [3.0.0]
 

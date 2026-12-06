@@ -28,9 +28,12 @@ export const HISTORY_ROUTING_NOTICE =
   "messages on the current branch; SQLite searches indexed conversation " +
   "turns across sessions. Current-session detail recovery uses ordinary " +
   "tool results without starting the historical review and minutes " +
-  "workflow. SQLite historical research keeps its evidence comparison " +
-  "and saved-output workflow. Both routes retrieve " +
-  "recorded conversations rather than general external knowledge.";
+  "workflow. After each completed SQLite history research task, present " +
+  "the findings. The extension automatically saves draft OKF minutes " +
+  "after the final assistant response and adds the saved path or error. " +
+  "Do not ask for save approval or write a duplicate. " +
+  "Both routes retrieve recorded conversations rather than general " +
+  "external knowledge.";
 
 export const COMPACTED_HISTORY_NOTICE =
   "Use decompaction for remembered current-session details omitted " +
@@ -122,20 +125,24 @@ export const EVIDENCE_COMPARISON_NOTICE =
 
 export const TRANSCRIPT_WORKFLOW_NOTICE =
   `Transcript workflow: ${tools.recallMemory} -> compare evidence -> ` +
-  "when the user explicitly requests a saved document, use native Pi " +
-  "file tools to write it and validate it with validate_okf. " +
-  `Use ${tools.reviewJevFiltered} to audit possible Jev false negatives ` +
-  `and ${tools.fetchSession} for missing excerpt context. Cite only ` +
-  "evidence visible to the main Agent.";
+  `use ${tools.reviewJevFiltered} to audit possible Jev false negatives ` +
+  `and ${tools.fetchSession} for missing excerpt context. After all ` +
+  "needed retrieval steps, answer the user. The extension automatically " +
+  "saves draft OKF minutes after the final assistant response and adds " +
+  "the saved path or error. Do not ask for approval or create a duplicate. " +
+  "Cancelled or failed retrievals are not saved. Cite only evidence " +
+  "visible to the main Agent.";
 
 export const DISCUSSION_WORKFLOW_NOTICE =
   `Discussion workflow: ${tools.recallMemory} -> compare private answers ` +
   `-> optional ${tools.followUpSession} -> ` +
-  `${tools.finishSessionConsultation} to close and return evidence -> ` +
-  "native Pi file tools to write and validate requested minutes. Copy " +
+  `${tools.finishSessionConsultation} to close and return evidence. Copy ` +
   "the target answer's follow_up_args unchanged and add question. Cite " +
-  "returned source_id values, including each follow-up's own ID. " +
-  "For cancellation, call " +
+  "returned source_id values, including each follow-up's own ID. After " +
+  "closing and comparing the consultation, answer the user. The " +
+  "extension automatically saves draft OKF minutes after the final " +
+  "assistant response and adds the saved path or error. Do not ask for " +
+  "approval or create a duplicate. For cancellation, call " +
   `${tools.cancelSessionConsultation}.`;
 
 export const EVIDENCE_REFRESH_NOTICE =
@@ -148,8 +155,13 @@ export const OKF_APPEND_NOTICE =
   "For explicit appends, read the selected minutes and its linked " +
   "evidence using the native file path from the catalogue. Preserve its " +
   "meeting_id, earlier evidence, and user-selected location. Do not " +
-  "invent evidence IDs. Validate the affected document or catalogue " +
-  "after editing.";
+  "invent evidence IDs. Preserve all existing metadata and sources, then " +
+  "pass the updated mapping without generated to " +
+  `${tools.generateOkfFrontmatter}. ` +
+  "Use its returned frontmatter with native Pi file tools. Read existing " +
+  "indexes and preserve unaffected entries, then regenerate each changed " +
+  `index with ${tools.generateOkfDirectoryIndex}. ` +
+  "Validate the affected document or catalogue after editing.";
 
 export const SAVED_OKF_FINAL_NOTICE =
   "Keep the chat answer independent from the saved OKF document. " +
@@ -165,20 +177,26 @@ export const SAVED_OKF_READ_NOTICE =
 
 export const CURRENT_CONTEXT_WORKFLOW_NOTICE =
   "For an explicit current-context save, use only visible context and " +
-  "native Pi file tools. For an append, read the existing target first " +
-  "and preserve its path, meeting_id, prior content, and evidence. " +
-  "Do not retrieve history unless the user asks. Use context-1 for a " +
-  "new current-context snapshot. On append, choose an unused context-N " +
-  "source ID and cite it without changing earlier IDs. Label the snapshot " +
-  "as Agent-supplied and independently unverified. Validate after writing.";
+  "native Pi file tools. Generate each new or updated OKF header with " +
+  `${tools.generateOkfFrontmatter} and each affected index with ` +
+  `${tools.generateOkfDirectoryIndex}; these tools do not write files. ` +
+  "For an append, read the existing target first and preserve its path, " +
+  "meeting_id, prior content, and evidence. Do not retrieve history unless " +
+  "the user asks. Use context-1 for a new current-context snapshot. On " +
+  "append, choose an unused context-N source ID and cite it without " +
+  "changing earlier IDs. Label the snapshot as Agent-supplied and " +
+  "independently unverified. Validate after writing.";
 
 export const OKF_AUTHORING_NOTICE =
   "OKF file specification: concepts use Markdown with a YAML mapping " +
   "between opening and closing --- lines. Require a non-empty type. " +
   "For new minutes use type: Meeting Minutes, a title, a short description, " +
-  "status: draft, and tags as a list. Preserve existing custom keys and " +
-  "optional metadata; do not add invented verification. generated.by " +
-  "identifies the producer; generated.at uses ISO 8601 with a UTC offset. " +
+  "status: draft, and tags as a list. Pass semantic metadata to " +
+  `${tools.generateOkfFrontmatter} without a generated field; code ` +
+  "serializes YAML and supplies generated.by and generated.at. The tool " +
+  "defaults new Meeting Minutes to status: draft. Do not call shell date or " +
+  "handwrite generated fields. Preserve existing custom keys and optional " +
+  "metadata; do not add invented verification. " +
   "Keep conclusions separate from evidence. Link each cited source in " +
   "sources with an id and a resource such as ./evidence-1.md. Meeting " +
   "evidence links must name sibling Markdown files. Evidence types are " +
@@ -192,7 +210,11 @@ export const OKF_AUTHORING_NOTICE =
   "starts with # Title and uses * [Title](child/) - Description or " +
   "* [Title](child.md) - Description for immediate children. Only the root " +
   'index may have frontmatter, containing only okf_version: "0.2". ' +
-  "Keep navigation links synchronized after moving or editing files. " +
+  `Use ${tools.generateOkfDirectoryIndex} for every new or changed index; ` +
+  "provide the complete immediate-child entries and set root true only " +
+  "for the knowledge root. Code adds the root version header and encodes " +
+  "the links. Keep navigation links synchronized after moving or " +
+  "editing files. " +
   "validate_okf accepts paths relative to knowledge_root; catalogue scope " +
   "checks the whole collection. It does not verify factual claims.";
 
@@ -220,6 +242,6 @@ export const CONSULTATION_CLOSED_GUIDANCE =
 
 export const CONSULTATION_ACTIVE_GUIDANCE =
   `${MAIN_AGENT_NOTICE} ${DISCUSSION_WORKFLOW_NOTICE} ` +
-  `${EVIDENCE_REFRESH_NOTICE} ${SAVED_OKF_FINAL_NOTICE} ` +
+  `${EVIDENCE_REFRESH_NOTICE} ` +
   "Participants remain available until this run ends. Use transcript " +
   "reads only for a specific evidence gap, not as a consultation fallback.";

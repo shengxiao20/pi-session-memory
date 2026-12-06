@@ -21,6 +21,12 @@ const conclusion = { ...knowledgeFields, description: "Joule research findings a
 const final = { role: "assistant", content: [{ type: "text", text: "A different summary" }], stopReason: "stop", timestamp: 1 } as AssistantMessage;
 const turn = { turn_id: "pi:historical:abc", session_id: "pi:historical", turn_index: 7, source: "pi" as const, cwd: home, ts: 1, user_text: "Joule Engagement Layer", reply_text: "Research, not deployment.", score: 11 };
 const defaultRoot = join(configRoot, "knowledge");
+function automaticMinutes(root: string): string[] {
+  const topicRoot = join(root, "meetings", "historical-retrieval");
+  return existsSync(topicRoot)
+    ? readdirSync(topicRoot).filter((entry) => entry !== "index.md")
+    : [];
+}
 try {
   assert.equal(resolveKnowledgePath(), defaultRoot);
   configure({ recallMode: "discussion", consultation: { timeoutMs: 1000 } });
@@ -29,9 +35,22 @@ try {
   const output = new MemoryOutput();
   assert.equal(output.finalize(final), final, "unrelated responses stay unchanged");
   assert.throws(() => output.save("question", conclusion));
-  output.addTranscript([turn, turn]);
+  output.addTranscript([turn, turn], "Review Joule history");
   assert.deepEqual(output.sourceIds(), [{ id: "transcript-1", session_id: turn.session_id }]);
-  assert.equal(output.finalize(final), final, "an unsaved conclusion does not suppress the chat answer");
+  const autoSaved = output.finalize(final);
+  assert.notEqual(autoSaved, final, "completed retrievals report their archive result");
+  const autoIds = automaticMinutes(defaultRoot);
+  assert.equal(autoIds.length, 1);
+  const autoPath = join(defaultRoot, "meetings", "historical-retrieval", autoIds[0]!, "minutes.md");
+  assert.ok(existsSync(autoPath));
+  const autoMessage = autoSaved.content
+    .map((block) => ("text" in block ? block.text : ""))
+    .join("\n");
+  assert.ok(autoMessage.includes(autoPath), "the final response includes the saved path");
+  const autoMetadata = readConceptMetadata(readFileSync(autoPath, "utf8"), autoPath);
+  assert.equal(autoMetadata.type, "Meeting Minutes");
+  assert.equal(autoMetadata.status, "draft");
+  assert.deepEqual(autoMetadata.sources, [{ id: "transcript-1", resource: "./evidence-1.md", title: `Transcript evidence from ${turn.session_id}` }]);
   const toolMessage = { ...final, content: [{ type: "toolCall", id: "call", name: "finish_memory_recall", arguments: {} }] } as AssistantMessage;
   assert.equal(output.finalize(toolMessage), toolMessage, "tool-call messages remain executable");
   assert.throws(() => output.save("question", { ...conclusion, actions: " " }));
@@ -68,10 +87,14 @@ try {
   assert.ok(!firstEvidence.includes(otherSession.user_text));
   assert.ok(secondEvidence.includes(otherSession.user_text) && !secondEvidence.includes(turn.user_text));
   assert.equal(readdirSync(groupedDirectory).length, 4, "one evidence file per distinct session");
-  output.addTranscript([turn]);
-  assert.equal(output.finalize(final), final, "duplicate-only retrieval preserves the chat answer");
-  output.addTranscript([sameSession]);
-  assert.equal(output.finalize(final), final, "additional evidence does not gate the chat answer");
+  let minutesBeforeRetrieval = automaticMinutes(defaultRoot).length;
+  output.addTranscript([turn], "Review Joule history");
+  assert.notEqual(output.finalize(final), final);
+  assert.equal(automaticMinutes(defaultRoot).length, minutesBeforeRetrieval + 1, "duplicate-only retrieval creates a record");
+  minutesBeforeRetrieval = automaticMinutes(defaultRoot).length;
+  output.addTranscript([sameSession], "Review Joule history with context");
+  assert.notEqual(output.finalize(final), final);
+  assert.equal(automaticMinutes(defaultRoot).length, minutesBeforeRetrieval + 1, "additional evidence creates a new record");
   assert.equal(readFileSync(saved.path, "utf8"), saved.markdown, "retrieval preserves the earlier saved file");
   const resaved = output.save("Review Joule with additional context", { ...conclusion, findings: "Compared both turns.[^transcript-1]" });
   assert.notEqual(resaved.path, saved.path, "saving again creates a new conclusion");
@@ -79,7 +102,8 @@ try {
   const resavedEvidence = readFileSync(join(defaultRoot, "meetings", conclusion.topic_path, resaved.meeting_id, "evidence-1.md"), "utf8");
   for (const source of [turn, sameSession]) assert.ok(resavedEvidence.includes(source.turn_id), "the new conclusion retains all evidence from this run");
   assert.equal(readFileSync(saved.path, "utf8"), saved.markdown, "saving again preserves the previous document");
-  output.startDiscussion();
+  output.reset();
+  output.startDiscussion("Review discussion evidence");
   assert.throws(() => output.save("question", conclusion));
   output.cancelDiscussion();
   assert.equal(output.finalize(final), final, "cancelling Discussion preserves the chat answer");
@@ -87,9 +111,13 @@ try {
   assert.equal(output.finalize(final), final);
   output.addTranscript([]);
   const empty = output.save("No matches", { ...conclusion, findings: "None" });
-  assert.equal(output.finalize(final), final, "an empty result can still receive a direct answer");
-  output.addTranscript([]);
-  assert.equal(output.finalize(final), final, "a repeated empty retrieval does not gate the chat answer");
+  let emptyMinutes = automaticMinutes(defaultRoot).length;
+  assert.notEqual(output.finalize(final), final);
+  assert.equal(automaticMinutes(defaultRoot).length, emptyMinutes + 1, "an empty completed retrieval is archived");
+  emptyMinutes = automaticMinutes(defaultRoot).length;
+  output.addTranscript([], "Repeat empty search");
+  assert.notEqual(output.finalize(final), final);
+  assert.equal(automaticMinutes(defaultRoot).length, emptyMinutes + 1, "a repeated empty retrieval creates a separate record");
   assert.equal(readFileSync(empty.path, "utf8"), empty.markdown, "empty retrieval preserves saved files");
   output.save("No matches after another read", { ...conclusion, findings: "None" });
   assert.equal(output.finalize(final), final);
@@ -104,7 +132,11 @@ try {
   output.reset(); output.addTranscript([turn]);
   const vaultRecall = output.save("Review Joule", conclusion);
   assert.equal(vaultRecall.path, join(vaultKnowledge, "meetings", conclusion.topic_path, vaultRecall.meeting_id, "minutes.md"));
-  assert.equal(output.finalize(final), final);
+  const vaultAutoSave = output.finalize(final);
+  assert.ok(
+    (vaultAutoSave.content.at(-1) as { text: string }).text.includes(vaultKnowledge),
+    "automatic archive uses the configured knowledge root",
+  );
   output.reset(); output.startDiscussion();
   const discussion = writeMeetingMinutes({ id: "discussion", owner: "main", question: "Review Joule", knowledgePath: resolveKnowledgePath(), timeoutMs: 1000,
     answers: [{ sessionId: turn.session_id, question: "Review Joule", answer: "Research only", messageIds: ["message"] }], evidence: [turn],
@@ -116,17 +148,32 @@ try {
   assert.ok(!existsSync(join(vault, "index.md")), "vault root notes are not plugin output");
   assert.deepEqual(readdirSync(join(defaultRoot, "meetings")), defaultMeetingsBefore, "custom storage must replace default storage, not duplicate it");
   configure({ knowledgePath: join(configRoot, "config.json") });
-  output.reset(); output.addTranscript([turn]);
-  assert.throws(() => output.save("question", conclusion));
-  assert.equal(output.finalize(final), final, "storage failure does not replace or suppress the chat answer");
+  output.reset();
+  assert.throws(() => output.addTranscript([turn]));
+  assert.equal(output.finalize(final), final, "invalid storage does not affect unrelated chat output");
   assert.ok(!existsSync(join(home, "missing")));
   assert.deepEqual(readdirSync(join(defaultRoot, "meetings")), defaultMeetingsBefore);
   configure({ knowledgePath: "relative-root" });
   assert.throws(() => resolveKnowledgePath());
   configure({ knowledgePath: join(configRoot, "config.json") });
   assert.throws(() => resolveKnowledgePath());
+  const failureRoot = join(home, "auto-save-failure");
+  mkdirSync(failureRoot);
+  configure({ knowledgePath: failureRoot });
+  const failedOutput = new MemoryOutput();
+  failedOutput.addTranscript([turn], "Archive failure behavior");
+  rmSync(failureRoot, { recursive: true, force: true });
+  writeFileSync(failureRoot, "block directory creation");
+  const failedAnswer = failedOutput.finalize(final);
+  assert.equal(failedAnswer.content[0], final.content[0], "automatic save failure preserves the final answer block");
+  const failureNotice = failedAnswer.content.at(-1);
+  if (!failureNotice || !("text" in failureNotice) || typeof failureNotice.text !== "string") {
+    throw new Error("Automatic save failure must remain visible");
+  }
+  assert.match(failureNotice.text, /Error|ENOTDIR|ENOENT/);
   const aborted = { ...final, stopReason: "aborted" } as AssistantMessage;
   assert.equal(output.finalize(aborted), aborted);
+  configure();
   output.reset(); output.startDiscussion(); output.cancelDiscussion();
   assert.equal(output.finalize(final), final, "explicit cancellation without transcript work does not fabricate minutes");
   const context = "The current task is independent OKF writing.\n共享写入器，保持来源真实性。";
@@ -155,9 +202,11 @@ try {
     assert.throws(() => output.saveContext("Save again", " ", contextConclusion));
     assert.throws(() => output.saveContext(" ", context, contextConclusion));
     assert.throws(() => output.saveContext("Save again", context, { ...contextConclusion, actions: " " }));
-    output.reset(); output.addTranscript([]);
+    output.reset(); output.addTranscript([], "Empty historical lookup");
     assert.throws(() => output.saveContext("Save again", context, contextConclusion));
-    assert.equal(output.finalize(final), final, "transcript activity does not gate the chat answer");
+    const rootMinutes = automaticMinutes(root).length;
+    assert.notEqual(output.finalize(final), final);
+    assert.equal(automaticMinutes(root).length, rootMinutes + 1, "transcript retrieval archives independently of current-context writing");
     output.reset(); output.startDiscussion();
     assert.throws(() => output.saveContext("Save again", context, contextConclusion));
     output.cancelDiscussion();

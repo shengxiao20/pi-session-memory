@@ -1,12 +1,10 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import type { ConsultationRecord } from "../../contracts/consultation.ts";
+import { existsSync, readdirSync } from "node:fs";
+import type { ConsultationMinutesRecord } from "../../contracts/consultation.ts";
 import type { ContextRecord, EvidenceRecord, MeetingRecord } from "../../contracts/knowledge.ts";
 import { knowledgePath, listMeetingLocations, readKnowledgeText, requireSummary, validateMeetingId, validateTopicPath, type TopicSummary } from "../catalogue/knowledge-layout.ts";
 import { escapeMarkdown, planKnowledgeIndexes, readDirectoryIndex, renderDirectoryIndex, validateDirectoryEntries, type FileUpdate, type IndexEntry } from "../catalogue/knowledge-index.ts";
 import { publishKnowledge, updateKnowledge } from "../publication/knowledge-publication.ts";
-import { readConceptMetadata, renderConcept, type OkfSource, type MEETING_EVIDENCE_TYPES } from "../okf/okf-frontmatter.ts";
-
-const { version } = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")) as { version: string };
+import { createGeneratedFields, readConceptMetadata, renderConcept, type OkfSource, type MEETING_EVIDENCE_TYPES } from "../okf/okf-frontmatter.ts";
 
 // Meeting assembly turns conclusions and evidence into document content.
 // Catalogue planning and filesystem publication remain separate responsibilities.
@@ -53,7 +51,7 @@ export function writeTranscriptMinutes(record: EvidenceRecord, conclusion: Meeti
 }
 
 /** Save private consultation answers and their supporting historical evidence. */
-export function writeMeetingMinutes(record: ConsultationRecord, conclusion: MeetingConclusion, meetingId?: string) {
+export function writeMeetingMinutes(record: ConsultationMinutesRecord, conclusion: MeetingConclusion, meetingId?: string) {
   return _writeMeetingMinutes(record, conclusion, () => record.answers.map((answer, index) => {
     const evidence = record.evidence.filter(turn => turn.session_id === answer.sessionId);
     return {
@@ -117,7 +115,7 @@ function _renderEvidence(evidence: EvidenceRecord["evidence"]): string {
 function _meetingFiles(record: MeetingRecord, documents: EvidenceDocument[], conclusion: MeetingConclusion, now: string, firstEvidenceNumber = 1): Map<string, string> {
   const sources = documents.map((document, index) => ({ id: document.id, resource: `./evidence-${firstEvidenceNumber + index}.md`, title: document.title }));
   _requireConclusionCitations(conclusion, new Set(sources.map(source => source.id)));
-  const generated = { by: `pi-session-memory/${version}`, at: now };
+  const generated = createGeneratedFields(now);
   const common = { status: "draft", tags: conclusion.tags.map(tag => tag.trim()), generated };
   const files = new Map<string, string>();
   const entries: IndexEntry[] = [{ target: "minutes.md", title: conclusion.title.trim(), description: conclusion.description.trim() }];

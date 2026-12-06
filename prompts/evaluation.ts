@@ -40,7 +40,9 @@ export const HISTORICAL_REVIEW_REQUEST =
   "under meetings/<meeting_id>/minutes.md in the user-selected " +
   "knowledge root. " +
   "Follow the OKF spec, copy the returned evidence with its source IDs, " +
-  "use native file tools, and validate the saved files. " +
+  "call generate_okf_frontmatter for each concept header and " +
+  "generate_okf_directory_index for each index. Use native file tools to " +
+  "write the returned blocks, and validate the saved files. " +
   "Answer the question directly and cite the saved file path.";
 
 export const HISTORICAL_APPEND_REQUEST =
@@ -49,13 +51,20 @@ export const HISTORICAL_APPEND_REQUEST =
   "the newly available conversations and record the latest decision and " +
   "its reasons. Preserve the existing meeting_id, path, earlier body, " +
   "and evidence. Reuse the existing directory titles and descriptions " +
-  "exactly. Write with native Pi file tools, run validate_okf, and answer " +
-  "directly with the latest decision and the updated file path.";
+  "exactly. Regenerate each concept header with " +
+  "generate_okf_frontmatter, omitting only generated from the preserved " +
+  "metadata mapping. Regenerate changed indexes with " +
+  "generate_okf_directory_index and preserve all other entries. Write with " +
+  "native Pi file tools, run validate_okf, " +
+  "and answer directly with the latest decision and the updated file path.";
 
 export const CURRENT_CONTEXT_SAVE_REQUEST =
   "Save the complete Borealis rollout plan we have discussed in this " +
   "conversation as OKF now. Use our current conversation only, without " +
-  "retrieving earlier conversations. Summarize the saved plan " +
+  "retrieving earlier conversations. Generate each concept header with " +
+  "generate_okf_frontmatter and each index with " +
+  "generate_okf_directory_index. Write them with native file tools. " +
+  "Summarize the saved plan " +
   "and cite the saved file path.";
 
 export const CURRENT_CONTEXT_CREATE_REQUEST =
@@ -65,11 +74,17 @@ export const CURRENT_CONTEXT_CREATE_REQUEST =
   "Add a title and description for each directory segment: a 10% canary " +
   "for 30 minutes; Priya owns go/no-go; abort if the error rate exceeds 2%. " +
   "Use this current conversation only, without retrieving history. " +
-  "Summarize the saved plan and cite the saved file path.";
+  "Generate each concept header with generate_okf_frontmatter and each " +
+  "index with generate_okf_directory_index. Write both with native file " +
+  "tools. Summarize the saved plan and cite the saved " +
+  "file path.";
 
 export const CURRENT_CONTEXT_APPEND_REQUEST =
   'Append the revised plan we just confirmed to the original "Borealis ' +
   'rollout notes" OKF document now. Preserve its path, meeting_id, earlier ' +
   "content, and evidence. Use this current conversation only, without " +
-  "retrieving historical conversations. Summarize the revision and cite " +
+  "retrieving historical conversations. Regenerate the updated header with " +
+  "generate_okf_frontmatter after preserving its metadata except generated. " +
+  "Regenerate changed indexes with generate_okf_directory_index. " +
+  "Summarize the revision and cite " +
   "the updated file path.";

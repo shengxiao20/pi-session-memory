@@ -11,7 +11,7 @@ The [download-history workflow](.github/workflows/download-history.yml) updates 
 ## Core features
 
 - **Recover remembered details.** Search and read compacted messages on the active Pi session branch, including stored tool arguments and results.
-- **Find past decisions.** Search indexed user and assistant text across Pi sessions using case-insensitive literal keyword and phrase matching.
+- **Find past decisions.** Search indexed transcript turns with SQLite FTS5. Put the core entity first; results rank by literal entity-phrase coverage and recency.
 - **Compare historical perspectives.** Consult selected historical Pi agents through optional multi-agent Discussion, then ask private follow-up questions.
 - **Keep reusable knowledge.** Ask the main Pi agent to write cited Open Knowledge Format (OKF) Markdown with native file tools. Validate the files and reuse them later.
 - **Build ontologies.** Ask Pi to edit Turtle files from supplied context. Run syntax and optional SHACL validation, fix reported errors, and preview saved graphs.
@@ -135,7 +135,7 @@ You can also request a broader change:
 
 > Reorganize all existing OKF meeting folders by topic. Preserve every original source and update the navigation links. Validate the whole collection afterward.
 
-The main agent uses native file operations for moves and edits. Validation reports problems; it does not repair or roll back files.
+The main agent uses native file operations for moves and edits. `generate_okf_frontmatter` and `generate_okf_directory_index` produce deterministic structure; native tools write the returned text. Validation reports problems; it does not repair or roll back files.
 Ask before broad or destructive changes unless the request already authorizes them.
 
 ### OKF validation and discovery limits
@@ -242,4 +242,4 @@ Main Pi agent, after a user request
 Some legacy publication and draft helpers remain in source; they are outside the registered authoring path.
 The [source map](https://shengxiao20.github.io/pi-session-memory/#architecture) shows static dependencies, not proof of runtime execution.
 
-For evaluation commands and report usage, see [evaluation/e2e/README.md](evaluation/e2e/README.md).
+Run the E2E scenarios from Pi TUI with `/e2e`. The command reviews the compact `scenario-io.json` output. See [evaluation/e2e/README.md](evaluation/e2e/README.md) for command details.

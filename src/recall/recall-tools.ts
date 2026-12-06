@@ -120,6 +120,9 @@ export function registerRecallTools(
           mode = "normal";
           fallbackReason = consultation.reason;
         } else {
+          if (consultation.status === "active") {
+            output.startDiscussion(options.question);
+          }
           consultationPresentation.remember(consultation);
           return {
             content: [
@@ -140,7 +143,10 @@ export function registerRecallTools(
           };
         }
       }
-      output.addTranscript([...global.results, ...project.results]);
+      output.addTranscript(
+        [...global.results, ...project.results],
+        options.question,
+      );
       return {
         content: [
           { type: "text" as const, text: globalText },
@@ -230,11 +236,11 @@ export function registerRecallTools(
     }),
     async execute(_id, options, _signal, update) {
       validateRecallQuery(options);
-      const globalLiteral = recallTurns({ entities: options.entities });
-      const projectLiteral = recallProjectMemory(options).results;
-      const literal = [
+      const globalCandidates = recallTurns({ entities: options.entities });
+      const projectCandidates = recallProjectMemory(options).results;
+      const candidates = [
         ...new Map(
-          [...globalLiteral, ...projectLiteral].map((turn) => [
+          [...globalCandidates, ...projectCandidates].map((turn) => [
             turn.turn_id,
             turn,
           ]),
@@ -243,7 +249,7 @@ export function registerRecallTools(
       const reviewed = await reviewRecallWithJev(
         jevRuntime,
         options.question,
-        literal,
+        candidates,
         (message) =>
           update?.({
             content: [{ type: "text", text: message }],
@@ -251,7 +257,10 @@ export function registerRecallTools(
           }),
       );
       const text = `${jevSummary(reviewed.stats)}\n\n${formatJevFilteredOut(reviewed.filteredOut)}`;
-      output.addTranscript(reviewed.filteredOut.map(({ turn }) => turn));
+      output.addTranscript(
+        reviewed.filteredOut.map(({ turn }) => turn),
+        options.question,
+      );
       return {
         content: [
           {
@@ -307,6 +316,7 @@ export function registerRecallTools(
           cwd: stored.session.cwd,
           score: 0,
         })),
+        `Fetch historical context for turn ${turn_id}`,
       );
       const header = fetchedSessionHeader({
         sessionId: stored.session.session_id,

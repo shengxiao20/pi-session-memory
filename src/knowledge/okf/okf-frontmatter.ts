@@ -1,8 +1,36 @@
+import { readFileSync } from "node:fs";
 import { parseDocument, stringify } from "yaml";
+
+const { version } = JSON.parse(readFileSync(
+  new URL("../../../package.json", import.meta.url),
+  "utf8",
+)) as { version: string };
 
 export interface OkfSource { id?: string; resource: string; title?: string; }
 
 export const MEETING_EVIDENCE_TYPES = ["Transcript Evidence", "Consultation Evidence", "Current Context Evidence"] as const;
+
+/** Create producer and timestamp fields that application code owns. */
+export function createGeneratedFields(at = new Date().toISOString()): {
+  by: string;
+  at: string;
+} {
+  return { by: `pi-session-memory/${version}`, at };
+}
+
+/** Add producer and timestamp fields that application code owns. */
+export function addGeneratedMetadata(
+  metadata: Record<string, unknown>,
+  at = new Date().toISOString(),
+): Record<string, unknown> {
+  if (Object.hasOwn(metadata, "generated")) {
+    throw new Error("generated metadata is managed by code");
+  }
+  const withDefaults = metadata.type === "Meeting Minutes" && !("status" in metadata)
+    ? { ...metadata, status: "draft" }
+    : metadata;
+  return { ...withDefaults, generated: createGeneratedFields(at) };
+}
 
 /** Parse a YAML mapping without removing producer-defined keys. */
 export function parseMetadata(text: string, path: string): Record<string, unknown> {
@@ -53,9 +81,21 @@ export function readConceptMetadata(markdown: string, path: string): Record<stri
   return value;
 }
 
-export function renderConcept(metadata: Record<string, unknown>, body: string): string {
+export function renderFrontmatter(metadata: Record<string, unknown>): string {
   validateConceptMetadata(metadata, "generated concept");
-  return `---\n${stringify(metadata, { lineWidth: 0 })}---\n\n${body}\n`;
+  return `---\n${stringify(metadata, { lineWidth: 0 })}---\n`;
+}
+
+/** Serialize semantic metadata with producer and time fields supplied by code. */
+export function renderGeneratedFrontmatter(
+  metadata: Record<string, unknown>,
+  at?: string,
+): string {
+  return renderFrontmatter(addGeneratedMetadata(metadata, at));
+}
+
+export function renderConcept(metadata: Record<string, unknown>, body: string): string {
+  return `${renderFrontmatter(metadata)}\n${body}\n`;
 }
 
 function _mapping(value: unknown, key: string, path: string): Record<string, unknown> {

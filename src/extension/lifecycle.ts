@@ -22,8 +22,9 @@ export function registerMemoryLifecycle(
     messages: injectOkfContext(memory.inject(event.messages)),
   }));
   pi.on("message_end", (event) => {
-    if (event.message.role === "assistant")
-      return { message: memory.finalize(event.message) };
+    if (event.message.role !== "assistant") return;
+    const cleaned = memory.finalize(event.message);
+    return { message: output.finalize(cleaned) };
   });
   pi.on("session_start", async (_event, ctx) => {
     output.reset();
@@ -52,7 +53,7 @@ export function registerMemoryLifecycle(
         );
       if (jev.state === "unavailable")
         ctx.ui.notify(
-          `[session-memory] jev unavailable; literal recall remains active: ${jev.reason}`,
+          `[session-memory] jev unavailable; ranked recall remains active: ${jev.reason}`,
           "warning",
         );
     } catch (err) {

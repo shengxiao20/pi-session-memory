@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="title description">
   <title id="title">pi-session-memory source architecture</title>
-  <desc id="description">One Pi entry point connects ten source module groups, with 68 tracked TypeScript files including declarations. Each card names its cross-domain dependencies. Selected arrows describe imports between groups. Recall imports relevance types. Consultation imports history statically and dynamically. Knowledge imports ontology names; ontology imports knowledge layout and storage helpers. History imports ontology tool names for indexing policy. The main Pi agent edits OKF and Turtle files with native tools; plugin validators return diagnostics without writing. Legacy output and draft helpers remain outside registered authoring. Static imports do not prove runtime execution.</desc>
+  <desc id="description">One Pi entry point connects ten source module groups, with 68 tracked TypeScript files including declarations. Each card names its cross-domain dependencies. Selected arrows describe imports between groups. Recall imports relevance types. Consultation imports history statically and dynamically. Knowledge imports ontology names; ontology imports knowledge layout and storage helpers. History imports ontology tool names for indexing policy. Code generates OKF frontmatter and directory indexes; the main Pi agent writes files with native tools, and validators return diagnostics without writing. Legacy output and draft helpers remain outside registered authoring. Static imports do not prove runtime execution.</desc>
   <defs>
     <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#81aa98"/></marker>
     <marker id="type-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#91b7dd"/></marker>
@@ -58,7 +58,7 @@
   <g data-module="src/recall" data-files="5" data-dependencies="contracts history relevance settings">
     <rect x="430" y="258" width="340" height="154" rx="12" class="card"/>
     <text x="454" y="292" class="name mono">recall</text><text x="740" y="290" text-anchor="end" class="count">5 files</text>
-    <text x="454" y="322" class="body">Global → project literal search</text>
+    <text x="454" y="322" class="body">Global → project entity-ranked search</text>
     <text x="454" y="352" class="uses">Uses: contracts, history, settings,</text>
     <text x="454" y="373" class="uses">relevance types (reviewer callback)</text>
   </g>
@@ -89,7 +89,7 @@
   <g data-module="src/knowledge" data-files="11" data-dependencies="contracts ontology settings">
     <rect x="820" y="492" width="340" height="154" rx="12" class="card"/>
     <text x="844" y="526" class="name mono">knowledge</text><text x="1130" y="524" text-anchor="end" class="count">11 files</text>
-    <text x="844" y="556" class="body">OKF metadata and file validation</text>
+    <text x="844" y="556" class="body">OKF generation and file validation</text>
     <text x="844" y="586" class="uses">Uses: contracts, ontology, settings</text>
     <text x="844" y="616" class="uses">Root-scoped checks; legacy storage</text>
   </g>

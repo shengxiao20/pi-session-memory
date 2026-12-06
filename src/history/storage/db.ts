@@ -36,6 +36,7 @@ export function getDb(): DatabaseSync {
   mkdirSync(join(homedir(), ".pi", "agent"), { recursive: true });
   const db = new DatabaseSync(DB_PATH);
   try {
+    db.function("memory_lower", { deterministic: true }, value => String(value ?? "").toLowerCase());
     db.exec("PRAGMA journal_mode = WAL");
     db.exec("PRAGMA synchronous = NORMAL");
     db.exec(SCHEMA);
@@ -73,7 +74,7 @@ function _migrate(db: DatabaseSync): void {
   db.exec("DROP TABLE IF EXISTS memories");
 }
 
-/** Maintain a token index for BM25 recall over existing and new raw turns. */
+/** Maintain the FTS token index used to find recall candidates. */
 function _installRecallFts(db: DatabaseSync): void {
   const indexExists = db.prepare(
     "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'turns_fts'",

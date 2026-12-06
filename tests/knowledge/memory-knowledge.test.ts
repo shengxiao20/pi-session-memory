@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { knowledgeFields } from "../helpers/knowledge-fixture.ts";
 import { readConceptMetadata, renderConcept } from "../../src/knowledge/okf/okf-frontmatter.ts";
+import { readDirectoryIndex } from "../../src/knowledge/catalogue/knowledge-index.ts";
 import { publishKnowledge } from "../../src/knowledge/publication/knowledge-publication.ts";
 
 const home = mkdtempSync(join(tmpdir(), "pi-okf-catalogue-"));
@@ -55,6 +56,89 @@ try {
   const tools = new Map<string, any>();
   registerMemoryKnowledgeTools((tool: any) => tools.set(tool.name, tool));
   const validateTool = tools.get("validate_okf");
+  const generateTool = tools.get("generate_okf_frontmatter");
+  const semanticMetadata = {
+    type: "Meeting Minutes",
+    title: "Generated header",
+    description: "Code supplies the generated fields.",
+    tags: ["test"],
+    sources: [{ id: "context-1", resource: "./evidence-1.md" }],
+    custom: { preserved: true },
+  };
+  assert.ok(Value.Check(generateTool.parameters, { metadata: semanticMetadata }));
+  const generationStarted = Date.now();
+  const generatedResult = await generateTool.execute("frontmatter", {
+    metadata: semanticMetadata,
+  });
+  const generatedBlock = generatedResult.content[0];
+  assert.equal(generatedBlock.type, "text");
+  if (generatedBlock.type !== "text") throw new Error("Expected generated frontmatter text");
+  const generatedHeader = generatedBlock.text;
+  const generated = readConceptMetadata(`${generatedHeader}\nBody`, "generated");
+  const generatedFields = generated.generated as Record<string, string>;
+  assert.equal(generated.status, "draft");
+  assert.deepEqual(generated.custom, semanticMetadata.custom);
+  assert.match(generatedFields.by, /^pi-session-memory\/.+$/);
+  assert.ok(Date.parse(generatedFields.at) >= generationStarted);
+  assert.ok(Date.parse(generatedFields.at) <= Date.now());
+  assert.match(generatedHeader, /^---\n[\s\S]+\n---\n$/);
+  await assert.rejects(
+    generateTool.execute("frontmatter-with-generated", {
+      metadata: { ...semanticMetadata, generated: { by: "agent", at: "invalid" } },
+    }),
+    /generated metadata is managed by code/,
+  );
+  const directoryIndexTool = tools.get("generate_okf_directory_index");
+  const indexRoot = join(home, "generated-index");
+  mkdirSync(indexRoot);
+  const rootIndexResult = await directoryIndexTool.execute("root-index", {
+    root: true,
+    title: "Root [index]",
+    entries: [
+      { target: "z child/", title: "Z [group]", description: "Last child." },
+      { target: "a.md", title: "A file", description: "First child." },
+    ],
+  });
+  const rootIndexBlock = rootIndexResult.content[0];
+  assert.equal(rootIndexBlock.type, "text");
+  if (rootIndexBlock.type !== "text") throw new Error("Expected generated index text");
+  assert.match(rootIndexBlock.text, /^---\nokf_version: "0.2"\n---\n/);
+  writeFileSync(join(indexRoot, "index.md"), rootIndexBlock.text);
+  const rootIndex = readDirectoryIndex(indexRoot, "");
+  assert.equal(rootIndex.title, "Root [index]");
+  assert.deepEqual(rootIndex.entries.map(entry => entry.target), ["a.md", "z child/"]);
+  assert.deepEqual(rootIndex.entries.map(entry => entry.title), ["A file", "Z [group]"]);
+  const childDirectory = join(indexRoot, "child");
+  mkdirSync(childDirectory);
+  const childIndexResult = await directoryIndexTool.execute("child-index", {
+    root: false,
+    title: "Child directory",
+    entries: [{ target: "minutes.md", title: "Minutes", description: "Saved notes." }],
+  });
+  const childIndexBlock = childIndexResult.content[0];
+  assert.equal(childIndexBlock.type, "text");
+  if (childIndexBlock.type !== "text") throw new Error("Expected generated index text");
+  writeFileSync(join(childDirectory, "index.md"), childIndexBlock.text);
+  assert.equal(readDirectoryIndex(indexRoot, "child").title, "Child directory");
+  await assert.rejects(
+    directoryIndexTool.execute("invalid-index", {
+      root: false,
+      title: "Invalid",
+      entries: [{ target: "../outside/", title: "Outside", description: "Invalid target." }],
+    }),
+    /immediate children/,
+  );
+  await assert.rejects(
+    directoryIndexTool.execute("duplicate-index", {
+      root: false,
+      title: "Duplicate",
+      entries: [
+        { target: "same.md", title: "First", description: "First entry." },
+        { target: "same.md", title: "Second", description: "Second entry." },
+      ],
+    }),
+    /Duplicate knowledge index target/,
+  );
   assert.ok(Value.Check(validateTool.parameters, { scope: "document", path: `${topic}/joule/minutes.md` }));
   assert.ok(Value.Check(validateTool.parameters, { scope: "directory", path: `${topic}/joule` }));
   assert.ok(Value.Check(validateTool.parameters, { scope: "catalogue" }));

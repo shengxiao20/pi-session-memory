@@ -21,7 +21,7 @@ export class JevRuntime {
     if (!enabled) return this._setStatus("disabled");
     if (this.model !== undefined && this.model !== model) throw new Error(`Jev runtime already uses model ${this.model}; cannot switch to ${model} within the same session`);
     if (this.connection !== undefined && !_sameConnection(this.connection, connection)) throw new Error("Jev runtime connection cannot switch within the same session; reload the extension after changing configuration");
-    // Configuration/credential errors are explicit, not converted to literal-recall fallback.
+    // Configuration/credential errors are explicit, not converted to alternate ranking.
     const apiKey = _apiKey(connection);
     this.model = model;
     this.connection = { ...connection };

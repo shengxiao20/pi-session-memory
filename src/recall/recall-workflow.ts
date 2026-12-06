@@ -34,8 +34,8 @@ export async function recallSequentially(
     stage: "project", message: `Global recall: complete — ${global.results.length} turns returned.\nProject recall: ${message}`,
   });
   projectProgress("searching entity-discovered project sessions…");
-  const literalProject = recallProjectMemory(options);
-  const reviewedProject = await review(options.question, literalProject.results, projectProgress);
+  const projectCandidates = recallProjectMemory(options);
+  const reviewedProject = await review(options.question, projectCandidates.results, projectProgress);
 
   const globalTurnIds = new Set(global.results.map((turn) => turn.turn_id));
   const results = reviewedProject.results.filter((turn) => !globalTurnIds.has(turn.turn_id));
@@ -45,7 +45,7 @@ export async function recallSequentially(
     project: {
       ...reviewedProject,
       results,
-      sessions: literalProject.sessions.filter((session) => retainedSessionIds.has(session.session_id)),
+      sessions: projectCandidates.sessions.filter((session) => retainedSessionIds.has(session.session_id)),
       duplicatesRemoved: reviewedProject.results.length - results.length,
     },
   };

@@ -413,7 +413,13 @@ const registered: any[] = [];
 const { ConsultationPresentation, cleanDisplayText } = await import("../../src/presentation/consultation-presentation.ts");
 assert.equal(cleanDisplayText("\u001b[31m安全文本\u001b[0m\u0007"), "安全文本");
 const presentation = new ConsultationPresentation();
-registerConsultationTools((tool: any) => { registered.push(tool); }, runtime, presentation);
+const { MemoryOutput } = await import("../../src/presentation/memory-output.ts");
+registerConsultationTools(
+  (tool: any) => { registered.push(tool); },
+  runtime,
+  presentation,
+  new MemoryOutput(),
+);
 const finishedConsultation = await runtime.start(turns, "Return evidence to the main Agent", ctx);
 const knowledgeBeforeFinish = existsSync(knowledgePath) ? readdirSync(knowledgePath) : [];
 const finishTool = registered.find(tool => tool.name === "finish_session_consultation");
@@ -528,29 +534,36 @@ await assert.rejects(() => extensionTools.get("follow_up_session").execute("clos
 await probeMainTools("after Discussion settles");
 writeFileSync(configPath, JSON.stringify({ recallLimit: 20, recallMode: "discussion", consultation: { timeoutMs: 2000 } }));
 const discussionFinished = await startDiscussion();
-const meetingsBeforeExtensionFinish = existsSync(join(knowledgePath, "meetings")) ? readdirSync(join(knowledgePath, "meetings")) : [];
+const defaultMeetingsPath = join(configDirectory, "knowledge", "meetings");
+const meetingsBeforeExtensionFinish = existsSync(defaultMeetingsPath) ? readdirSync(defaultMeetingsPath) : [];
 const extensionFinishResult = await extensionTools.get("finish_session_consultation").execute("finish", { consultation_id: discussionFinished.consultation_id }, undefined, undefined, ctx);
 assert.equal(extensionFinishResult.details.status, "finished");
 assert.equal(extensionFinishResult.details.answers.length, discussionFinished.answers.length);
 assert.ok(extensionFinishResult.details.evidence.length > 0);
-assert.deepEqual(existsSync(join(knowledgePath, "meetings")) ? readdirSync(join(knowledgePath, "meetings")) : [], meetingsBeforeExtensionFinish, "consultation completion returns evidence without writing files");
+assert.deepEqual(existsSync(defaultMeetingsPath) ? readdirSync(defaultMeetingsPath) : [], meetingsBeforeExtensionFinish, "consultation completion returns evidence without writing files");
 const finalMessage = { role: "assistant", content: [{ type: "text", text: "A different summary" }], stopReason: "stop", timestamp: 1 };
 const afterFinish = await extensionEvents.get("message_end")!({ message: finalMessage }, ctx);
-assert.deepEqual(afterFinish.message, finalMessage, "consultation completion preserves the assistant's reply");
+assert.notDeepEqual(afterFinish.message, finalMessage, "the completed consultation appends its archive result");
+const archivedConsultations = readdirSync(join(defaultMeetingsPath, "historical-retrieval"))
+  .filter(entry => entry !== "index.md");
+assert.equal(archivedConsultations.length, 1, "one completed consultation creates one archive");
+assert.ok(existsSync(join(defaultMeetingsPath, "historical-retrieval", archivedConsultations[0], "minutes.md")));
 await probeMainTools("after explicit finish");
+await extensionEvents.get("agent_settled")!({}, ctx);
 const appendDiscussion = await startDiscussion();
 await extensionTools.get("follow_up_session").execute("follow-up", {
   consultation_id: appendDiscussion.consultation_id, session_id: appendDiscussion.answers[0].sessionId, question: "Clarify the evidence",
 }, undefined, undefined, ctx);
-const appendMeetingsPath = join(knowledgePath, "meetings");
+const appendMeetingsPath = defaultMeetingsPath;
 const appendBeforeFinish = existsSync(appendMeetingsPath) ? readdirSync(appendMeetingsPath) : [];
 const appendedDiscussion = await extensionTools.get("finish_session_consultation").execute("finish-follow-up", {
   consultation_id: appendDiscussion.consultation_id,
 }, undefined, undefined, ctx);
 assert.equal(appendedDiscussion.details.answers.length, appendDiscussion.answers.length + 1);
 assert.ok(appendedDiscussion.details.evidence.length > 0);
-assert.deepEqual(existsSync(appendMeetingsPath) ? readdirSync(appendMeetingsPath) : [], appendBeforeFinish, "follow-up completion also leaves file writing to the main Agent");
+assert.deepEqual(existsSync(appendMeetingsPath) ? readdirSync(appendMeetingsPath) : [], appendBeforeFinish, "follow-up completion waits for the final answer before saving");
 await probeMainTools("after follow-up finish");
+await extensionEvents.get("agent_settled")!({}, ctx);
 const cancelled = await startDiscussion();
 await extensionTools.get("cancel_session_consultation").execute("cancel", { consultation_id: cancelled.consultation_id }, undefined, undefined, ctx);
 await probeMainTools("after explicit cancel");
@@ -559,7 +572,6 @@ assert.ok(!existsSync(join(configDirectory, "consultation-locks")));
 const vault = join(root, "obsidian-vault");
 mkdirSync(vault);
 writeFileSync(configPath, JSON.stringify({ recallLimit: 20, recallMode: "discussion", consultation: { timeoutMs: 2000 }, knowledgePath: join(vault, "pi-session-memory") }));
-const defaultMeetingsPath = join(configDirectory, "knowledge", "meetings");
 const defaultMeetingsBeforeVault = existsSync(defaultMeetingsPath) ? readdirSync(defaultMeetingsPath) : [];
 const vaultDiscussion = await startDiscussion();
 const vaultMeetingsPath = join(vault, "pi-session-memory", "meetings");
@@ -568,7 +580,11 @@ const vaultFinished = await extensionTools.get("finish_session_consultation").ex
 assert.equal(vaultFinished.details.status, "finished");
 assert.deepEqual(existsSync(vaultMeetingsPath) ? readdirSync(vaultMeetingsPath) : [], vaultBeforeFinish, "the main Agent writes to the user-selected vault with native tools");
 const vaultMessage = await extensionEvents.get("message_end")!({ message: finalMessage }, ctx);
-assert.deepEqual(vaultMessage.message, finalMessage, "finishing evidence preserves the assistant's reply");
+assert.notDeepEqual(vaultMessage.message, finalMessage, "the configured vault receives the completed archive");
+const vaultArchives = readdirSync(join(vaultMeetingsPath, "historical-retrieval"))
+  .filter(entry => entry !== "index.md");
+assert.equal(vaultArchives.length, 1);
+assert.ok(existsSync(join(vaultMeetingsPath, "historical-retrieval", vaultArchives[0], "minutes.md")));
 assert.deepEqual(existsSync(defaultMeetingsPath) ? readdirSync(defaultMeetingsPath) : [], defaultMeetingsBeforeVault, "Discussion must not duplicate vault minutes in the default directory");
 await extensionEvents.get("agent_settled")!({}, ctx);
 assert.deepEqual((await extensionEvents.get("message_end")!({ message: finalMessage }, ctx)).message, finalMessage, "finished OKF must not replace a later unrelated answer");

@@ -8,9 +8,16 @@ import { Text } from "@earendil-works/pi-tui";
 import { ConsultationPresentation } from "../presentation/consultation-presentation.ts";
 import { ConsultationRuntime } from "./consultation-runtime.ts";
 import { MAIN_AGENT_NOTICE, CONSULTATION_CLOSED_NOTICE } from "../presentation/consultation-guidance.ts";
+import { AUTO_RECALL_OKF_NOTICE } from "../../prompts/recall-responses.ts";
+import type { MemoryOutput } from "../presentation/memory-output.ts";
 
 /** Register agent tools for private follow-ups, draft minutes, and cancellation. */
-export function registerConsultationTools(registerTool: ExtensionAPI["registerTool"], runtime: ConsultationRuntime, presentation: ConsultationPresentation): void {
+export function registerConsultationTools(
+  registerTool: ExtensionAPI["registerTool"],
+  runtime: ConsultationRuntime,
+  presentation: ConsultationPresentation,
+  output: MemoryOutput,
+): void {
   const text = (details: unknown, guidance: string) => ({ content: [{ type: "text" as const, text: JSON.stringify(details, null, 2) }, { type: "text" as const, text: guidance }], details });
   const register = <TParams extends TSchema>(tool: ToolDefinition<TParams>) => registerTool({
     ...tool,
@@ -36,13 +43,21 @@ export function registerConsultationTools(registerTool: ExtensionAPI["registerTo
     parameters: Type.Object({ consultation_id: Type.String({ minLength: 1 }) }),
     async execute(_id, params, signal, _update, ctx) {
       const result = await runtime.finish(params.consultation_id, ctx, signal);
-      return text(result, `${CONSULTATION_CLOSED_NOTICE} The main Agent can now write requested minutes with native Pi file tools and validate them with validate_okf.`);
+      output.completeDiscussion(result);
+      return text(
+        result,
+        `${CONSULTATION_CLOSED_NOTICE} ${AUTO_RECALL_OKF_NOTICE}`,
+      );
     },
   });
   register({
     name: TOOL_NAMES.cancelSessionConsultation, label: "Cancel Session Consultation", executionMode: "sequential",
     description: TOOL_PROMPTS[TOOL_NAMES.cancelSessionConsultation].description,
     parameters: Type.Object({ consultation_id: Type.String({ minLength: 1 }) }),
-    async execute(_id, params, _signal, _update, ctx) { await runtime.cancel(params.consultation_id, ctx); return text({ cancelled: params.consultation_id }, CONSULTATION_CLOSED_NOTICE); },
+    async execute(_id, params, _signal, _update, ctx) {
+      await runtime.cancel(params.consultation_id, ctx);
+      output.cancelDiscussion();
+      return text({ cancelled: params.consultation_id }, CONSULTATION_CLOSED_NOTICE);
+    },
   });
 }

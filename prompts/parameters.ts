@@ -41,14 +41,17 @@ export const PARAMETER_HELP = {
   },
   recall: {
     entities:
-      "Specific search phrases derived from the request's intent. Cover " +
-      "the main subject, requested action, related components, and " +
-      "distinctive details. Include likely alternate names, acronyms, or " +
-      "language variants when they name the same concept. SQLite FTS5 " +
-      "tokenizes these phrases and ranks matching turns with BM25; recall " +
-      "does not require an exact substring. Project discovery separately " +
+      "Specific search phrases from the request's intent. Put the main " +
+      "subject first as a short standalone core entity. Add distinctive " +
+      "action, component, or detail phrases after it; add aliases, " +
+      "acronyms, or language variants only when they name the same " +
+      "concept. SQLite FTS5 tokenizes all phrases with OR to find " +
+      "candidates. Ranking favors a case-insensitive substring match " +
+      "of the first phrase, then the number of entity phrases matched, " +
+      "then recency. Avoid generic standalone terms because OR search " +
+      "can add unrelated candidates. Project discovery separately " +
       "matches each phrase's token sequence in stored session directory " +
-      "names. Avoid generic terms and loosely related concepts.",
+      "names.",
     question: `${COMPLETE_REQUEST_HELP} Also used for Jev relevance filtering.`,
     reviewQuestion:
       `${COMPLETE_REQUEST_HELP} ` + `Same question as ${tools.recallMemory}.`,
@@ -66,6 +69,16 @@ export const PARAMETER_HELP = {
       "Copy follow_up_args.session_id from the target answer unchanged.",
   },
   knowledge: {
+    frontmatterMetadata:
+      "Semantic OKF metadata mapping. Do not include generated; " +
+      "application code supplies producer and timestamp fields.",
+    directoryIndexTitle: "Title for this directory's OKF navigation index.",
+    directoryIndexRoot:
+      "True only for the configured knowledge root; code adds the " +
+      "OKF version header.",
+    directoryIndexEntries:
+      "Complete immediate-child entries with target, title and description. " +
+      "Use directory/ or file.md targets; preserve other entries on updates.",
     validationScope:
       "document checks one Markdown file; directory checks its index and " +
       "direct child documents; catalogue checks every indexed directory.",

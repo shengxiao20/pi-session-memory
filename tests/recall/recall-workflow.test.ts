@@ -75,7 +75,7 @@ try {
     return reviews === 1 ? reviewResult(turns, turns.filter((turn) => turn.turn_id !== sharedId), "filtered") : reviewResult(turns, turns, "filtered");
   }, () => {});
   assert.deepEqual(ids(rejectedGlobally.global.results), [otherId]);
-  assert.deepEqual(ids(rejectedGlobally.project.results), [sharedId, uniqueId], "exclude only global final results, not global literal candidates or Jev rejections");
+  assert.deepEqual(ids(rejectedGlobally.project.results), [sharedId, uniqueId], "exclude only global final results, not global candidates or Jev rejections");
   assert.equal(rejectedGlobally.project.duplicatesRemoved, 0);
   assert.deepEqual(ids(rejectedGlobally.global.filteredOut.map((entry) => entry.turn)), [sharedId]);
 

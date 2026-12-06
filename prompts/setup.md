@@ -93,9 +93,10 @@ fallback.
 ### 4. Optional relevance filtering
 
 `jevEnable` enables Jev filtering of retrieved transcript segments using a
-System One decision model. When disabled, search uses literal matching and
-ranking. Explain optional `model` and `jevConnection` settings even when off,
-and preserve existing values unless the user changes them.
+System One decision model. When disabled, recall still ranks FTS5 candidates by
+core-entity match, literal entity-phrase coverage and recency. Explain optional
+`model` and `jevConnection` settings even when off, and preserve existing values
+unless the user changes them.
 
 Ask: **Enable Jev relevance filtering?** If enabled, ask these separately:
 

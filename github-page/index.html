@@ -47,7 +47,7 @@
               </button>
             </div>
             <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
-            <p class="release-note">Version 3.0.0 · Install from npm.</p>
+            <p class="release-note">Version 3.2.0 · Code-generated OKF structure.</p>
           </div>
           <aside class="hero-visual" aria-labelledby="scenario-preview-title">
             <div class="ledger-heading"><span class="ledger-indicator" aria-hidden="true"></span><h2 class="diagram-label" id="scenario-preview-title">Which history do you need?</h2></div>
@@ -61,7 +61,7 @@
             <article class="scenario-preview">
               <p class="scenario-kicker">02 / SQLite history search</p>
               <h3>A decision from other sessions</h3>
-              <p>You need unfamiliar history or cross-session evidence. Search indexed turns and compare findings through Normal or Discussion.</p>
+              <p>You need unfamiliar history or cross-session evidence. FTS5 finds candidate turns; core-entity and literal phrase matches rank them. Compare findings through Normal or Discussion.</p>
               <p class="scenario-path">Use metadata <span aria-hidden="true">→</span> Search SQLite <span aria-hidden="true">→</span> Review</p>
               <a class="scenario-result" href="#sqlite-history">New review · Cited OKF conclusion <span aria-hidden="true">↓</span></a>
             </article>
@@ -85,7 +85,7 @@
           <article class="feature">
             <span class="feature-number" aria-hidden="true">03 /</span>
             <h2>Portable knowledge</h2>
-            <p>Ask Pi to write cited Open Knowledge Format (OKF) Markdown with native file tools. Reuse saved records, append evidence, or reorganize folders.</p>
+            <p>Ask Pi to write cited Open Knowledge Format (OKF) Markdown. Code generates frontmatter and directory indexes; native file tools write the returned content. Reuse saved records, append evidence, or reorganize folders.</p>
             <a href="#save-update">Explore saved knowledge <span aria-hidden="true">↓</span></a>
           </article>
           <article class="feature">
@@ -139,13 +139,13 @@
           </div>
           <figure class="source-map-figure" aria-labelledby="source-map-caption">
             <div class="source-map-scroll" tabindex="0" role="region" aria-label="Source architecture map. Scroll horizontally on small screens.">
-              <img class="source-map" src="./assets/codegraph-map.svg" width="1200" height="1200" alt="Source architecture: extensions/index.ts connects ten module groups, including ontology. Ontology and knowledge import shared helpers and names from each other. History imports ontology tool names. Recall imports relevance types; consultation imports history statically and dynamically. Main-agent native authoring is separate from plugin validation.">
+              <img class="source-map" src="./assets/codegraph-map.svg" width="1200" height="1200" alt="Source architecture: extensions/index.ts connects ten module groups, including ontology. Ontology and knowledge import shared helpers and names from each other. History imports ontology tool names. Recall imports relevance types; consultation imports history statically and dynamically. Code generates OKF frontmatter and indexes; native authoring and plugin validation remain separate.">
             </div>
             <figcaption id="source-map-caption">File counts include tracked <code>.ts</code> and <code>.d.ts</code> files. Relationship counts measure current static import declarations, including type-only imports. Dynamic imports are listed separately. Cards name all cross-domain dependencies; arrows show selected relationships. The knowledge-to-ontology and ontology-to-knowledge imports use tool names and layout helpers. These group-level relationships describe source dependencies. Tests, shared <code>prompts/</code>, and browser JavaScript resources are outside this count. On small screens, scroll the map horizontally or open the full-size SVG.</figcaption>
           </figure>
           <ol class="source-map-guide">
             <li><h3>Start with the entry point</h3><p><code>extensions/index.ts</code> registers Pi tools and connects all ten domains.</p></li>
-            <li><h3>Follow domain responsibilities</h3><p>Knowledge exposes OKF validation and request-level metadata. Ontology exposes file validation, queries, and saved-file preview. Legacy publication and draft helpers remain in source, outside registered authoring.</p></li>
+            <li><h3>Follow domain responsibilities</h3><p>Knowledge generates OKF frontmatter and directory indexes, and validates saved files. Ontology exposes file validation, queries, and saved-file preview. Legacy publication and draft helpers remain in source, outside registered authoring.</p></li>
             <li><h3>Follow a requested save</h3><p>The context hook supplies catalogue metadata. History tools return evidence. The main Pi agent writes files, receives validator diagnostics, corrects authorized changes, and validates again.</p></li>
             <li><h3>Check shared dependencies</h3><p><code>history</code> imports ontology tool names for indexing policy. <code>contracts</code> and <code>settings</code> contain their own types and configuration.</p></li>
           </ol>
@@ -215,7 +215,7 @@
             <li><span class="step-number" aria-hidden="true">01</span><div><h3>Locate saved knowledge</h3><p>Each request includes managed meeting frontmatter, paths, and the configured root. Read selected minutes and linked evidence with native tools; metadata alone proves no claim.</p></div></li>
             <li><span class="step-number" aria-hidden="true">02</span><div><h3>Retrieve historical evidence</h3><p>Search global history and entity-matched project sessions. Historical appends retrieve fresh evidence. Expand exact turns for a specific context gap.</p></div></li>
             <li><span class="step-number" aria-hidden="true">03</span><div><h3>Review or consult</h3><p>Compare answers within their historical sessions. Record explicit decision replacements. Cite timestamps or an explicit session relationship before assigning session order.</p></div></li>
-            <li><span class="step-number" aria-hidden="true">04</span><div><h3>Write and validate when requested</h3><p>Use native file tools to write cited minutes and evidence. Run <code>validate_okf</code>, fix reported errors, and check again. Keep recorded decisions, deployment verification, and uncertainty separate.</p></div></li>
+            <li><span class="step-number" aria-hidden="true">04</span><div><h3>Write and validate when requested</h3><p>Generate each concept header and directory index with code helpers. Use native file tools to write cited minutes and evidence. Run <code>validate_okf</code>, fix reported errors, and check again. Keep recorded decisions, deployment verification, and uncertainty separate.</p></div></li>
           </ol>
         </section>
         <section class="workflow saved-knowledge" id="save-update" aria-labelledby="save-update-title">

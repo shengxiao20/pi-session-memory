@@ -2,6 +2,8 @@
 export const TOOL_NAMES = {
   inspectMemoryKnowledge: "inspect_memory_knowledge",
   readMemoryKnowledge: "read_memory_knowledge",
+  generateOkfFrontmatter: "generate_okf_frontmatter",
+  generateOkfDirectoryIndex: "generate_okf_directory_index",
   validateOkf: "validate_okf",
   recallMemory: "recall_memory",
   fetchSession: "fetch_session",

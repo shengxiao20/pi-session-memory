@@ -62,9 +62,15 @@ export function planKnowledgeIndexes(root: string, parts: string[], summaries: T
 export function renderDirectoryIndex(index: DirectoryIndex, root = false): string {
   requireSummary(index.title, "index title");
   const entries = [...index.entries].sort((a, b) => a.target.localeCompare(b.target));
+  const targets = new Set<string>();
   for (const entry of entries) {
     requireSummary(entry.title, "index entry title");
     requireSummary(entry.description, "index entry description");
+    if (!/^(?:[^/]+\/|[^/]+\.md)$/.test(entry.target) || entry.target.includes("\\") || entry.target.startsWith(".")) {
+      throw new Error(`Knowledge index entries must link to immediate children: ${entry.target}`);
+    }
+    if (targets.has(entry.target)) throw new Error(`Duplicate knowledge index target: ${entry.target}`);
+    targets.add(entry.target);
   }
   return `${root ? '---\nokf_version: "0.2"\n---\n\n' : ""}# ${escapeMarkdown(index.title)}\n\n${entries.map(entry => `* [${escapeMarkdown(entry.title)}](${encodeKnowledgeLink(entry.target)}) - ${entry.description}`).join("\n")}\n`;
 }

@@ -43,6 +43,7 @@ export function registerMemoryExtension(
     registerTool,
     consultationRuntime,
     consultationPresentation,
+    output,
   );
   // Setup and ontology use evidence context; compaction reads the active branch.
   registerSetupTools((tool) =>

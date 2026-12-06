@@ -19,7 +19,7 @@
         "src/presentation/memory-context.ts",
         "src/knowledge/okf-context.ts"
       ],
-      "author": "Main Pi agent uses native read/write/edit/bash tools after user authorization.",
+      "author": "Agent supplies semantic OKF content. Code generates frontmatter and directory indexes; native Pi file tools write after user authorization.",
       "evidence": "History search and consultation return evidence. finish_session_consultation releases participants without writing files.",
       "validation": [
         "src/knowledge/okf-validation.ts",

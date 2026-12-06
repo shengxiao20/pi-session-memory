@@ -65,7 +65,7 @@ export async function reviewRecallWithJev(
     progress(jevRetainedProgress(filtered.stats));
     return filtered;
   } catch (error) {
-    // Preserve the existing literal-recall behavior when review is unavailable.
+    // Preserve ranked recall results when review is unavailable.
     runtime.markUnavailable(error);
     const reason = String(error);
     progress(jevUnavailableProgress(reason));

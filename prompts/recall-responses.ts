@@ -10,6 +10,12 @@ export const RECALL_MODE_CANCELLED =
   "Recall mode selection cancelled. No transcripts were added and " +
   "no historical agents were opened.";
 export const NO_PERSISTED_TURNS = "No persisted turns in the requested range.";
+export const AUTO_RECALL_OKF_NOTICE =
+  "The extension automatically saves draft OKF minutes after the final " +
+  "assistant response for each completed history retrieval. It appends " +
+  "the saved path or any write error to that response. Do not ask for " +
+  "approval or create a duplicate. Cancelled and failed retrievals are " +
+  "not saved.";
 
 export function globalRecallTitle(count: number): string {
   return `Global recall · returned turns: ${count}`;
@@ -31,7 +37,7 @@ export function consultationResponse(
 ): string {
   return (
     `## Private historical-session consultation\n` +
-    `${consultation}\n${guidance}`
+    `${consultation}\n${guidance}\n\n${AUTO_RECALL_OKF_NOTICE}`
   );
 }
 
@@ -40,7 +46,9 @@ export function recallEvidenceResponse(
   notice: string,
   sources: string,
 ): string {
-  return `${evidence}\n\n${notice}\nSources: ${sources}`;
+  return (
+    `${evidence}\n\n${notice}\nSources: ${sources}\n\n` + AUTO_RECALL_OKF_NOTICE
+  );
 }
 
 export function fetchedSessionHeader(values: {
@@ -94,7 +102,7 @@ export function jevRetainedProgress(stats: JevFilterStats): string {
 
 export function jevUnavailableProgress(reason: string): string {
   return (
-    "[session-memory] jev unavailable; literal recall remains " +
+    "[session-memory] jev unavailable; ranked recall remains " +
     `active: ${reason}`
   );
 }

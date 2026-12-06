@@ -25,7 +25,7 @@ export function withConfigSummary<TParams extends TSchema, TDetails, TState>(too
     ...tool,
     async execute(id, params, signal, onUpdate, ctx) {
       const config = getSessionMemoryConfig();
-      const knowledgeTool = ["inspect_memory_knowledge", "read_memory_knowledge", "validate_okf", "follow_up_session", "finish_session_consultation", "cancel_session_consultation", "finish_memory_recall", "write_okf"].includes(tool.name);
+      const knowledgeTool = ["inspect_memory_knowledge", "read_memory_knowledge", "generate_okf_frontmatter", "generate_okf_directory_index", "validate_okf", "follow_up_session", "finish_session_consultation", "cancel_session_consultation", "finish_memory_recall", "write_okf"].includes(tool.name);
       const summary = knowledgeTool || (tool.name === "recall_memory" && config.recallMode === "discussion")
         ? formatConsultationSummary(config)
         : formatConfigSummary(config);
