@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join, isAbsolute } from "node:path";
+import { getUserHomeDirectory } from "./user-home.ts";
 
 /** Examples of local decision models; System One model names are not restricted to this list. */
 export const JEV_MODELS = ["nimble", "tev1:4b", "tev1:0.8b"] as const;
@@ -52,7 +52,7 @@ export interface SessionMemoryConfig {
 type StoredConfig = Pick<SessionMemoryConfig, "recallLimit"> & Partial<Omit<SessionMemoryConfig, "recallLimit">>;
 
 /** Return the global configuration path without reading or creating the file. */
-export function getMemoryConfigPath(): string { return join(homedir(), ".pi", "agent", "pi-session-memory", "config.json"); }
+export function getMemoryConfigPath(): string { return join(getUserHomeDirectory(), ".pi", "agent", "pi-session-memory", "config.json"); }
 
 /** Read and validate global configuration; only omitted legacy fields receive documented defaults. */
 export function getSessionMemoryConfig(): SessionMemoryConfig {

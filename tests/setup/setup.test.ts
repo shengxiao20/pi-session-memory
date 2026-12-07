@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { syncBuiltinESMExports } from "node:module";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -100,14 +99,12 @@ try {
       let failureCalls = 0;
       const failure = new Error("Injected filesystem failure");
       fs[operation] = () => { failureCalls++; throw failure; };
-      syncBuiltinESMExports();
       assert.throws(() => configureMemory({ ...baseline, recallLimit: 99 }), error => error === failure);
       assert.equal(failureCalls, 1, "failed configuration saves do not retry");
       await assert.rejects(configureTool.execute("failed-save", { configuration: { ...baseline, recallLimit: 99 } }), error => error === failure);
       assert.equal(failureCalls, 2, "the setup tool rejects once without returning a success or import offer");
     } finally {
       Object.assign(fs, { [operation]: original });
-      syncBuiltinESMExports();
     }
     assert.equal(readFileSync(path, "utf8"), savedBytes, `${operation} failure preserves the original file`);
     assert.ok(readdirSync(join(home, ".pi", "agent", "pi-session-memory")).every(name => !name.endsWith(".pending")), "failed saves leave no temporary file");

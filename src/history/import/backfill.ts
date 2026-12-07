@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
+import { getUserHomeDirectory } from "../../settings/user-home.ts";
 import type { SessionEntry } from "@earendil-works/pi-coding-agent";
 import { getSourceFile, replaceSourceFile, upsertSourceFile, type StoredSession } from "../storage/db.ts";
 import { isMemoryToolTurn } from "../storage/memory-index-policy.ts";
@@ -30,7 +30,7 @@ export const PI_HISTORY_SCHEMA_REFERENCE_VERSION = "0.85.1";
 
 const SOURCE = {
   source: "pi" as const,
-  root: join(homedir(), ".pi", "agent", "sessions"),
+  root: join(getUserHomeDirectory(), ".pi", "agent", "sessions"),
   parserVersion: "tree-turns-v1",
 };
 

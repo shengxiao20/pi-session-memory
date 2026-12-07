@@ -18,12 +18,12 @@ jobs:
     steps:
       - name: Check out the default branch
         uses: actions/checkout@v6
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          node-version: 22
+          bun-version: 1.4.5
       - name: Generate chart from the npm downloads API
-        run: npm run downloads:chart
+        run: bun run downloads:chart
       - name: Commit an updated chart
         shell: bash
         run: |

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import fs, { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { readDirectoryIndex, renderDirectoryIndex } from "../../src/knowledge/catalogue/knowledge-index.ts";
@@ -154,9 +153,8 @@ try {
         if (String(from).endsWith("update-1")) { failures++; throw failure; }
         return rename(from, to);
       } });
-      syncBuiltinESMExports();
       assert.throws(() => write(`rollback-${index}`, conclusion), error => error === failure);
-    } finally { Object.assign(fs, { renameSync: rename }); syncBuiltinESMExports(); }
+    } finally { Object.assign(fs, { renameSync: rename }); }
     assert.equal(failures, 1, "a storage failure is not retried");
     assert.deepEqual(snapshot(root), originalFiles, "all three routes roll back published minutes and index updates");
     assert.ok(!existsSync(join(root, "meetings/diagrams/okf", `rollback-${index}`)));
@@ -276,9 +274,8 @@ try {
           if (String(from).endsWith(`update-${failedRename}`)) { failures++; throw failure; }
           return rename(from, to);
         } });
-        syncBuiltinESMExports();
         assert.throws(() => write({ ...conclusion, findings: `Append.[^${prefix}-1]` }, id), error => error === failure);
-      } finally { Object.assign(fs, { renameSync: rename }); syncBuiltinESMExports(); }
+      } finally { Object.assign(fs, { renameSync: rename }); }
       assert.equal(failures, 1);
       assert.deepEqual(snapshot(root), stable, "each publication boundary restores minutes, evidence, notes, indexes and log");
       assert.ok(!readdirSync(configRoot).some(name => name.startsWith(".pi-session-memory-pending-")));
@@ -302,10 +299,9 @@ try {
       write(...args);
       if (!injected && String(args[0]).endsWith("update-0")) { injected = true; write(evidencePath, `${originalEvidence}\nExternal edit\n`); }
     } });
-    syncBuiltinESMExports();
     assert.throws(() => writeTranscriptMinutes(updateRecord, { ...conclusion, findings: "New.[transcript-1]" }, "diagram-transcript"));
     assert.equal(readFileSync(evidencePath, "utf8"), `${originalEvidence}\nExternal edit\n`);
-  } finally { Object.assign(fs, { writeFileSync: write }); syncBuiltinESMExports(); writeFileSync(evidencePath, originalEvidence); }
+  } finally { Object.assign(fs, { writeFileSync: write }); writeFileSync(evidencePath, originalEvidence); }
   assert.deepEqual(snapshot(root), beforeConflict);
   assert.ok(!readdirSync(configRoot).some(name => name.startsWith(".pi-session-memory-pending-")));
   const minutesBeforeInvalid = readFileSync(mixedAgain.path, "utf8");
@@ -365,11 +361,10 @@ try {
       if (String(path).includes(".pi-session-memory-pending-")) { cleanupAttempts++; pending = String(path); throw cleanupFailure; }
       return remove(path, options);
     } });
-    syncBuiltinESMExports();
     assert.throws(() => writeTranscriptMinutes(updateRecord, { ...conclusion, findings: "New.[transcript-1]" }, "diagram-transcript"), error => error === cleanupFailure);
     assert.equal(cleanupAttempts, 1);
     assert.deepEqual(snapshot(root), beforeConflict);
-  } finally { Object.assign(fs, { rmSync: remove }); syncBuiltinESMExports(); if (pending) remove(pending, { recursive: true }); }
+  } finally { Object.assign(fs, { rmSync: remove }); if (pending) remove(pending, { recursive: true }); }
   // Existing supplementary filenames reserve their numbers, while retaining their indexed content.
   const meetingDirectory = dirname(mixedAgain.path);
   const sparseNote = join(meetingDirectory, "evidence-20.md");

@@ -4,9 +4,12 @@ import { Worker } from "node:worker_threads";
 export function runOntologyWorker<T>(task: Record<string, unknown>, signal?: AbortSignal, timeoutMs = 5_000): Promise<T> {
   signal?.throwIfAborted();
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL("./ontology-engine-worker.js", import.meta.url), {
-      workerData: task, resourceLimits: { maxOldGenerationSizeMb: 96 },
-    });
+    const workerOptions = {
+      workerData: task,
+      resourceLimits: { maxOldGenerationSizeMb: 96 },
+      smol: true,
+    } as ConstructorParameters<typeof Worker>[1];
+    const worker = new Worker(new URL("./ontology-engine-worker.js", import.meta.url), workerOptions);
     let settled = false;
     const finish = (outcome: { error: unknown } | { value: T }) => {
       if (settled) return;

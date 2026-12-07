@@ -1,12 +1,12 @@
 import { DatabaseSync } from "node:sqlite";
-import { homedir } from "node:os";
 import { join } from "node:path";
+import { getUserHomeDirectory } from "../../settings/user-home.ts";
 import { mkdirSync, statSync } from "node:fs";
 import { installMemoryTurnExclusion, isMemoryToolTurn } from "./memory-index-policy.ts";
 
 // This module owns the SQLite schema, migrations, and indexed-row operations.
 // Import and recall modules use this boundary instead of opening write handles.
-const DB_PATH = process.env.MEMORY_DB_PATH ?? join(homedir(), ".pi", "agent", "memory.db");
+const DB_PATH = process.env.MEMORY_DB_PATH ?? join(getUserHomeDirectory(), ".pi", "agent", "memory.db");
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS sessions (
@@ -33,7 +33,7 @@ export function getMemoryDbPath(): string { return DB_PATH; }
 /** Open the singleton local transcript index and upgrade its raw-history schema. */
 export function getDb(): DatabaseSync {
   if (_db) return _db;
-  mkdirSync(join(homedir(), ".pi", "agent"), { recursive: true });
+  mkdirSync(join(getUserHomeDirectory(), ".pi", "agent"), { recursive: true });
   const db = new DatabaseSync(DB_PATH);
   try {
     db.function("memory_lower", { deterministic: true }, value => String(value ?? "").toLowerCase());

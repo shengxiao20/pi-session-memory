@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import fs, { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { knowledgeFields, knowledgeTurn } from "../helpers/knowledge-fixture.ts";
@@ -85,13 +84,12 @@ try {
   const failure = Object.assign(new Error("Injected knowledge-directory stat failure"), { code: "EACCES" });
   try {
     Object.assign(fs, { statSync: () => { throw failure; } });
-    syncBuiltinESMExports();
     for (const root of [custom, join(home, "missing-root")]) {
       const proposal = { ...approved, knowledgePath: root };
       assert.throws(() => resolveKnowledgePath(validateMemoryConfig(proposal)), error => error === failure);
       assert.throws(() => configureMemory(proposal), error => error === failure);
     }
-  } finally { Object.assign(fs, { statSync: stat }); syncBuiltinESMExports(); }
+  } finally { Object.assign(fs, { statSync: stat }); }
   assert.equal(readFileSync(path, "utf8"), before, "storage errors do not replace the configuration or choose another root");
   configureMemory(base);
   assert.equal(resolveKnowledgePath(), defaultRoot);

@@ -26,6 +26,7 @@
     "url": "https://github.com/shengxiao20/pi-session-memory/issues"
   },
   "type": "module",
+  "packageManager": "bun@1.4.5",
   "files": [
     "extensions/",
     "src/",
@@ -35,11 +36,11 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "lint": "eslint prompts/ --max-warnings=0 && prettier prompts/ --check",
-    "format": "prettier prompts/ --write",
-    "typecheck": "tsc --noEmit",
-    "test": "npm run typecheck && npm run lint && tsx tests/integration/package-runtime.test.ts && tsx tests/ontology/ontology.test.ts && tsx tests/ontology/ontology-constraints.test.ts && tsx tests/ontology/ontology-sparql.test.ts && tsx tests/ontology/ontology-agent.test.ts && tsx tests/ontology/ontology-preview.test.ts && tsx tests/history/history-turns.test.ts && tsx tests/history/compacted-history.test.ts && tsx tests/integration/core.test.ts && tsx tests/presentation/database-session-management.test.ts && tsx tests/history/workspace-usage.test.ts && tsx tests/history/model-pricing.test.ts && tsx tests/history/fetch-turn-context.test.ts && tsx tests/presentation/memory-output.test.ts && tsx tests/knowledge/memory-knowledge.test.ts && tsx tests/knowledge/knowledge-index.test.ts && tsx tests/knowledge/knowledge-storage.test.ts && tsx tests/presentation/memory-context.test.ts && tsx tests/history/memory-index-policy.test.ts && tsx tests/history/memory-index-cleanup.test.ts && tsx tests/setup/setup.test.ts && tsx tests/setup/config-editor.test.ts && tsx tests/relevance/jev-filter-semantics.test.ts && tsx tests/knowledge/okf-publication-semantics.test.ts && tsx tests/relevance/jev-filter.test.ts && tsx tests/relevance/jev-runtime.test.ts && tsx tests/recall/fts-ranking.test.ts && tsx tests/recall/recall-workflow.test.ts && tsx tests/integration/consultation.test.ts && tsx tests/presentation/tool-config-summary.test.ts && tsx tests/site/download-chart.test.ts && tsx tests/site/site.test.ts",
-    "downloads:chart": "node scripts/generate-download-chart.mjs"
+    "lint": "bun run --bun eslint prompts/ --max-warnings=0 && bun run --bun prettier prompts/ --check",
+    "format": "bun run --bun prettier prompts/ --write",
+    "typecheck": "bun run --bun tsc --noEmit",
+    "test": "bun run typecheck && bun run lint && bun tests/integration/package-runtime.test.ts && bun tests/ontology/ontology.test.ts && bun tests/ontology/ontology-constraints.test.ts && bun tests/ontology/ontology-sparql.test.ts && bun tests/ontology/ontology-agent.test.ts && bun tests/ontology/ontology-preview.test.ts && bun tests/history/history-turns.test.ts && bun tests/history/compacted-history.test.ts && bun tests/integration/core.test.ts && bun tests/presentation/database-session-management.test.ts && bun tests/history/workspace-usage.test.ts && bun tests/history/model-pricing.test.ts && bun tests/history/fetch-turn-context.test.ts && bun tests/presentation/memory-output.test.ts && bun tests/knowledge/memory-knowledge.test.ts && bun tests/knowledge/knowledge-index.test.ts && bun tests/knowledge/knowledge-storage.test.ts && bun tests/presentation/memory-context.test.ts && bun tests/history/memory-index-policy.test.ts && bun tests/history/memory-index-cleanup.test.ts && bun tests/setup/setup.test.ts && bun tests/setup/config-editor.test.ts && bun tests/relevance/jev-filter-semantics.test.ts && bun tests/knowledge/okf-publication-semantics.test.ts && bun tests/relevance/jev-filter.test.ts && bun tests/relevance/jev-runtime.test.ts && bun tests/recall/fts-ranking.test.ts && bun tests/recall/recall-workflow.test.ts && bun tests/integration/consultation.test.ts && bun tests/presentation/tool-config-summary.test.ts && bun tests/site/download-chart.test.ts && bun tests/site/site.test.ts",
+    "downloads:chart": "bun scripts/generate-download-chart.mjs"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -49,7 +50,6 @@
     "@typescript-eslint/parser": "8.73.0",
     "eslint": "9.39.4",
     "prettier": "3.10.1",
-    "tsx": "^4.23.13",
     "typescript": "6.0.3"
   },
   "pi": {

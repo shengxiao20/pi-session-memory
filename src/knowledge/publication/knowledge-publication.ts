@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
+import fs from "node:fs";
 import { withFileMutationQueue } from "@earendil-works/pi-coding-agent";
 import { dirname, join, relative } from "node:path";
 import { knowledgePath, listMeetingLocations, readKnowledgeText, validateMeetingId } from "../catalogue/knowledge-layout.ts";
@@ -9,37 +9,37 @@ export function publishKnowledge(root: string, destination: string, files: Map<s
   const created: string[] = [];
   const changed: FileUpdate[] = [];
   const rootPath = knowledgePath(root, "");
-  if (!existsSync(rootPath)) { mkdirSync(rootPath, { recursive: true }); created.push(rootPath); }
-  const stage = mkdtempSync(join(dirname(rootPath), ".pi-session-memory-pending-"));
+  if (!fs.existsSync(rootPath)) { fs.mkdirSync(rootPath, { recursive: true }); created.push(rootPath); }
+  const stage = fs.mkdtempSync(join(dirname(rootPath), ".pi-session-memory-pending-"));
   let published = false;
   try {
     const meeting = join(stage, "meeting");
-    mkdirSync(meeting);
-    for (const [name, content] of files) writeFileSync(join(meeting, name), content, { flag: "wx" });
-    for (const [index, update] of updates.entries()) writeFileSync(join(stage, `update-${index}`), update.content, { flag: "wx" });
+    fs.mkdirSync(meeting);
+    for (const [name, content] of files) fs.writeFileSync(join(meeting, name), content, { flag: "wx" });
+    for (const [index, update] of updates.entries()) fs.writeFileSync(join(stage, `update-${index}`), update.content, { flag: "wx" });
     const parent = relative(rootPath, dirname(destination)).split(/[\\/]/);
     for (let index = 1; index <= parent.length; index++) {
       const path = knowledgePath(root, parent.slice(0, index).join("/"));
-      if (!existsSync(path)) { mkdirSync(path); created.push(path); }
+      if (!fs.existsSync(path)) { fs.mkdirSync(path); created.push(path); }
     }
-    if (existsSync(destination)) throw new Error(`Knowledge meeting destination already exists: ${destination}`);
-    renameSync(meeting, destination);
+    if (fs.existsSync(destination)) throw new Error(`Knowledge meeting destination already exists: ${destination}`);
+    fs.renameSync(meeting, destination);
     published = true;
     for (const [index, update] of updates.entries()) {
       knowledgePath(root, relative(rootPath, update.path).split(/[\\/]/).join("/"));
-      renameSync(join(stage, `update-${index}`), update.path);
+      fs.renameSync(join(stage, `update-${index}`), update.path);
       changed.push(update);
     }
   } catch (error) {
     const errors: unknown[] = [error];
     _restoreChanges(stage, changed, errors);
-    if (published) { try { rmSync(destination, { recursive: true }); } catch (cleanupError) { errors.push(cleanupError); } }
-    for (const directory of created.reverse()) { try { rmdirSync(directory); } catch (cleanupError) { errors.push(cleanupError); } }
-    try { rmSync(stage, { recursive: true }); } catch (cleanupError) { errors.push(cleanupError); }
+    if (published) { try { fs.rmSync(destination, { recursive: true }); } catch (cleanupError) { errors.push(cleanupError); } }
+    for (const directory of created.reverse()) { try { fs.rmdirSync(directory); } catch (cleanupError) { errors.push(cleanupError); } }
+    try { fs.rmSync(stage, { recursive: true }); } catch (cleanupError) { errors.push(cleanupError); }
     if (errors.length > 1) throw new AggregateError(errors, "Knowledge publication and rollback failed");
     throw error;
   }
-  rmSync(stage, { recursive: true });
+  fs.rmSync(stage, { recursive: true });
 }
 
 /** Serialize catalogue changes and coordinate updates with Pi's native file tools. */
@@ -62,30 +62,30 @@ export function updateKnowledge(root: string, updates: FileUpdate[], expected: M
     if (paths.has(update.path)) throw new Error(`Duplicate knowledge update path: ${update.path}`);
     paths.add(update.path);
   }
-  const stage = mkdtempSync(join(dirname(rootPath), ".pi-session-memory-pending-"));
+  const stage = fs.mkdtempSync(join(dirname(rootPath), ".pi-session-memory-pending-"));
   const changed: FileUpdate[] = [];
   let cleanupStarted = false;
   try {
-    for (const [index, update] of updates.entries()) writeFileSync(join(stage, `update-${index}`), update.content, { flag: "wx" });
+    for (const [index, update] of updates.entries()) fs.writeFileSync(join(stage, `update-${index}`), update.content, { flag: "wx" });
     // Detect concurrent edits before replacing any meeting or navigation file.
     for (const [path, content] of expected) {
       knowledgePath(root, relative(rootPath, path).split(/[\\/]/).join("/"));
       if (readKnowledgeText(path) !== content) throw new Error(`Knowledge file changed during update: ${path}`);
     }
     for (const update of updates) {
-      const previous = existsSync(update.path) ? readKnowledgeText(update.path) : undefined;
+      const previous = fs.existsSync(update.path) ? readKnowledgeText(update.path) : undefined;
       if (previous !== update.previous) throw new Error(`Knowledge file changed during update: ${update.path}`);
     }
     for (const [index, update] of updates.entries()) {
-      renameSync(join(stage, `update-${index}`), update.path);
+      fs.renameSync(join(stage, `update-${index}`), update.path);
       changed.push(update);
     }
     cleanupStarted = true;
-    rmSync(stage, { recursive: true });
+    fs.rmSync(stage, { recursive: true });
   } catch (error) {
     const errors: unknown[] = [error];
     _restoreChanges(stage, changed, errors);
-    if (!cleanupStarted) { try { rmSync(stage, { recursive: true }); } catch (cleanupError) { errors.push(cleanupError); } }
+    if (!cleanupStarted) { try { fs.rmSync(stage, { recursive: true }); } catch (cleanupError) { errors.push(cleanupError); } }
     if (errors.length > 1) throw new AggregateError(errors, "Knowledge update and rollback failed");
     throw error;
   }
@@ -94,11 +94,11 @@ export function updateKnowledge(root: string, updates: FileUpdate[], expected: M
 function _restoreChanges(stage: string, changed: FileUpdate[], errors: unknown[]): void {
   for (const [index, update] of [...changed].reverse().entries()) {
     try {
-      if (update.previous === undefined) rmSync(update.path);
+      if (update.previous === undefined) fs.rmSync(update.path);
       else {
         const backup = join(stage, `restore-${index}`);
-        writeFileSync(backup, update.previous, { flag: "wx" });
-        renameSync(backup, update.path);
+        fs.writeFileSync(backup, update.previous, { flag: "wx" });
+        fs.renameSync(backup, update.path);
       }
     } catch (cleanupError) { errors.push(cleanupError); }
   }

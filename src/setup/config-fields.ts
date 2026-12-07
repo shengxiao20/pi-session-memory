@@ -1,6 +1,6 @@
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { CONFIG_FIELD_HELP, ENVIRONMENT_HELP } from "../../prompts/configuration.ts";
+import { getUserHomeDirectory } from "../settings/user-home.ts";
 import { DEFAULT_JEV_CONNECTION, DEFAULT_DISCUSSION_TURN_THRESHOLD, DISCUSSION_TURN_THRESHOLD_ENV, RECALL_MODES, DEFAULT_RECALL_MODE } from "../settings/config.ts";
 
 export interface ConfigField {
@@ -22,7 +22,7 @@ export const CONFIG_FIELDS: readonly ConfigField[] = [
   { key: "recallMode", kind: "enum", ...CONFIG_FIELD_HELP.recallMode, choices: RECALL_MODES, defaultValue: DEFAULT_RECALL_MODE },
   { key: "consultation.timeoutMs", kind: "integer", ...CONFIG_FIELD_HELP["consultation.timeoutMs"], defaultValue: 120000, minimum: 1 },
   { key: "consultation.turnThreshold", kind: "integer", ...CONFIG_FIELD_HELP["consultation.turnThreshold"](DISCUSSION_TURN_THRESHOLD_ENV), defaultValue: DEFAULT_DISCUSSION_TURN_THRESHOLD, minimum: 0 },
-  { key: "knowledgePath", kind: "string", ...CONFIG_FIELD_HELP.knowledgePath, defaultLabel: join(homedir(), ".pi", "agent", "pi-session-memory", "knowledge") },
+  { key: "knowledgePath", kind: "string", ...CONFIG_FIELD_HELP.knowledgePath, defaultLabel: join(getUserHomeDirectory(), ".pi", "agent", "pi-session-memory", "knowledge") },
   { key: "ontologyPath", kind: "string", ...CONFIG_FIELD_HELP.ontologyPath },
   { key: "jevEnable", kind: "boolean", ...CONFIG_FIELD_HELP.jevEnable, defaultValue: false },
   { key: "model", kind: "string", ...CONFIG_FIELD_HELP.model, defaultValue: "nimble", requiredWhen: { key: "jevConnection.manageOllama", value: false } },

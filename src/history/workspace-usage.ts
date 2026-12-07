@@ -1,7 +1,7 @@
 import type { Dirent } from "node:fs";
 import { open, readdir } from "node:fs/promises";
-import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+import { getUserHomeDirectory } from "../settings/user-home.ts";
 import { createCostEstimator } from "./model-pricing.ts";
 
 interface UsageTotals {
@@ -70,7 +70,7 @@ interface SessionUsage {
 
 /** Read native JSONL usage on demand, without opening the index or changing source files. */
 export async function getWorkspaceUsage(
-  historyRoot = join(homedir(), ".pi", "agent", "sessions"),
+  historyRoot = join(getUserHomeDirectory(), ".pi", "agent", "sessions"),
 ): Promise<WorkspaceUsageSnapshot> {
   const estimateCost = createCostEstimator();
   const sessions: SessionUsage[] = [];

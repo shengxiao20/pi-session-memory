@@ -82,7 +82,9 @@ try {
   const badDb = new DatabaseSync(badPath);
   badDb.exec("CREATE TABLE turns (turn_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, turn_index INTEGER NOT NULL, ts INTEGER NOT NULL, user_text TEXT NOT NULL, reply_text TEXT NOT NULL, tool_names TEXT, user_message_id TEXT); INSERT INTO turns VALUES ('bad', 'session', 0, 0, 'user', 'reply', 'not JSON', NULL);");
   badDb.close();
-  const failedOpen = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", `import assert from 'node:assert/strict'; const {getDb} = await import(${JSON.stringify(new URL("../../src/history/storage/db.ts", import.meta.url).href)}); assert.throws(() => getDb(), SyntaxError); assert.throws(() => getDb(), SyntaxError);`], { env: { ...process.env, MEMORY_DB_PATH: badPath }, encoding: "utf8" });
+  const failedOpenScript = join(home, "failed-open.mjs");
+  writeFileSync(failedOpenScript, `import assert from 'node:assert/strict'; const {getDb} = await import(${JSON.stringify(new URL("../../src/history/storage/db.ts", import.meta.url).href)}); assert.throws(() => getDb(), SyntaxError); assert.throws(() => getDb(), SyntaxError);`);
+  const failedOpen = spawnSync(process.execPath, [failedOpenScript], { env: { ...process.env, MEMORY_DB_PATH: badPath }, encoding: "utf8" });
   assert.equal(failedOpen.status, 0, failedOpen.stderr);
   console.log("memory-index-policy tests passed: legacy purge, exact names, old connections, direct writes, partial-turn removal, import/live exclusion, stable indices, JSONL immutability and rollback");
 } finally { legacy.close(); db.close(); rmSync(home, { recursive: true, force: true }); }
