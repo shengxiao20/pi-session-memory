@@ -3,8 +3,8 @@ import type { MessageEndEvent } from "@earendil-works/pi-coding-agent";
 import type {
   ConsultationAnswer,
   ConsultationMinutesRecord,
-} from "../contracts/consultation.ts";
-import type { RecallTurnResult } from "../contracts/recall.ts";
+} from "../contracts/domain/consultation.ts";
+import type { RecallTurnResult } from "../contracts/domain/history.ts";
 import { resolveKnowledgePath } from "../knowledge/publication/knowledge-storage.ts";
 import {
   writeContextMinutes,
@@ -182,7 +182,8 @@ export class MemoryOutput {
   ) {
     if (this.discussionRequested || this.transcriptRequested) {
       throw new Error(
-        "Use finish_session_consultation or finish_memory_recall for historical evidence in this agent run",
+        "Transcript retrievals are archived after the final response. " +
+        "Finish or cancel Discussion before saving current-context notes.",
       );
     }
     this.contextRequested = true;

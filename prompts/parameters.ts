@@ -57,7 +57,7 @@ export const PARAMETER_HELP = {
       `${COMPLETE_REQUEST_HELP} ` + `Same question as ${tools.recallMemory}.`,
     fetchTurnId:
       `Complete Fetch turn ID from ${tools.recallMemory} or ` +
-      `${tools.reviewJevFiltered}; copy it unchanged.`,
+      `${tools.reviewRetrievedResults}; copy it unchanged.`,
     fetchBefore: "Turn-index positions before the target; 0 for none.",
     fetchAfter: "Turn-index positions after the target; 0 for none.",
   },

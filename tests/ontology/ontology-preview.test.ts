@@ -84,13 +84,15 @@ try {
   const validator = tools.get("validate_ontology");
   const valid = await validator.execute("validate", { files: [{ path: filePath, shapes: shapesPath }] }, undefined, undefined, ctx);
   assert.equal(valid.details.valid, true);
-  assert.equal(valid.details.results[0].validation.targeted_nodes, 1);
+  const validPayload = JSON.parse(valid.content[0].text);
+  assert.equal(validPayload.results[0].validation.targeted_nodes, 1);
   assert.equal(readFileSync(filePath, "utf8"), turtle, "validation does not edit source files");
   const malformed = join(home, "unrestricted-location.ttl");
   writeFileSync(malformed, "invalid Turtle");
   const invalid = await validator.execute("validate", { files: [{ path: malformed, shapes: null }] }, undefined, undefined, ctx);
   assert.equal(invalid.details.valid, false);
-  assert.ok(invalid.details.results[0].error);
+  const invalidPayload = JSON.parse(invalid.content[0].text);
+  assert.ok(invalidPayload.results[0].error);
   assert.ok(invalid.content[0].text.length > 0, "the main Agent receives validation diagnostics");
 
   const preview = commands.get("preview-ontology");

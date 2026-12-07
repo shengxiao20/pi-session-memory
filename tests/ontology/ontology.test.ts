@@ -135,12 +135,14 @@ try {
   const validationTool = tools.get("validate_ontology");
   const valid = await validationTool.execute("validate", validationArgs, undefined, undefined, ctx);
   assert.equal(valid.details.valid, true);
-  assert.equal(valid.details.results[0].triples, 6);
+  const validReport = JSON.parse(valid.content[0].text);
+  assert.equal(validReport.results[0].triples, 6);
   const brokenPath = join(root, "ontologies", "broken.ttl");
   writeFileSync(brokenPath, "not valid Turtle");
   const invalid = await validationTool.execute("validate", { files: [{ path: brokenPath, shapes: null }] }, undefined, undefined, ctx);
   assert.equal(invalid.details.valid, false);
-  assert.ok(typeof invalid.details.results[0].error === "string" && invalid.details.results[0].error.trim());
+  const invalidReport = JSON.parse(invalid.content[0].text);
+  assert.ok(typeof invalidReport.results[0].error === "string" && invalidReport.results[0].error.trim());
   assert.ok(invalid.content[0].text.length > 0);
   rmSync(brokenPath);
   const search = await tools.get("search_ontology_describe").execute("search", { entity: "ex:Alice", offset: 0, limit: 100 }, undefined, undefined, ctx);

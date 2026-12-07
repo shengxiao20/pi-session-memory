@@ -9,7 +9,7 @@ export const TOOL_NAMES = {
   fetchSession: "fetch_session",
   searchCompactedHistory: "search_compacted_history",
   readCompactedHistory: "read_compacted_history",
-  reviewJevFiltered: "review_jev_filtered",
+  reviewRetrievedResults: "review_retrieved_results",
   followUpSession: "follow_up_session",
   finishSessionConsultation: "finish_session_consultation",
   finishMemoryRecall: "finish_memory_recall",

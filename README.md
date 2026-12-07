@@ -12,7 +12,7 @@ The [download-history workflow](.github/workflows/download-history.yml) updates 
 
 - **Recover remembered details.** Search and read compacted messages on the active Pi session branch, including stored tool arguments and results.
 - **Find past decisions.** Search indexed transcript turns with SQLite FTS5. Put the core entity first; results rank by literal entity-phrase coverage and recency.
-- **Compare historical perspectives.** Consult selected historical Pi agents through optional multi-agent Discussion, then ask private follow-up questions.
+- **Compare historical perspectives.** Discussion automatically consults eligible historical Pi agents, then lets you ask private follow-up questions.
 - **Keep reusable knowledge.** Ask the main Pi agent to write cited Open Knowledge Format (OKF) Markdown with native file tools. Validate the files and reuse them later.
 - **Build ontologies.** Ask Pi to edit Turtle files from supplied context. Run syntax and optional SHACL validation, fix reported errors, and preview saved graphs.
 
@@ -45,7 +45,7 @@ To update the package, run `pi update`.
 | --- | --- | --- |
 | Use when | You remember a detail from the active session or its summary and need the omitted text. | You need unfamiliar historical information or evidence from other sessions. |
 | Source | The active `SessionManager` branch, before the latest compaction boundary. | The local SQLite turn index across Pi sessions. |
-| Tools | `search_compacted_history`, then `read_compacted_history`. | `recall_memory`; `fetch_session` expands indexed hits, and `review_jev_filtered` audits filtered evidence. |
+| Tools | `search_compacted_history`, then `read_compacted_history`. | `recall_memory`; `fetch_session` expands indexed hits, and `review_retrieved_results` audits filtered evidence. |
 | Workflow | Read small windows into ordinary tool results. | Compare returned evidence. Write and validate a document only when the user requests a save. |
 
 Cross-session requests use SQLite even when you remember the discussion.
@@ -88,7 +88,7 @@ Choose **Discussion** when prompted, or set `recallMode` to `discussion`:
 
 > Review our earlier OAuth renewal conversations with historical agents and compare their answers.
 
-Pi opens a checklist of eligible sessions. Confirm the sessions that you want to consult.
+Pi starts one private worker for each eligible historical session, sequentially. It does not ask for a second session-selection step. If no session exceeds the configured threshold, this request falls back to normal transcript results and shows a TUI notice.
 Pi can ask private follow-up questions, then call `finish_session_consultation`.
 That tool releases the participants and returns their answers and supporting evidence; it writes no files.
 The main Pi agent compares the evidence and writes minutes only when you request them.
@@ -161,7 +161,7 @@ Set it during setup or through **Edit configuration**:
 | --- | --- |
 | `choice` (default) | Ask you to choose Normal or Discussion after each search. |
 | `normal` | Return transcript evidence for the main agent to compare. |
-| `discussion` | Return private answers from confirmed historical sessions. |
+| `discussion` | Start private workers for all eligible historical sessions and return their answers. If none qualify, use normal transcript results for that call. |
 
 **Edit configuration** saves each valid field immediately.
 The command menu also provides database session management, usage statistics, and indexed-tool-turn cleanup.

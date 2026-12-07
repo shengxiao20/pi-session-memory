@@ -4,12 +4,6 @@ node_modules/
 # local files and package archives
 .DS_Store
 *.tgz
-quick-notes/
-
-# evaluation results and datasets
-evaluation/**/data/
-evaluation/**/runs/
-evaluation/**/.env
 
 # local config
 codegraph.json

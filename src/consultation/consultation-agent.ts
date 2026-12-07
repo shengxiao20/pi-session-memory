@@ -1,7 +1,7 @@
 import { createAgentSession, createExtensionRuntime, ModelRuntime, SessionManager, SettingsManager, type ExtensionContext, type FileEntry, type ResourceLoader } from "@earendil-works/pi-coding-agent";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import type { RecallTurnResult } from "../contracts/recall.ts";
-import type { ConsultationAnswer } from "../contracts/consultation.ts";
+import type { RecallTurnResult } from "../contracts/domain/history.ts";
+import type { ConsultationAnswer } from "../contracts/domain/consultation.ts";
 import { HISTORICAL_CONSULTANT_SYSTEM_PROMPT } from "../../prompts/models.ts";
 import { HISTORICAL_COMPACTED_TOOL_PROMPTS } from "../../prompts/tools.ts";
 import { TOOL_NAMES } from "../../prompts/tool-names.ts";

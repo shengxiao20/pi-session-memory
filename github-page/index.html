@@ -79,7 +79,7 @@
           <article class="feature">
             <span class="feature-number" aria-hidden="true">02 /</span>
             <h2>Multi-agent Discussion</h2>
-            <p>Activate every user-confirmed native Pi session above the returned-turn threshold. The default requires at least 6 unique hits. Agents answer privately and sequentially without changing source history.</p>
+            <p>Start a private worker for every eligible native Pi session above the returned-turn threshold. The default requires at least 6 unique hits. Workers answer privately and sequentially without changing source history. If none qualify, Pi returns transcript evidence for that call.</p>
             <a href="https://github.com/shengxiao20/pi-session-memory#compare-historical-perspectives">Explore Discussion <span aria-hidden="true">↗</span></a>
           </article>
           <article class="feature">
@@ -118,7 +118,7 @@
               <blockquote class="scenario-example">Review our earlier OAuth renewal sessions. What did we decide, and which questions remain?</blockquote>
               <p><strong>When:</strong> you need unfamiliar historical information or evidence across sessions. Even a remembered discussion from another session uses SQLite.</p>
               <p><strong>Source:</strong> the local SQLite turn index. It contains user and assistant text rather than complete message entries or tool payloads.</p>
-              <p><strong>Tools:</strong> <code>recall_memory</code> searches history. <code>fetch_session</code> expands exact indexed hits; <code>review_jev_filtered</code> audits filtered evidence. Native <code>read</code> opens saved files.</p>
+              <p><strong>Tools:</strong> <code>recall_memory</code> searches history. <code>fetch_session</code> expands exact indexed hits; <code>review_retrieved_results</code> audits filtered evidence. Native <code>read</code> opens saved files.</p>
               <p><strong>Outcome:</strong> reuse clearly matching saved knowledge, or retrieve and compare new evidence through Normal or Discussion.</p>
               <p class="route-outcome"><strong>OKF:</strong> history review returns evidence. On an explicit save request, the main Pi agent writes minutes and validates them.</p>
               <a href="#review-routing">Compare historical perspectives <span aria-hidden="true">↓</span></a>
@@ -160,7 +160,7 @@
           <div class="architecture-intro">
             <p class="eyebrow">SQLite historical review · separate from current-session readback</p>
             <h2 id="architecture-title">One main agent.<br><span>Multiple historical perspectives.</span></h2>
-            <p>After SQLite retrieval, Discussion consults user-confirmed native Pi sessions. Pi loads selected histories into memory. The main agent keeps its tools and can expand indexed evidence for a specific gap.</p>
+            <p>After SQLite retrieval, Discussion automatically starts private workers for every eligible native Pi session, one at a time. The main agent keeps its tools and can expand indexed evidence for a specific gap.</p>
             <p><code>recallMode</code> selects <code>normal</code>, <code>discussion</code>, or <code>choice</code> (default). Choice asks after each completed global/project search and shows unique-turn counts. The selection applies only to that call; Esc cancels. Non-interactive use needs a fixed mode.</p>
             <a class="text-link" href="https://github.com/shengxiao20/pi-session-memory#compare-historical-perspectives">Read evidence-routing boundaries <span aria-hidden="true">↗</span></a>
           </div>
@@ -184,12 +184,12 @@
                 <span class="hot-tag">Multi-agent Discussion</span>
                 <span class="route-tag">Route B · consultation</span>
                 <h3>Ask historical Pi agents</h3>
-                <div class="agent-chain" aria-label="All user-confirmed eligible historical agents run sequentially, without a session-count cap">
+                <div class="agent-chain" aria-label="All eligible historical agents run sequentially, without a session-count cap">
                   <span><b>A1</b><small>History</small></span><i aria-hidden="true">→</i>
                   <span><b>A2</b><small>History</small></span><i aria-hidden="true">→</i>
                   <span><b>AN</b><small>History</small></span>
                 </div>
-                <p>User-confirmed agents answer privately and sequentially. They use reconstructed context and indexed evidence first. For a specific gap, they can use only <code>search_compacted_history</code> and <code>read_compacted_history</code>.</p>
+                <p>Eligible agents answer privately and sequentially. The main agent selects Discussion; it does not select participants individually. Agents use reconstructed context and indexed evidence first. For a specific gap, they can use only <code>search_compacted_history</code> and <code>read_compacted_history</code>.</p>
                 <p>Each agent reads its own active compacted branch in an in-memory historical session copy. File tools, cross-session search, and main-session access remain outside its permissions. Source sessions stay unchanged.</p>
                 <p>Discussion requires a positive <code>consultation.timeoutMs</code>. A missing timeout raises an error. With no eligible participants, the main agent receives the retrieved transcripts for that call only. Cancellation and errors stop the request.</p>
                 <p><code>consultation.turnThreshold</code> sets the exclusive unique returned-turn threshold. The default is 5. <code>PI_SESSION_MEMORY_DISCUSSION_TURN_THRESHOLD</code> overrides the saved setting. Eligible sessions have no count cap.</p>

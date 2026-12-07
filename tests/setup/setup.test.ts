@@ -88,9 +88,9 @@ try {
   const configureTool = tools.get("configure_memory")!;
   writeFileSync(path, '{"recallLimit":0}');
   const invalid = await setupTool.execute();
-  assert.equal(invalid.details.configuration.recallLimit, 0, "guide reading permits explicit semantic repair");
+  assert.ok(invalid.content[0].text.includes('"recallLimit": 0'), "guide reading exposes invalid settings for semantic repair");
   const written = await configureTool.execute("save", { configuration: baseline });
-  assert.equal(written.details.config_path, path);
+  assert.ok(written.content[0].text.includes(path), "save confirmation includes the settings path");
   assert.ok(!existsSync(process.env.MEMORY_DB_PATH!), "offering import after a save does not import without separate approval");
   const savedBytes = readFileSync(path, "utf8");
   for (const operation of ["writeFileSync", "renameSync"] as const) {

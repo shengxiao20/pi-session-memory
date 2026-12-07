@@ -1,6 +1,6 @@
 import { existsSync, readdirSync } from "node:fs";
-import type { ConsultationMinutesRecord } from "../../contracts/consultation.ts";
-import type { ContextRecord, EvidenceRecord, MeetingRecord } from "../../contracts/knowledge.ts";
+import type { ConsultationMinutesRecord } from "../../contracts/domain/consultation.ts";
+import type { ContextRecord, EvidenceRecord, MeetingRecord } from "../../contracts/domain/knowledge.ts";
 import { knowledgePath, listMeetingLocations, readKnowledgeText, requireSummary, validateMeetingId, validateTopicPath, type TopicSummary } from "../catalogue/knowledge-layout.ts";
 import { escapeMarkdown, planKnowledgeIndexes, readDirectoryIndex, renderDirectoryIndex, validateDirectoryEntries, type FileUpdate, type IndexEntry } from "../catalogue/knowledge-index.ts";
 import { publishKnowledge, updateKnowledge } from "../publication/knowledge-publication.ts";

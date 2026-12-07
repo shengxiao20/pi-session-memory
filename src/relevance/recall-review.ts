@@ -4,7 +4,7 @@ import {
   jevUnavailableProgress,
 } from "../../prompts/recall-responses.ts";
 import { getSessionMemoryConfig } from "../settings/config.ts";
-import type { RecallTurnResult } from "../contracts/recall.ts";
+import type { RecallTurnResult } from "../contracts/domain/history.ts";
 import type { JevRuntime } from "./jev-runtime.ts";
 import {
   filterRecallWithJev,

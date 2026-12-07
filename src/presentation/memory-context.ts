@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import type { AgentToolResult, ContextEvent, MessageEndEvent, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { TSchema } from "typebox";
 import { Text } from "@earendil-works/pi-tui";
-import { CONFIG_SUMMARY_PREFIX } from "./tool-config-summary.ts";
 import { TRANSIENT_NOTICE } from "../../prompts/guidance.ts";
 import { ONTOLOGY_SEARCH_TOOLS } from "../ontology/ontology-names.ts";
 
@@ -11,7 +10,7 @@ type AssistantMessage = Extract<MessageEndEvent["message"], { role: "assistant" 
 interface TransientResult { tool: string; callId: string; result: AgentToolResult<unknown>; }
 
 const TRANSIENT_TOOLS = new Set([
-  "inspect_memory_knowledge", "read_memory_knowledge", "recall_memory", "fetch_session", "review_jev_filtered",
+  "inspect_memory_knowledge", "read_memory_knowledge", "recall_memory", "fetch_session", "review_retrieved_results",
   "follow_up_session", "finish_session_consultation", "finish_memory_recall", "write_okf", "cancel_session_consultation", ...Object.values(ONTOLOGY_SEARCH_TOOLS),
 ]);
 
@@ -30,7 +29,6 @@ export class MemoryContext {
     return {
       content: [
         { type: "text", text: `${tool}: intermediate content is not stored in JSONL. It is available only in this run's temporary context and is discarded when the agent settles.` },
-        ...result.content.filter(block => block.type === "text" && block.text.startsWith(CONFIG_SUMMARY_PREFIX)),
       ],
       details: { memory_context: "transient", context_id: reference, tool_call_id: id, tool_name: tool },
       usage: result.usage,

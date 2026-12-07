@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { filterRecallWithJev } from "../../src/relevance/jev-filter.ts";
-import type { RecallTurnResult } from "../../src/contracts/recall.ts";
+import type { RecallTurnResult } from "../../src/contracts/domain/history.ts";
 
 interface CapturedRequest {
   state: { userQuestion: string };

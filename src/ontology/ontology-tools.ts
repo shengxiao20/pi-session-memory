@@ -3,13 +3,18 @@ import { Text } from "@earendil-works/pi-tui";
 import type { TSchema } from "typebox";
 import { ONTOLOGY_COMMAND_PROMPTS, ONTOLOGY_FILE_PROMPTS, ONTOLOGY_SEARCH_PROMPTS } from "../../prompts/ontology.ts";
 import { SEARCH_OPERATIONS, VALIDATE_OPERATION } from "./ontology-tool-operations.ts";
-import { validateOntologyFiles, type OntologyFileTarget, type OntologyFilesReport } from "./ontology-file-validation.ts";
+import { validateOntologyFiles, type OntologyFileTarget } from "./ontology-file-validation.ts";
 import { resolveOntologyPath } from "./ontology-path.ts";
 import { readOntologies, readOntology } from "./ontology-storage.ts";
 import { ONTOLOGY_PREVIEW_COMMAND, ONTOLOGY_SEARCH_COMMAND, ONTOLOGY_SEARCH_TOOL_NAME, ONTOLOGY_SEARCH_TOOLS } from "./ontology-names.ts";
 import { queryOntologies, type OntologySearchOptions, type OntologySearchResult } from "./ontology-search.ts";
 import { clearOntologyWidget, ontologyDisplayText } from "./visualization/ontology-view.ts";
 import { OntologyPreview } from "./visualization/ontology-preview.ts";
+import { renderValidationToolResult } from "../presentation/validation-result.ts";
+import {
+  toOntologyValidationViewModel,
+  type ValidationViewModel,
+} from "../presentation/view-models/validation.ts";
 
 export interface OntologyCommands {
   search(args: string, ctx: ExtensionCommandContext): Promise<void>;
@@ -44,14 +49,13 @@ export function registerOntologyTools(pi: ExtensionAPI, registerTool: ExtensionA
     executionMode: "sequential" as const,
     async execute(_id: string, args: unknown, signal?: AbortSignal) {
       const report = await validateOntologyFiles((args as { files: OntologyFileTarget[] }).files, signal);
-      return { content: [{ type: "text" as const, text: JSON.stringify(report, null, 2) }], details: report };
+      return {
+        content: [{ type: "text" as const, text: JSON.stringify(report, null, 2) }],
+        details: toOntologyValidationViewModel(report),
+      };
     },
-    renderResult(result: AgentToolResult<unknown>, _options: unknown, theme: Parameters<NonNullable<ToolDefinition<TSchema, OntologyFilesReport>["renderResult"]>>[2], context: Parameters<NonNullable<ToolDefinition<TSchema, OntologyFilesReport>["renderResult"]>>[3]) {
-      if (context.isError) return new Text(theme.fg("error", _errorText(result)), 0, 0);
-      const report = result.details as OntologyFilesReport;
-      return new Text(theme.fg(report.valid ? "toolOutput" : "error", JSON.stringify(report, null, 2)), 0, 0);
-    },
-  } satisfies ToolDefinition<TSchema, OntologyFilesReport>;
+    renderResult: renderValidationToolResult,
+  } satisfies ToolDefinition<TSchema, ValidationViewModel>;
   registerTool(validation);
 
   const searchHandlers: Pick<ToolDefinition<TSchema, OntologySearchResult>, "promptSnippet" | "promptGuidelines" | "execute" | "renderCall" | "renderResult"> = {

@@ -1,5 +1,5 @@
 import type { MeetingConclusion } from "../../src/knowledge/meetings/meeting-minutes.ts";
-import type { RecallTurnResult } from "../../src/contracts/recall.ts";
+import type { RecallTurnResult } from "../../src/contracts/domain/history.ts";
 
 /** Shared explicit topic metadata for output, tool and SDK integration tests. */
 export const knowledgeFields: Pick<MeetingConclusion, "title" | "topic_path" | "topic_summaries" | "tags"> = {

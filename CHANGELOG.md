@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+## [3.2.1]
+
+### Historical Discussion and recall
+
+- Starts a private Pi worker sequentially for every eligible historical
+  session without a second participant confirmation. If none qualify, it
+  returns the same evidence in normal transcript mode and displays a TUI
+  fallback notice.
+- Renames `review_jev_filtered` to `review_retrieved_results`.
+
+### Tool result models and presentation
+
+- Separates shared domain contracts, main-Agent consultation DTOs, and
+  TUI-only view models.
+- Omits local Pi message IDs and retrieval scores from consultation content
+  sent to the main Agent while retaining raw details for internal consumers.
+- Uses compact collapsed TUI views for ontology and OKF validation and
+  compacted-history results; expanded views retain full diagnostics and text.
+- Removes duplicate `details` payloads when setup and generation results
+  already provide the same data in `content`.
+- Keeps relevant live recall mode, consultation status, timeout, Jev status,
+  and result-limit context in Agent responses while hiding it from the TUI.
+
 ## [3.2.0]
 
 ### Code-generated OKF structure and E2E workflow

@@ -63,8 +63,10 @@ Ask: **How many candidate turns should each retrieval stage keep?**
 `recallMode` controls explicit historical review:
 
 - `normal` returns transcript evidence.
-- `discussion` consults user-confirmed historical Pi sessions.
+- `discussion` automatically starts a private Pi worker for each eligible
+  historical session, without per-session confirmation.
 - `choice`, the default, asks through a terminal menu after each search.
+  Choosing Discussion starts eligible workers without another confirmation.
 
 A per-call choice leaves configuration unchanged. Esc cancels that recall.
 Non-interactive use needs `normal` or `discussion`. Discussion uses in-memory
@@ -85,10 +87,9 @@ Then ask: **What unique returned-turn threshold should Discussion use?**
 filtering and deduplication. Use a non-negative safe integer; `0` admits one
 hit. `PI_SESSION_MEMORY_DISCUSSION_TURN_THRESHOLD` overrides this value.
 
-Eligible sessions start selected, with no session-count cap. The user confirms
-participants before consultation. If none exceed the threshold, that call uses
-normal with the same evidence. Cancellation and errors do not trigger this
-fallback.
+All eligible sessions start automatically, with no session-count cap or
+participant confirmation. If none exceed the threshold, that call uses normal
+with the same evidence. Other errors do not trigger this fallback.
 
 ### 4. Optional relevance filtering
 

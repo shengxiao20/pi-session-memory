@@ -7,6 +7,11 @@ import { Type } from "typebox";
 import { TOOL_NAMES } from "../../../prompts/tool-names.ts";
 import { TOOL_PROMPTS } from "../../../prompts/tools.ts";
 import { PARAMETER_HELP } from "../../../prompts/parameters.ts";
+import { renderCompactedHistoryResult } from "../../presentation/compacted-history-result.ts";
+import {
+  toCompactedHistoryReadViewModel,
+  toCompactedHistorySearchViewModel,
+} from "../../presentation/view-models/compacted-history.ts";
 import {
   COMPACTED_NEIGHBOR_MAX,
   COMPACTED_READ_LIMIT,
@@ -56,9 +61,10 @@ export function createCompactedHistoryTools(
         );
         return {
           content: [{ type: "text", text: JSON.stringify(result) }],
-          details: result,
+          details: toCompactedHistorySearchViewModel(result),
         };
       },
+      renderResult: renderCompactedHistoryResult,
     }),
     defineTool({
       name: TOOL_NAMES.readCompactedHistory,
@@ -102,9 +108,10 @@ export function createCompactedHistoryTools(
         const result = readCompactedHistory(ctx.sessionManager, params, signal);
         return {
           content: [{ type: "text", text: JSON.stringify(result) }],
-          details: result,
+          details: toCompactedHistoryReadViewModel(result),
         };
       },
+      renderResult: renderCompactedHistoryResult,
     }),
   ];
 }

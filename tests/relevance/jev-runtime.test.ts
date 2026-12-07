@@ -6,7 +6,7 @@ import { DEFAULT_JEV_CONNECTION, getSessionMemoryConfig, type JevConnectionConfi
 import { JevRuntime } from "../../src/relevance/jev-runtime.ts";
 import { OllamaService } from "../../src/relevance/ollama-service.ts";
 import { filterRecallWithJev } from "../../src/relevance/jev-filter.ts";
-import type { RecallTurnResult } from "../../src/contracts/recall.ts";
+import type { RecallTurnResult } from "../../src/contracts/domain/history.ts";
 
 const root = mkdtempSync(join(tmpdir(), "pi-memory-systemone-"));
 const env = { ...process.env };

@@ -5,7 +5,7 @@ export type SelectedRecallMode = Exclude<RecallMode, "choice">;
 
 const MODE_OPTIONS: Record<SelectedRecallMode, string> = {
   normal: "normal — Read matching transcripts",
-  discussion: "discussion — Consult confirmed historical sessions",
+  discussion: "discussion — Consult eligible historical sessions",
 };
 
 /** Choose delivery after retrieval. Never persist a choice or open a consultant. */
@@ -28,7 +28,7 @@ export async function selectRecallMode(
     `Global: ${counts.global} · Additional project turns: ${counts.project}`,
     "Choose how to use these results.",
     "normal: read source transcripts; no historical agents open.",
-    "discussion: confirm eligible sessions, then consult them privately.",
+    "discussion: automatically start a private Pi worker for each eligible session.",
     "This call only. ↑/↓ selects · Enter confirms · Esc cancels.",
   ].join("\n");
   const selection = await ctx.ui.select(title, Object.values(MODE_OPTIONS), { signal });

@@ -13,9 +13,11 @@ export const CONFIG_FIELD_HELP = {
     label: "Recall delivery mode",
     requirement: "optional",
     description:
-      "normal returns transcripts. discussion consults confirmed " +
-      "historical Pi sessions. choice asks after each recall. " +
-      "The per-call choice never changes this setting.",
+      "normal returns transcripts. discussion automatically starts a " +
+      "private Pi worker for each eligible historical session. choice " +
+      "asks after each recall; choosing discussion starts workers " +
+      "without another confirmation. The per-call choice never changes " +
+      "this setting.",
     defaultLabel: "choice",
   },
   "consultation.timeoutMs": {

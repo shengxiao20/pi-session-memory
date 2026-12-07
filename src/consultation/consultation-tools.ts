@@ -10,6 +10,10 @@ import { ConsultationRuntime } from "./consultation-runtime.ts";
 import { MAIN_AGENT_NOTICE, CONSULTATION_CLOSED_NOTICE } from "../presentation/consultation-guidance.ts";
 import { AUTO_RECALL_OKF_NOTICE } from "../../prompts/recall-responses.ts";
 import type { MemoryOutput } from "../presentation/memory-output.ts";
+import {
+  toAgentConsultationAnswer,
+  toAgentConsultationFinish,
+} from "../contracts/agent/consultation.ts";
 
 /** Register agent tools for private follow-ups, draft minutes, and cancellation. */
 export function registerConsultationTools(
@@ -18,7 +22,7 @@ export function registerConsultationTools(
   presentation: ConsultationPresentation,
   output: MemoryOutput,
 ): void {
-  const text = (details: unknown, guidance: string) => ({ content: [{ type: "text" as const, text: JSON.stringify(details, null, 2) }, { type: "text" as const, text: guidance }], details });
+  const text = (payload: unknown, details: unknown, guidance: string) => ({ content: [{ type: "text" as const, text: JSON.stringify(payload, null, 2) }, { type: "text" as const, text: guidance }], details });
   const register = <TParams extends TSchema>(tool: ToolDefinition<TParams>) => registerTool({
     ...tool,
     renderCall(_args, theme) { return new Text(theme.fg("toolTitle", tool.label), 0, 0); },
@@ -34,7 +38,16 @@ export function registerConsultationTools(
       session_id: Type.String({ minLength: 1, description: PARAMETER_HELP.consultation.sessionId }),
       question: Type.String({ minLength: 1 }),
     }),
-    async execute(_id, params, signal, _update, ctx) { return text(await runtime.followUp(params.consultation_id, params.session_id, params.question, ctx, signal), MAIN_AGENT_NOTICE); },
+    async execute(_id, params, signal, _update, ctx) {
+      const result = await runtime.followUp(
+        params.consultation_id,
+        params.session_id,
+        params.question,
+        ctx,
+        signal,
+      );
+      return text(toAgentConsultationAnswer(result), result, MAIN_AGENT_NOTICE);
+    },
   });
   register({
     name: TOOL_NAMES.finishSessionConsultation, label: "Finish Historical Consultation", executionMode: "sequential",
@@ -45,6 +58,7 @@ export function registerConsultationTools(
       const result = await runtime.finish(params.consultation_id, ctx, signal);
       output.completeDiscussion(result);
       return text(
+        toAgentConsultationFinish(result),
         result,
         `${CONSULTATION_CLOSED_NOTICE} ${AUTO_RECALL_OKF_NOTICE}`,
       );
@@ -57,7 +71,7 @@ export function registerConsultationTools(
     async execute(_id, params, _signal, _update, ctx) {
       await runtime.cancel(params.consultation_id, ctx);
       output.cancelDiscussion();
-      return text({ cancelled: params.consultation_id }, CONSULTATION_CLOSED_NOTICE);
+      return text({ cancelled: params.consultation_id }, { cancelled: params.consultation_id }, CONSULTATION_CLOSED_NOTICE);
     },
   });
 }

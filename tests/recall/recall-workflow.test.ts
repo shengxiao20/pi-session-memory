@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { JevFilterResult } from "../../src/relevance/jev-filter.ts";
-import type { RecallTurnResult } from "../../src/contracts/recall.ts";
+import type { RecallTurnResult } from "../../src/contracts/domain/history.ts";
 import type { RecallWorkflowProgress } from "../../src/recall/recall-workflow.ts";
 
 const home = mkdtempSync(join(tmpdir(), "pi-recall-workflow-"));

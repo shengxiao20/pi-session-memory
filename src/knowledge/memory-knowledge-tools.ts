@@ -7,6 +7,8 @@ import { renderDirectoryIndex } from "./catalogue/knowledge-index.ts";
 import { renderGeneratedFrontmatter } from "./okf/okf-frontmatter.ts";
 import { validateOkf, type OkfValidationScope } from "./okf/okf-validation.ts";
 import { resolveKnowledgePath } from "./publication/knowledge-storage.ts";
+import { renderValidationToolResult } from "../presentation/validation-result.ts";
+import { toOkfValidationViewModel } from "../presentation/view-models/validation.ts";
 
 /** Generate OKF structure and validate saved files; native Pi tools write files. */
 export function registerMemoryKnowledgeTools(registerTool: ExtensionAPI["registerTool"]): void {
@@ -26,7 +28,7 @@ export function registerMemoryKnowledgeTools(registerTool: ExtensionAPI["registe
       const frontmatter = renderGeneratedFrontmatter(params.metadata);
       return {
         content: [{ type: "text", text: frontmatter }],
-        details: { frontmatter },
+        details: undefined,
       };
     },
   });
@@ -53,7 +55,7 @@ export function registerMemoryKnowledgeTools(registerTool: ExtensionAPI["registe
       );
       return {
         content: [{ type: "text", text: markdown }],
-        details: { markdown },
+        details: undefined,
       };
     },
   });
@@ -68,7 +70,11 @@ export function registerMemoryKnowledgeTools(registerTool: ExtensionAPI["registe
     }),
     async execute(_id, params) {
       const result = validateOkf(resolveKnowledgePath(), params.scope as OkfValidationScope, params.path);
-      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }], details: result };
+      return {
+        content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+        details: toOkfValidationViewModel(result),
+      };
     },
+    renderResult: renderValidationToolResult,
   });
 }

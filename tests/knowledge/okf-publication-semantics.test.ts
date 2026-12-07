@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { readDirectoryIndex, renderDirectoryIndex } from "../../src/knowledge/catalogue/knowledge-index.ts";
 import { readConceptMetadata, renderConcept } from "../../src/knowledge/okf/okf-frontmatter.ts";
-import type { ConsultationRecord } from "../../src/contracts/consultation.ts";
+import type { ConsultationRecord } from "../../src/contracts/domain/consultation.ts";
 import type { MeetingConclusion } from "../../src/knowledge/meetings/meeting-minutes.ts";
 
 const home = mkdtempSync(join(tmpdir(), "okf-diagram-semantics-"));

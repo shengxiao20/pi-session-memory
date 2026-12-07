@@ -20,8 +20,9 @@ runtimes. They measure runtime behavior, not source conversion or deployment.
 ## Decision
 
 Adopt Bun v1.4.5 for project development and verification. Pin it in
-`package.json`, use Bun for project scripts and CI, and commit `bun.lock`.
-Keep `package-lock.json` synchronized for npm-based package workflows.
+`packageManager` and exact `devDependencies.bun`, use Bun for project scripts
+and CI, and commit `bun.lock`. Keep `package-lock.json` synchronized so npm
+source checkouts can install the same toolchain.
 
 Keep using Node-compatible `node:` APIs. Validate the extension in a real Pi
 CLI process launched by Bun. The package cannot select the runtime of an
@@ -30,6 +31,20 @@ external Pi installation; that host must launch Pi with Bun to use Bun.
 Accept Bun's lack of a hard worker heap limit for this release. Keep Node's
 `resourceLimits.maxOldGenerationSizeMb` setting and enable Bun's `smol` worker
 profile. Treat `smol` as a memory-use mitigation, not a numeric cap.
+
+## Developer installation boundary
+
+- `packageManager` records the Bun version but npm does not install the
+  executable from that field. The exact `bun@1.4.5` development dependency
+  makes `npm install` in a source checkout install Bun under
+  `node_modules/.bin`, where npm scripts can find it.
+- Both lockfiles contain Bun and its optional platform packages. `bun.lock`
+  serves Bun installs; `package-lock.json` supports npm installs.
+- Bun remains development-only, not a plugin runtime dependency. When the
+  package is installed as a dependency, npm normally omits its development
+  dependencies. Pi owns the extension's runtime; its normal npm launcher uses
+  Node. Bun runs the extension only when Pi itself is explicitly launched under
+  Bun. The extension keeps Node-compatible APIs.
 
 ## Measurements
 
@@ -64,6 +79,10 @@ not predict latency on a user's history database.
 - `bun install --frozen-lockfile` completed with the committed Bun lockfile.
 - `bun run test` passed on Bun v1.4.5. This ran typecheck, lint, packaging
   checks, and every test command in the project test script.
+- After adding Bun as a development dependency, `npm run typecheck` and the
+  full `npm test` script passed through npm. `npm ls bun --depth=0` reported
+  `bun@1.4.5`; npm scripts resolved its local executable from
+  `node_modules/.bin`.
 - The package-runtime integration test packed the project with `bun pm pack`,
   installed the package in an isolated consumer with Bun, and passed installed
   imports, read-only setup, validation, and missing-resource checks.

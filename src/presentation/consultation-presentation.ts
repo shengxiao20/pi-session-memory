@@ -2,8 +2,7 @@ import type { AgentToolResult, Theme, ToolRenderResultOptions } from "@earendil-
 import { getMarkdownTheme } from "@earendil-works/pi-coding-agent";
 import { Container, Markdown, Text } from "@earendil-works/pi-tui";
 import { stripVTControlCharacters } from "node:util";
-import type { ConsultationAnswer } from "../contracts/consultation.ts";
-import { CONFIG_SUMMARY_PREFIX } from "./tool-config-summary.ts";
+import type { ConsultationAnswer } from "../contracts/domain/consultation.ts";
 
 interface InitialConsultation {
   consultation_id: string | null;
@@ -55,7 +54,7 @@ export class ConsultationPresentation {
       }
     };
     if (isError) {
-      const message = result.content.filter(block => block.type === "text" && !block.text.startsWith(CONFIG_SUMMARY_PREFIX))
+      const message = result.content.filter(block => block.type === "text")
         .map(block => block.type === "text" ? block.text : "").join("\n");
       text(`Consultation failed: ${message.split("\n")[0]}`);
     } else if (options.isPartial) {
@@ -78,9 +77,6 @@ export class ConsultationPresentation {
       if (options.expanded) text(`Consultation: ${args.consultation_id}`);
     } else {
       throw new Error(`Unsupported consultation display tool: ${tool}`);
-    }
-    for (const block of result.content) {
-      if (block.type === "text" && block.text.startsWith(CONFIG_SUMMARY_PREFIX)) text(block.text);
     }
     return view;
   }

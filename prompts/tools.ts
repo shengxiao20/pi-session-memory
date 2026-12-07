@@ -158,9 +158,11 @@ export const TOOL_PROMPTS = {
       "and recency. Each stage limits results before Jev filtering; " +
       "project results are deduplicated against global " +
       "turn IDs without refilling. Scope comes from supplied entities. " +
-      "normal returns transcripts; discussion returns private answers " +
-      "from user-confirmed historical sessions. choice asks through a " +
-      "terminal menu for this call. Esc cancels; non-interactive choice " +
+      "normal returns transcripts; discussion automatically starts a " +
+      "private Pi worker for each eligible historical session. choice " +
+      "asks through a terminal menu for this call. Choosing discussion " +
+      "starts eligible workers without another confirmation. Esc cancels; " +
+      "non-interactive choice " +
       "raises an error. Discussion admits sessions above the configured " +
       "unique returned-turn threshold after filtering and deduplication. " +
       "Only when none qualify, this call uses normal with the same " +
@@ -171,7 +173,7 @@ export const TOOL_PROMPTS = {
       "through SQLite.",
     promptGuidelines: [HISTORY_ROUTING_NOTICE, OKF_OUTPUT_NOTICE],
   },
-  [tools.reviewJevFiltered]: {
+  [tools.reviewRetrievedResults]: {
     description:
       "Audit possible Jev false negatives after SQLite history recall. " +
       "Reuse the original entities and complete question. " +
@@ -181,7 +183,7 @@ export const TOOL_PROMPTS = {
   [tools.fetchSession]: {
     description:
       "SQLite history read: expand a hit returned by " +
-      `${tools.recallMemory} or ${tools.reviewJevFiltered} with ordered ` +
+      `${tools.recallMemory} or ${tools.reviewRetrievedResults} with ordered ` +
       "indexed turns when an excerpt lacks context. For a remembered " +
       "detail in the active session's compacted messages, use " +
       `${tools.searchCompactedHistory} and ${tools.readCompactedHistory} ` +

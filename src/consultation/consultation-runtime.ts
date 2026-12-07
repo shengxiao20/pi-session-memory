@@ -1,11 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { consultationEvidenceTurn, consultationPrompt, consultationFollowUpPrompt } from "../../prompts/models.ts";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import type { RecallTurnResult } from "../contracts/recall.ts";
-import type { ConsultationAnswer, ConsultationRecord } from "../contracts/consultation.ts";
+import type { RecallTurnResult } from "../contracts/domain/history.ts";
+import type { ConsultationAnswer, ConsultationRecord } from "../contracts/domain/consultation.ts";
 import { getDiscussionTurnThreshold, getDiscussionConfiguration } from "../settings/config.ts";
 import { createHistoricalAgent, type HistoricalAgent, type HistoricalAgentFactory } from "./consultation-agent.ts";
-import { selectConsultationParticipants } from "./consultation-selection.ts";
 import { resolveKnowledgePath } from "../knowledge/publication/knowledge-storage.ts";
 
 /** Keep every historical Pi session above the exclusive unique returned-turn threshold. */
@@ -38,7 +37,7 @@ export class ConsultationRuntime {
   private controller?: AbortController;
   private closing?: Promise<void>;
   private operation?: Promise<unknown>;
-  constructor(private factory: HistoricalAgentFactory = createHistoricalAgent, private selectParticipants = selectConsultationParticipants) {}
+  constructor(private factory: HistoricalAgentFactory = createHistoricalAgent) {}
 
   async start(turns: RecallTurnResult[], question: string, context: ExtensionContext, signal?: AbortSignal) {
     if (typeof question !== "string" || !question.trim()) throw new Error("question must be non-empty");
@@ -48,17 +47,10 @@ export class ConsultationRuntime {
     const groups = selectConsultationSessions(turns, `pi:${context.sessionManager.getSessionId()}`);
     if (!groups.length) return { status: "no_eligible_sessions" as const, consultation_id: null, answers: [], reason: "No historical native Pi sessions exceed the configured unique returned-turn threshold" };
     this.record = { id: randomUUID(), owner: context.sessionManager.getSessionId(), question, answers: [], evidence: groups.flat(), knowledgePath: resolveKnowledgePath(), timeoutMs: config.timeoutMs };
-    return this.run(context, signal, async (requestSignal, startTimeout) => {
+    return this.run(context, signal, async (requestSignal) => {
       const record = this.record!;
-      const selected = await this.selectParticipants(groups, context, requestSignal);
       requestSignal.throwIfAborted();
-      if (!selected.length) {
-        this.record = undefined;
-        return { status: "cancelled" as const, consultation_id: null, answers: [], reason: "User selected no historical sessions; consultation cancelled without fetch fallback" };
-      }
-      record.evidence = selected.flat();
-      startTimeout();
-      for (const group of selected) {
+      for (const group of groups) {
         requestSignal.throwIfAborted();
         const agent = await this.factory(group, context);
         if (requestSignal.aborted) { await agent.abort(); agent.dispose(); requestSignal.throwIfAborted(); }
@@ -71,7 +63,7 @@ export class ConsultationRuntime {
       if (!this.record || !this.participants.length) throw new Error("Consultation was cancelled during startup");
       return { status: "active" as const, consultation_id: record.id,
         answers: record.answers.map((answer, index) => _answerResult(record.id, { ...answer, question }, index + 1)) };
-    }, true);
+    });
   }
 
   async followUp(id: string, sessionId: string, question: string, context: ExtensionContext, signal?: AbortSignal) {

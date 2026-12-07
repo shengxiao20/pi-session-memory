@@ -1,7 +1,7 @@
 import { getDb } from "../history/storage/db.ts";
 import { getRecallLimit } from "../settings/config.ts";
 import { recallTurns } from "./retriever.ts";
-import type { RecallTurnResult } from "../contracts/recall.ts";
+import type { RecallTurnResult } from "../contracts/domain/history.ts";
 
 export interface ProjectRecallOptions {
   /** Core-first entity phrases for directory discovery and FTS candidate search. */

@@ -17,7 +17,7 @@ export function registerSetupTools(registerTool: ExtensionAPI["registerTool"]): 
     parameters: Type.Object({}, { additionalProperties: false }),
     async execute() {
       const result = readMemorySetup();
-      return { content: [{ type: "text", text: setupReadResponse(result.guide, JSON.stringify({ config_path: result.config_path, configuration: result.configuration, fields: result.fields, environment_inputs: result.environment_inputs }, null, 2)) }], details: result };
+      return { content: [{ type: "text", text: setupReadResponse(result.guide, JSON.stringify({ config_path: result.config_path, configuration: result.configuration, fields: result.fields, environment_inputs: result.environment_inputs }, null, 2)) }], details: undefined };
     },
   });
   registerTool({
@@ -27,7 +27,7 @@ export function registerSetupTools(registerTool: ExtensionAPI["registerTool"]): 
     parameters: Type.Object({ configuration: setupConfigurationSchema }, { additionalProperties: false }),
     async execute(_id, params) {
       const result = await withFileMutationQueue(getMemoryConfigPath(), async () => configureMemory(params.configuration));
-      return { content: [{ type: "text", text: setupSavedResponse(result.config_path, JSON.stringify(result.configuration, null, 2)) }], details: result };
+      return { content: [{ type: "text", text: setupSavedResponse(result.config_path, JSON.stringify(result.configuration, null, 2)) }], details: undefined };
     },
   });
 }

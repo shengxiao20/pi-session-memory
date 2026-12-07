@@ -239,60 +239,19 @@ const factory: any = async (group: any[]) => ({
     } finally { active--; }
   }, async abort() {}, dispose() { disposed++; },
 });
-const { selectConsultationParticipants } = await import("../../src/consultation/consultation-selection.ts");
-const { KeybindingsManager, TUI_KEYBINDINGS } = await import("@earendil-works/pi-tui");
-const candidates = selectConsultationSessions(turns, main.getSessionId());
-const simulateSelection = (inputs: string[]) => ({ ...ctx, mode: "tui", ui: {
-  async custom(build: any) {
-    let result: any;
-    const component = build({ terminal: { rows: 30 }, requestRender() {} }, {
-      fg(_role: string, text: string) { return text; },
-      bg(_role: string, text: string) { return text; },
-    }, new KeybindingsManager(TUI_KEYBINDINGS), (value: any) => { result = value; });
-    component.render(65);
-    for (const input of inputs) { component.handleInput(input); component.render(65); }
-    component.dispose();
-    return result;
-  },
-} } as any);
-assert.deepEqual(await selectConsultationParticipants(candidates, simulateSelection([" ", "\u001b[B", " ", "\r"])), candidates.slice(2));
-assert.deepEqual(await selectConsultationParticipants(candidates, simulateSelection(["\r"])), candidates);
-assert.deepEqual(await selectConsultationParticipants(candidates, simulateSelection([" ", "\u001b[B", " ", "\u001b[B", " ", "\u001b[B", " ", "\r"])), []);
-assert.deepEqual(await selectConsultationParticipants(candidates, simulateSelection(["\u001b"])), []);
-await assert.rejects(() => selectConsultationParticipants(candidates, { ...ctx, mode: "json" } as any));
+// Discussion starts all eligible historical agents without a participant picker.
 let selectionFactoryCalls = 0;
-const rejectedRuntime = new ConsultationRuntime(async (...args) => { selectionFactoryCalls++; return factory(...args); });
-const rejectedSelection = await rejectedRuntime.start(turns, "reject all", simulateSelection([" ", "\u001b[B", " ", "\u001b[B", " ", "\u001b[B", " ", "\r"]));
-assert.equal(rejectedSelection.status, "cancelled");
-assert.equal(rejectedSelection.consultation_id, null);
-assert.equal(selectionFactoryCalls, 0);
-const acceptedRuntime = new ConsultationRuntime(factory);
-const acceptedSelection = await acceptedRuntime.start(turns, "select one", simulateSelection([" ", "\u001b[B", " ", "\u001b[B", " ", "\r"]));
-assert.equal(acceptedSelection.answers.length, 1);
-await acceptedRuntime.cancel(acceptedSelection.consultation_id!, ctx);
+const automaticRuntime = new ConsultationRuntime(async (...args: any[]) => {
+  selectionFactoryCalls++;
+  return factory(...args);
+});
+const automaticMeeting = await automaticRuntime.start(turns, "start eligible agents", ctx);
+assert.equal(automaticMeeting.answers.length, 4);
+assert.equal(selectionFactoryCalls, 4);
+await automaticRuntime.cancel(automaticMeeting.consultation_id!, ctx);
 asked.length = 0; disposed = 0;
-
-// Every candidate stays selected, including sessions outside the visible TUI window.
-const manyCandidates = Array.from({ length: 20 }, (_, index) => hits(`pi:viewport-${index}`, 6));
-const manyContext: any = { ...ctx, mode: "tui", ui: {
-  async custom(build: any) {
-    let result: any;
-    const component = build({ terminal: { rows: 18 }, requestRender() {} }, {
-      fg(_role: string, text: string) { return text; }, bg(_role: string, text: string) { return text; },
-    }, new KeybindingsManager(TUI_KEYBINDINGS), (value: any) => { result = value; });
-    for (let index = 0; index < manyCandidates.length; index++) {
-      component.render(40);
-      component.handleInput("\u001b[B");
-    }
-    component.handleInput("\r"); component.dispose();
-    return result;
-  },
-} };
-assert.deepEqual(await selectConsultationParticipants(manyCandidates, manyContext), manyCandidates);
-
-const approveAll = async (groups: any[][]) => groups;
 delete process.env[DISCUSSION_TURN_THRESHOLD_ENV];
-const eligibleRuntime = new ConsultationRuntime(factory, approveAll);
+const eligibleRuntime = new ConsultationRuntime(factory);
 const eligibleMeeting = await eligibleRuntime.start(policyTurns, "all eligible sessions", ctx);
 assert.equal(eligibleMeeting.status, "active");
 assert.equal(eligibleMeeting.answers.length, 5);
@@ -300,7 +259,7 @@ assert.deepEqual(asked.map(call => call.session), eligibleGroups.map(group => gr
 assert.equal(peak, 1, "all five eligible agents run sequentially");
 await eligibleRuntime.cancel(eligibleMeeting.consultation_id!, ctx);
 assert.equal(disposed, 5);
-const belowThreshold = new ConsultationRuntime(factory, async () => { throw new Error("No candidates must not open the picker"); });
+const belowThreshold = new ConsultationRuntime(factory);
 const emptyMeeting = await belowThreshold.start(turns, "below threshold", ctx);
 assert.equal(emptyMeeting.status, "no_eligible_sessions");
 assert.equal(emptyMeeting.consultation_id, null);
@@ -310,7 +269,7 @@ process.env[DISCUSSION_TURN_THRESHOLD_ENV] = "invalid";
 await assert.rejects(() => belowThreshold.start(turns, "invalid threshold", ctx));
 process.env[DISCUSSION_TURN_THRESHOLD_ENV] = "0";
 asked.length = 0; disposed = 0;
-const runtime = new ConsultationRuntime(factory, approveAll);
+const runtime = new ConsultationRuntime(factory);
 const first = await runtime.start(turns, "current question", ctx);
 assert.equal(first.answers.length, 4); assert.equal(peak, 1);
 assert.deepEqual(first.answers.map(answer => answer.source_id), ["consultation-1", "consultation-2", "consultation-3", "consultation-4"]);
@@ -334,7 +293,7 @@ assert.ok(finishedRecord.evidence.length > 0, "the main Agent receives source ev
 assert.ok(!existsSync(join(configDirectory, "consultation-locks")));
 await assert.rejects(() => runtime.followUp(first.consultation_id!, turns[3].session_id, "closed", ctx));
 const failureCause = new Error("explicit failure");
-const failure = new ConsultationRuntime(async () => { throw failureCause; }, approveAll);
+const failure = new ConsultationRuntime(async () => { throw failureCause; });
 await assert.rejects(() => failure.start(turns, "fail", ctx), error => error === failureCause);
 assert.ok(!existsSync(join(configDirectory, "consultation-locks")));
 const controller = new AbortController(); controller.abort();
@@ -342,21 +301,6 @@ await assert.rejects(() => runtime.start(turns, "cancelled", ctx, controller.sig
 const noCandidates = await runtime.start(turns.filter(turn => turn.source !== "pi"), "no candidates", ctx);
 assert.equal(noCandidates.status, "no_eligible_sessions");
 assert.equal(noCandidates.consultation_id, null);
-const selectionAborted = new AbortController();
-let componentBuilt!: () => void;
-const built = new Promise<void>(resolve => { componentBuilt = resolve; });
-const abortedContext = { ...ctx, mode: "tui", ui: { custom(build: any) {
-  return new Promise(resolve => {
-    const component = build({ terminal: { rows: 30 }, requestRender() {} }, { fg(_role: string, text: string) { return text; } }, {}, (value: any) => { component.dispose(); resolve(value); });
-    componentBuilt();
-  });
-} } } as any;
-const selectionPending = selectConsultationParticipants(candidates, abortedContext, selectionAborted.signal);
-await built; selectionAborted.abort(new Error("selection aborted"));
-await assert.rejects(() => selectionPending);
-configure({ ...enabled, timeoutMs: 1 });
-const reviewedRuntime = new ConsultationRuntime(factory, async () => { await new Promise(resolve => setTimeout(resolve, 10)); return []; });
-assert.equal((await reviewedRuntime.start(turns, "review without timeout", ctx)).consultation_id, null);
 configure(enabled);
 const next = await runtime.start(turns, "cancel", ctx); await runtime.cancel(next.consultation_id!, ctx);
 assert.ok(!existsSync(join(configDirectory, "consultation-locks")));
@@ -370,7 +314,7 @@ const waitingFactory: any = async () => ({
     });
   }, async abort() {}, dispose() {},
 });
-const timeoutRuntime = new ConsultationRuntime(waitingFactory, approveAll);
+const timeoutRuntime = new ConsultationRuntime(waitingFactory);
 await assert.rejects(() => timeoutRuntime.start(turns, "timeout", ctx));
 assert.ok(!existsSync(join(configDirectory, "consultation-locks")));
 configure(enabled);
@@ -382,7 +326,7 @@ assert.ok(!existsSync(join(configDirectory, "consultation-locks")));
 
 // Independent in-memory consultants can read the same historical files without competing writers.
 const firstReader = await runtime.start(turns, "first reader", ctx);
-const competitor = new ConsultationRuntime(factory, approveAll);
+const competitor = new ConsultationRuntime(factory);
 const secondReader = await competitor.start(turns, "second reader", ctx);
 assert.equal(secondReader.answers.length, 4);
 assert.ok(!existsSync(join(configDirectory, "consultation-locks")));
@@ -398,7 +342,7 @@ const startup = new ConsultationRuntime(async () => {
   factoryStarted();
   await new Promise<void>(resolve => { releaseFactory = resolve; });
   return { async ask() { throw new Error("must not ask"); }, async abort() {}, dispose() { startupDisposed++; } };
-}, approveAll);
+});
 const startupResult = startup.start(turns, "cancel startup", ctx);
 await started;
 const shutdown = startup.close();
@@ -422,11 +366,25 @@ registerConsultationTools(
 );
 const finishedConsultation = await runtime.start(turns, "Return evidence to the main Agent", ctx);
 const knowledgeBeforeFinish = existsSync(knowledgePath) ? readdirSync(knowledgePath) : [];
+const followUpTool = registered.find(tool => tool.name === "follow_up_session");
+const agentFollowUpResult = await followUpTool.execute("follow-up", {
+  consultation_id: finishedConsultation.consultation_id,
+  session_id: finishedConsultation.answers[0].sessionId,
+  question: "Clarify the historical answer",
+}, undefined, undefined, ctx);
+const followUpPayload = JSON.parse(agentFollowUpResult.content[0].text);
+assert.equal(followUpPayload.messageIds, undefined, "opaque Pi message IDs stay out of main-agent content");
+assert.equal(agentFollowUpResult.details.messageIds.length > 0, true, "raw IDs remain available to internal presentation data");
+assert.ok(followUpPayload.source_id && followUpPayload.follow_up_args, "the main agent retains citation and follow-up identifiers");
 const finishTool = registered.find(tool => tool.name === "finish_session_consultation");
 const finishRecordResult = await finishTool.execute("finish", { consultation_id: finishedConsultation.consultation_id }, undefined, undefined, ctx);
 assert.equal(finishRecordResult.details.status, "finished");
-assert.equal(finishRecordResult.details.answers.length, finishedConsultation.answers.length);
+assert.equal(finishRecordResult.details.answers.length, finishedConsultation.answers.length + 1);
 assert.ok(finishRecordResult.details.evidence.length > 0, "the main Agent receives evidence for native file writing");
+const finishPayloadText = finishRecordResult.content[0].text;
+assert.doesNotMatch(finishPayloadText, /\"messageIds\"|\"score\"/, "agent content omits opaque IDs and ranking scores");
+assert.ok(finishRecordResult.details.answers.some((answer: any) => answer.messageIds.length > 0), "raw answers remain available to internal consumers");
+assert.ok(finishRecordResult.details.evidence.some((turn: any) => typeof turn.score === "number"), "raw evidence retains ranking data for internal consumers");
 assert.deepEqual(existsSync(knowledgePath) ? readdirSync(knowledgePath) : [], knowledgeBeforeFinish, "finishing consultation does not publish files");
 await assert.rejects(() => runtime.followUp(finishedConsultation.consultation_id!, turns[3].session_id, "closed", ctx));
 const { initTheme } = await import("@earendil-works/pi-coding-agent");
@@ -436,13 +394,14 @@ const initialDetails = { mode: "consultation", consultation: { consultation_id: 
   { sessionId: "session-one", question: "question one", answer: "private answer one", messageIds: ["message-one"] },
   { sessionId: "session-two", question: "question two", answer: "private answer two", messageIds: ["message-two"] },
 ] } };
-const initialResult = { content: [{ type: "text" as const, text: JSON.stringify(initialDetails) }, { type: "text" as const, text: "Config · Discussion=on" }], details: initialDetails };
+const initialResult = { content: [{ type: "text" as const, text: JSON.stringify(initialDetails) }, { type: "text" as const, text: "Runtime state · configuredMode=discussion · activeMode=discussion · consultation=enabled · timeoutMs=120000" }], details: initialDetails };
 const originalPayload = JSON.stringify(initialResult);
 const modelCallsBeforeRendering = calls.length;
 initTheme("dark", false);
 const theme = getThemeByName("dark")!;
 const compact = stripVTControlCharacters(presentation.render("recall_memory", initialResult, { expanded: false, isPartial: false }, theme, {}, false).render(80).join("\n"));
 assert.doesNotMatch(compact, /session-one|message-one|meeting-one|consultation_id/);
+assert.doesNotMatch(compact, /Runtime state|timeoutMs/, "runtime state remains model-facing, not repeated in compact TUI output");
 const followUpResult = { content: [{ type: "text" as const, text: JSON.stringify(initialDetails.consultation.answers[1]) }], details: initialDetails.consultation.answers[1] };
 const followUp = stripVTControlCharacters(registered[0].renderResult(followUpResult, { expanded: false, isPartial: false }, theme, { args: { consultation_id: "meeting-one" }, isError: false }).render(80).join("\n"));
 assert.doesNotMatch(followUp, /session-two|message-two|meeting-one/);
@@ -487,19 +446,27 @@ extension({
   registerTool(tool: any) { extensionTools.set(tool.name, requestContextTool(tool, () => extensionEvents.get("context")!)); }, registerCommand() {},
   setActiveTools() { throw new Error("Consultation must not change main-agent tools"); },
 } as any);
+const recallResult = stripVTControlCharacters(extensionTools.get("recall_memory").renderResult({
+  content: [
+    { type: "text", text: "# Recall results" },
+    { type: "text", text: "Runtime state · configuredMode=discussion · activeMode=discussion · consultation=enabled · timeoutMs=120000" },
+  ],
+  details: { mode: "transcript" },
+}, { expanded: false, isPartial: false }, theme, { isError: false, args: {} }).render(80).join("\n"));
+assert.doesNotMatch(recallResult, /Runtime state|timeoutMs/, "collapsed transcript rendering hides model-only runtime state");
 const finishConsultationParameters = extensionTools.get("finish_session_consultation").parameters;
 assert.ok(Value.Check(finishConsultationParameters, { consultation_id: "active-consultation" }));
 const discussionOptions = { entities: ["historical", "consultation"], question: "What does historical evidence say about consultation?" };
 const startDiscussion = async () => {
   const callsBefore = calls.length;
-  const picker = simulateSelection(["\r"]);
   const choices: string[] = [];
   const configuredMode = getSessionMemoryConfig().recallMode;
-  picker.hasUI = true;
-  picker.ui.select = async (title: string, options: string[]) => {
-    choices.push(title);
-    return options[1];
-  };
+  const picker: any = { ...ctx, mode: "tui", hasUI: true, ui: {
+    async select(title: string, options: string[]) {
+      choices.push(title);
+      return options[1];
+    },
+  } };
   const result = await extensionTools.get("recall_memory").execute("discussion", discussionOptions, undefined, () => {}, picker);
   assert.equal(choices.length, configuredMode === "choice" ? 1 : 0);
   assert.equal(result.details.recallMode, "discussion");
@@ -520,7 +487,7 @@ await probeMainTools("before Discussion");
 const automaticCleanup = await startDiscussion();
 const independentFetch = await extensionTools.get("fetch_session").execute("source-check", { turn_id: turns[0].turn_id, before: 0, after: 0 });
 assert.equal(independentFetch.details.turnCount, 1, "main source checking must remain available during Discussion");
-const independentAudit = await extensionTools.get("review_jev_filtered").execute("audit", discussionOptions, undefined, () => {});
+const independentAudit = await extensionTools.get("review_retrieved_results").execute("audit", discussionOptions, undefined, () => {});
 assert.equal(independentAudit.details.jev.status, "disabled");
 await probeMainTools("during Discussion");
 const meetingsDirectory = join(knowledgePath, "meetings");
@@ -603,13 +570,36 @@ await extensionTools.get("cancel_session_consultation").execute("choice-cancel",
 assert.equal(readFileSync(configPath, "utf8"), choiceBytes, "native choice and real SDK consultants never persist the per-call selection");
 for (let i = 0; i < managers.length; i++) assert.equal(readFileSync(managers[i].getSessionFile()!, "utf8"), choiceSourceBytes[i], "choice consultation leaves original JSONL unchanged");
 configure(enabled);
+const fallbackNotices: Array<{ message: string; level: string }> = [];
+const fallbackContext: any = { ...ctx, mode: "tui", hasUI: true, ui: {
+  notify(message: string, level: string) {
+    fallbackNotices.push({ message, level });
+  },
+} };
+process.env[DISCUSSION_TURN_THRESHOLD_ENV] = "100";
+const callsBeforeFallback = calls.length;
+const fallbackResult = await extensionTools.get("recall_memory").execute(
+  "fallback",
+  { entities: ["historical"], question: "historical" },
+  undefined,
+  () => {},
+  fallbackContext,
+);
+assert.equal(fallbackResult.details.recallMode, "normal");
+assert.match(fallbackResult.content[0].text, /^# Discussion fallback · normal transcript mode/);
+assert.deepEqual(fallbackNotices, [{
+  message: "Discussion found no eligible historical sessions; showing transcript results.",
+  level: "warning",
+}]);
+assert.equal(calls.length, callsBeforeFallback, "fallback must not start historical agents");
+process.env[DISCUSSION_TURN_THRESHOLD_ENV] = "0";
 mainAgent.dispose();
 
 const cleanupRuntime = new ConsultationRuntime(async () => ({
   async ask(question) { return { sessionId: turns[0].session_id, question, answer: "cleanup", messageIds: [] }; },
   async abort() { throw new Error("abort failure"); },
   dispose() { throw new Error("dispose failure"); },
-}), approveAll);
+}));
 const cleanupMeeting = await cleanupRuntime.start(turns, "cleanup errors", ctx);
 await assert.rejects(() => cleanupRuntime.cancel(cleanupMeeting.consultation_id!, ctx));
 assert.ok(!existsSync(join(configDirectory, "consultation-locks")));

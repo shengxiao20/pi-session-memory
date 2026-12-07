@@ -22,9 +22,15 @@ const { createAssistantMessageEventStream } = await import(aiPath);
 
 // Transient history evidence returns to the model but leaves canonical tool results lightweight.
 const memory = new MemoryContext();
-const fullResult = { content: [{ type: "text" as const, text: "PRIVATE_EVIDENCE_MARKER" }], details: { marker: "PRIVATE_DETAILS_MARKER" } };
+const fullResult = {
+  content: [
+    { type: "text" as const, text: "PRIVATE_EVIDENCE_MARKER" },
+    { type: "text" as const, text: "Runtime state · configuredMode=discussion · activeMode=discussion · consultation=enabled · timeoutMs=120000" },
+  ],
+  details: { marker: "PRIVATE_DETAILS_MARKER" },
+};
 const lightweight = memory.retain("tool-1", "recall_memory", fullResult);
-assert.doesNotMatch(JSON.stringify(lightweight), /PRIVATE_EVIDENCE_MARKER|PRIVATE_DETAILS_MARKER/);
+assert.doesNotMatch(JSON.stringify(lightweight), /PRIVATE_EVIDENCE_MARKER|PRIVATE_DETAILS_MARKER|Runtime state/);
 const storedTool = { role: "toolResult" as const, toolName: "recall_memory", toolCallId: "tool-1", isError: false, timestamp: 1, ...lightweight } as any;
 assert.deepEqual(memory.inject([storedTool])[0], { ...storedTool, ...fullResult });
 const call = { type: "toolCall" as const, id: "call-1", name: "recall_memory", arguments: {} };

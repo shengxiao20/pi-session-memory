@@ -1,6 +1,6 @@
 import { getDb } from "../history/storage/db.ts";
 import { getRecallLimit } from "../settings/config.ts";
-import type { RecallOptions, RecallTurnResult } from "../contracts/recall.ts";
+import type { RecallOptions, RecallTurnResult } from "../contracts/domain/history.ts";
 
 /** Search FTS5 candidates, then rank core-entity and literal phrase coverage. */
 export function recallTurns(options: RecallOptions | string[]): RecallTurnResult[] {

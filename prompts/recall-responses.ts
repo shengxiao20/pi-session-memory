@@ -9,6 +9,14 @@ export const NO_ADDITIONAL_PROJECT_TURNS =
 export const RECALL_MODE_CANCELLED =
   "Recall mode selection cancelled. No transcripts were added and " +
   "no historical agents were opened.";
+
+export function discussionFallbackResponse(reason: string): string {
+  return (
+    "# Discussion fallback · normal transcript mode\n" +
+    `**Reason:** ${reason}\n` +
+    "The same recalled transcript evidence follows."
+  );
+}
 export const NO_PERSISTED_TURNS = "No persisted turns in the requested range.";
 export const AUTO_RECALL_OKF_NOTICE =
   "The extension automatically saves draft OKF minutes after the final " +

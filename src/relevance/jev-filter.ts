@@ -1,6 +1,6 @@
 import { noul } from "@typesafe-ai/sdk";
 import { RELEVANCE_CRITERIA, jevSegmentQuestion, jevTranscriptText } from "../../prompts/models.ts";
-import type { RecallTurnResult } from "../contracts/recall.ts";
+import type { RecallTurnResult } from "../contracts/domain/history.ts";
 import type { JevRuntime } from "./jev-runtime.ts";
 import type { JevModel } from "../settings/config.ts";
 

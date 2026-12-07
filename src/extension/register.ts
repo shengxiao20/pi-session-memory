@@ -11,7 +11,7 @@ import {
   withMemoryContext,
 } from "../presentation/memory-context.ts";
 import { MemoryOutput } from "../presentation/memory-output.ts";
-import { withConfigSummary } from "../presentation/tool-config-summary.ts";
+import { withConfigContext } from "../settings/tool-config-context.ts";
 import { registerRecallTools } from "../recall/recall-tools.ts";
 import { JevRuntime } from "../relevance/jev-runtime.ts";
 import { registerSetupTools } from "../setup/setup-tools.ts";
@@ -36,9 +36,9 @@ export function registerMemoryExtension(
     consultationPresentation,
   );
 
-  // Wrap indexed-history tools with both configuration and evidence context.
+  // Validate configuration for indexed tools; expose runtime state only where the Agent needs it.
   const registerTool: ExtensionAPI["registerTool"] = (tool) =>
-    pi.registerTool(withMemoryContext(withConfigSummary(tool), memory));
+    pi.registerTool(withMemoryContext(withConfigContext(tool), memory));
   registerConsultationTools(
     registerTool,
     consultationRuntime,

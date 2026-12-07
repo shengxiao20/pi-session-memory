@@ -1,4 +1,4 @@
-import type { RecallTurnResult } from "./recall.ts";
+import type { RecallTurnResult } from "./history.ts";
 
 /** Shared publication identity for all OKF evidence routes. */
 export interface MeetingRecord {

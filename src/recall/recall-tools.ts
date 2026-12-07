@@ -1,4 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { toAgentConsultationStart } from "../contracts/agent/consultation.ts";
+import { RUNTIME_CONTEXT_PREFIX } from "../settings/tool-config-context.ts";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { fetchTurnContext } from "../history/fetch-turn-context.ts";
@@ -21,11 +23,11 @@ import {
 import type { ConsultationRuntime } from "../consultation/consultation-runtime.ts";
 import type { ConsultationPresentation } from "../presentation/consultation-presentation.ts";
 import { consultationGuidance } from "../presentation/consultation-guidance.ts";
-import { CONFIG_SUMMARY_PREFIX } from "../presentation/tool-config-summary.ts";
 import type { JevRuntime } from "../relevance/jev-runtime.ts";
 import { reviewRecallWithJev } from "../relevance/recall-review.ts";
 import {
   consultationResponse,
+  discussionFallbackResponse,
   fetchedSessionHeader,
   fetchedTurnText,
   formatJevFilteredOut,
@@ -129,7 +131,7 @@ export function registerRecallTools(
               {
                 type: "text" as const,
                 text: consultationResponse(
-                  JSON.stringify(consultation, null, 2),
+                  JSON.stringify(toAgentConsultationStart(consultation), null, 2),
                   consultationGuidance(consultation.consultation_id),
                 ),
               },
@@ -147,8 +149,20 @@ export function registerRecallTools(
         [...global.results, ...project.results],
         options.question,
       );
+      const fallbackNotice = fallbackReason
+        ? discussionFallbackResponse(fallbackReason)
+        : undefined;
+      if (fallbackNotice && ctx.mode === "tui" && ctx.hasUI) {
+        ctx.ui.notify(
+          "Discussion found no eligible historical sessions; showing transcript results.",
+          "warning",
+        );
+      }
       return {
         content: [
+          ...(fallbackNotice
+            ? [{ type: "text" as const, text: fallbackNotice }]
+            : []),
           { type: "text" as const, text: globalText },
           {
             type: "text" as const,
@@ -201,13 +215,14 @@ export function registerRecallTools(
       }
       const text = result.content
         .filter((block) => block.type === "text")
+        .map((block) => block.type === "text" ? block.text : "")
+        .filter((block) => !block.startsWith(RUNTIME_CONTEXT_PREFIX))
         .map((block) =>
           expanded ||
           isPartial ||
-          isError ||
-          block.text.startsWith(CONFIG_SUMMARY_PREFIX)
-            ? block.text
-            : block.text.split("\n")[0].replace(/^# /, ""),
+          isError
+            ? block
+            : block.split("\n")[0].replace(/^# /, ""),
         )
         .join("\n\n");
       // Style each line so terminal default colors cannot obscure the tool result.
@@ -222,11 +237,11 @@ export function registerRecallTools(
     },
   });
   registerTool({
-    name: TOOL_NAMES.reviewJevFiltered,
-    label: "Review Jev-Filtered Recall Evidence",
+    name: TOOL_NAMES.reviewRetrievedResults,
+    label: "Review Retrieved Results",
     executionMode: "sequential",
-    description: TOOL_PROMPTS[TOOL_NAMES.reviewJevFiltered].description,
-    promptSnippet: TOOL_PROMPTS[TOOL_NAMES.reviewJevFiltered].promptSnippet,
+    description: TOOL_PROMPTS[TOOL_NAMES.reviewRetrievedResults].description,
+    promptSnippet: TOOL_PROMPTS[TOOL_NAMES.reviewRetrievedResults].promptSnippet,
     parameters: Type.Object({
       entities: Type.Array(Type.String({ minLength: 1 }), { minItems: 1 }),
       question: Type.String({

@@ -1,5 +1,31 @@
 # Project instructions
 
+## Architecture map
+
+Pi loads `extensions/index.ts`, which creates the runtime and delegates wiring to
+`src/extension/register.ts`. That composition layer connects feature tools,
+lifecycle handlers, and shared presentation services. Feature modules own tool
+execution and domain behavior.
+
+- `src/consultation/`, `src/history/`, `src/recall/`, and `src/relevance/`
+  implement historical-session consultation, indexing/storage, recall, and
+  relevance review.
+- `src/knowledge/` owns OKF catalogue, validation, and publication flows;
+  `src/ontology/` owns Turtle/RDF and SHACL tools, storage, and previews.
+- `src/contracts/domain/` holds shared domain records. `src/contracts/agent/`
+  holds projections sent to the main Agent. Keep presentation formatting out of
+  both contract folders.
+- `src/presentation/` owns TUI rendering, transient context, and output
+  assembly. Put TUI-only view models in `src/presentation/view-models/`.
+  Tool `content` is model-facing; `details` supports presentation and host use.
+- `src/settings/` owns runtime settings and validation. `src/setup/` owns
+  setup tools, configuration editing, and approved saves.
+- `prompts/` owns Agent-facing text. `tests/` mirrors feature areas; use
+  `tests/integration/` for flows that cross feature boundaries.
+
+For a tool change, trace the path from feature registration to `execute`, then
+separate the Agent DTO in `content` from any TUI view model in `details`.
+
 ## Prompt text
 
 - Keep Agent-facing prose under `prompts/`. Import it through named exports and
@@ -43,30 +69,10 @@
   - `github-page/`.
 - Wait for explicit approval before updating these version and documentation
   files. Apply only the updates that the user approves.
-
-## Scenario evaluation
-
-- Evaluate each E2E scenario from its complete execution trajectory and produce
-  one deterministic scenario verdict. Steps are timeline entries, not verdicts.
-- Capture all inputs, assistant exchanges, tool events and session identities
-  before assessment. Do not call a model Judge.
-- Check only declared tool requirements, tool-event health and scenario
-  completion. Tool requirements may list alternative tools. Tool health uses
-  completion, `isError`, captured results and extension errors. Completion uses
-  submitted inputs, completed assistant exchanges and one continuous session.
-- Do not assess answer meaning, evidence fidelity, OKF content, privacy,
-  authorization or other subjective task quality in the E2E verdict.
-- Allow exploration, retries, alternative tools and ordinary errors. Do not
-  require fixed call counts or order unless a scenario declares a measurable
-  time boundary. For append scenarios, an existing-file read must precede the
-  first change anywhere in the trajectory.
-- Mark missing observations as BLOCKED when the check cannot determine an
-  outcome. Mark observed missing requirements or tool failures as FAIL.
-- Preserve archived run data and read it through legacy report paths. Never
-  rewrite old runs when producing a new assessment.
-- Test assessment behavior with complete trajectories. Reuse captured runs
-  where useful. Do not freeze prompt text, file layouts or implementation
-  details in tests.
+- Keep changelog entries focused on changes shipped in the npm package. Do not
+  list repo-only changes to tests, AGENTS.md, ADRs, CI, or local tooling unless
+  they change shipped behavior or the user asks. Check `package.json`'s `files`
+  list when assessing file-only changes.
 
 ## Verification
 

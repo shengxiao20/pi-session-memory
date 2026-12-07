@@ -125,7 +125,7 @@ export const EVIDENCE_COMPARISON_NOTICE =
 
 export const TRANSCRIPT_WORKFLOW_NOTICE =
   `Transcript workflow: ${tools.recallMemory} -> compare evidence -> ` +
-  `use ${tools.reviewJevFiltered} to audit possible Jev false negatives ` +
+  `use ${tools.reviewRetrievedResults} to audit possible Jev false negatives ` +
   `and ${tools.fetchSession} for missing excerpt context. After all ` +
   "needed retrieval steps, answer the user. The extension automatically " +
   "saves draft OKF minutes after the final assistant response and adds " +
@@ -146,7 +146,7 @@ export const DISCUSSION_WORKFLOW_NOTICE =
   `${tools.cancelSessionConsultation}.`;
 
 export const EVIDENCE_REFRESH_NOTICE =
-  `After ${tools.recallMemory}, ${tools.reviewJevFiltered} or ` +
+  `After ${tools.recallMemory}, ${tools.reviewRetrievedResults} or ` +
   `${tools.fetchSession}, compare all current evidence before editing. ` +
   "Run validate_okf after the final file change. Report validator errors " +
   "and iterate until they are corrected.";
