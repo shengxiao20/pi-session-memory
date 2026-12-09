@@ -26,6 +26,17 @@ cost("glm-5.3-flash", { input: 100, output: 10, cache_read: 200 }, 0.000154, "CN
 cost("gpt-6-luna", { input: 100, output: 100, cache_read: 100, cache_write: 100 }, 0.0000735);
 cost("gpt-6-luna", { cache_write: 100, cache_write_12h: 100 }, 0.000025);
 cost("gpt-6-luna", { input: 1, output: 100, cache_read: 272000 }, 0.0055152);
+cost("gpt-6.1-terra", { input: 100, output: 100, cache_read: 100, cache_write: 100 }, 0.00073);
+cost("gpt-6.1-terra", { cache_write: 100, cache_write_12h: 100 }, 0.00025);
+cost("gpt-6.1-terra", { input: 273000 }, 0.546);
+cost("gemini-4-neon", { input: 100, output: 100, cache_read: 100, cache_write: 100 }, 0.002115);
+cost("gemini-4-hydrogen", { input: 100, output: 100, cache_read: 100, cache_write: 100 }, 0.0010575);
+cost("gemini-4-carbon", { input: 100, output: 100, cache_read: 100, cache_write: 100 }, 0.00282);
+cost("gemini-4-argon", { input: 100, output: 100, cache_read: 100, cache_write: 100 }, 0.00282);
+for (const model of ["gemini-4-neon", "gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-argon"]) {
+  assert.equal(estimate(usage(model, { input: 200000 })).status, "priced");
+  assert.equal(estimate(usage(model, { input: 200001 })).status, "unpriced");
+}
 for (const [model, dollars] of [["gpt-6-luna", 0.01], ["gpt-5.6-sol", 0.4], ["gpt-5.6-terra", 0.2], ["gpt-5.6-luna", 0.02]] as const) cost(model, { input: 100000 }, dollars);
 for (const model of ["gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna"]) {
   assert.deepEqual(estimate(usage(model, { input: 100 })), estimate(usage(`${model}-2026-07-09`, { input: 100 })));

@@ -3,9 +3,13 @@ import type {
   ExtensionCommandContext,
 } from "@earendil-works/pi-coding-agent";
 import { COMMAND_DESCRIPTION } from "../../prompts/tools.ts";
+import { indexExternalSessionsRequest } from "../../prompts/guidance.ts";
 import { backfillSummary } from "../../prompts/history-responses.ts";
 import { backfillAll, type BackfillStats } from "../history/import/backfill.ts";
-import { getSessionTurnDistribution } from "../history/storage/db.ts";
+import {
+  getMemoryDbPath,
+  getSessionTurnDistribution,
+} from "../history/storage/db.ts";
 import { notifyMemoryToolCleanup } from "../history/memory-index-cleanup-tools.ts";
 import { deleteSessionsAtOrBelowTurnCount } from "../history/storage/memory-index-cleanup.ts";
 import { getWorkspaceUsage } from "../history/workspace-usage.ts";
@@ -32,6 +36,7 @@ const SESSION_MEMORY_ACTIONS = {
   deleteSessions: SESSION_DELETION_LABEL,
   clean: "Clean indexed tool turns",
   backfill: "Import history",
+  indexExternalSessions: "Index Claude Code & Codex sessions",
 } as const;
 
 /** Register the user menu separately from Agent tool execution. */
@@ -90,6 +95,10 @@ async function _openSessionMemoryMenu(
   }
   if (selection === SESSION_MEMORY_ACTIONS.backfill) {
     _notifyBackfill(ctx, backfillAll(), "imported");
+    return;
+  }
+  if (selection === SESSION_MEMORY_ACTIONS.indexExternalSessions) {
+    pi.sendUserMessage(indexExternalSessionsRequest(getMemoryDbPath()));
     return;
   }
   if (selection !== SESSION_MEMORY_ACTIONS.clean)

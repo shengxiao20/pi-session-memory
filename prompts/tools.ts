@@ -157,7 +157,13 @@ export const TOOL_PROMPTS = {
       "prioritizes the first core entity, literal entity-phrase coverage, " +
       "and recency. Each stage limits results before Jev filtering; " +
       "project results are deduplicated against global " +
-      "turn IDs without refilling. Scope comes from supplied entities. " +
+      "turn IDs without refilling. Scope comes from supplied entities " +
+      "and optional local calendar-date bounds (from_date/to_date). " +
+      "Supply from_date or to_date ONLY when the user explicitly asks " +
+      "for a time-window query; omit both otherwise. Omit entities " +
+      "only when searching a date window without topic keywords; " +
+      "date-only queries scan turns in the window by recency and skip " +
+      "project directory discovery. " +
       "normal returns transcripts; discussion automatically starts a " +
       "private Pi worker for each eligible historical session. choice " +
       "asks through a terminal menu for this call. Choosing discussion " +
@@ -176,8 +182,9 @@ export const TOOL_PROMPTS = {
   [tools.reviewRetrievedResults]: {
     description:
       "Audit possible Jev false negatives after SQLite history recall. " +
-      "Reuse the original entities and complete question. " +
-      "Returns only filtered-out turns with their maximum Jev noul relevance.",
+      "Reuse the original entities, from_date, to_date, and complete " +
+      "question. Returns only filtered-out turns with their maximum " +
+      "Jev noul relevance.",
     promptSnippet: "Audit transcript evidence omitted by Jev filtering.",
   },
   [tools.fetchSession]: {
@@ -189,8 +196,8 @@ export const TOOL_PROMPTS = {
       `${tools.searchCompactedHistory} and ${tools.readCompactedHistory} ` +
       "instead. This reads indexed turn text rather than complete " +
       "message entries or tool payloads. Copy the exact Fetch turn ID " +
-      "and use the smallest useful before/after window. Both zero reads " +
-      "the target.",
+      "and use the smallest useful turns_before/turns_after window. " +
+      "Both zero reads the target.",
     promptSnippet: "Expand SQLite search hits with indexed turn context.",
     promptGuidelines: [HISTORY_ROUTING_NOTICE, OKF_OUTPUT_NOTICE],
   },

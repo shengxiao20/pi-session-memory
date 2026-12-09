@@ -35,6 +35,7 @@ import {
   jevSummary,
   NO_ADDITIONAL_PROJECT_TURNS,
   NO_PERSISTED_TURNS,
+  NO_PROJECT_DISCOVERY_WITHOUT_ENTITIES,
   projectRecallTitle,
   recallEvidenceResponse,
   RECALL_MODE_CANCELLED,
@@ -60,12 +61,26 @@ export function registerRecallTools(
     promptSnippet: TOOL_PROMPTS[TOOL_NAMES.recallMemory].promptSnippet,
     promptGuidelines: TOOL_PROMPTS[TOOL_NAMES.recallMemory].promptGuidelines,
     parameters: Type.Object({
-      entities: Type.Array(
+      entities: Type.Optional(
+        Type.Array(
+          Type.String({
+            minLength: 1,
+            description: PARAMETER_HELP.recall.entities,
+          }),
+          { minItems: 1 },
+        ),
+      ),
+      from_date: Type.Optional(
         Type.String({
           minLength: 1,
-          description: PARAMETER_HELP.recall.entities,
+          description: PARAMETER_HELP.recall.fromDate,
         }),
-        { minItems: 1 },
+      ),
+      to_date: Type.Optional(
+        Type.String({
+          minLength: 1,
+          description: PARAMETER_HELP.recall.toDate,
+        }),
       ),
       question: Type.String({
         minLength: 1,
@@ -75,7 +90,7 @@ export function registerRecallTools(
     async execute(_id, options, signal, update, ctx) {
       const configuredMode = getSessionMemoryConfig().recallMode;
       // The workflow owns stage order, review, and exact turn-ID deduplication.
-      const { global, project } = await recallSequentially(
+      const { dateWindow, global, project } = await recallSequentially(
         options,
         (question, results, progress) =>
           reviewRecallWithJev(jevRuntime, question, results, progress),
@@ -85,14 +100,20 @@ export function registerRecallTools(
             details: progress,
           }),
       );
+      const formatOptions = {
+        entities: options.entities,
+        ...dateWindow,
+      };
       const globalText = recallStageText(
         globalRecallTitle(global.results.length),
         global.stats,
-        formatRecallResults(global.results, options),
+        formatRecallResults(global.results, formatOptions),
       );
-      const projectResultsText = project.results.length
-        ? formatProjectRecallResults(project, options)
-        : NO_ADDITIONAL_PROJECT_TURNS;
+      const projectResultsText = !options.entities?.length
+        ? NO_PROJECT_DISCOVERY_WITHOUT_ENTITIES
+        : project.results.length
+          ? formatProjectRecallResults(project, formatOptions)
+          : NO_ADDITIONAL_PROJECT_TURNS;
       const projectText = recallStageText(
         projectRecallTitle(project.results.length, project.duplicatesRemoved),
         project.stats,
@@ -178,6 +199,8 @@ export function registerRecallTools(
           configuredMode,
           recallMode: mode,
           fallbackReason,
+          dateWindow:
+            dateWindow.fromDate || dateWindow.toDate ? dateWindow : undefined,
           returnedResults: global.results.length + project.results.length,
           global: {
             returnedResults: global.results.length,
@@ -243,16 +266,46 @@ export function registerRecallTools(
     description: TOOL_PROMPTS[TOOL_NAMES.reviewRetrievedResults].description,
     promptSnippet: TOOL_PROMPTS[TOOL_NAMES.reviewRetrievedResults].promptSnippet,
     parameters: Type.Object({
-      entities: Type.Array(Type.String({ minLength: 1 }), { minItems: 1 }),
+      entities: Type.Optional(
+        Type.Array(
+          Type.String({
+            minLength: 1,
+            description: PARAMETER_HELP.recall.reviewEntities,
+          }),
+          { minItems: 1 },
+        ),
+      ),
+      from_date: Type.Optional(
+        Type.String({
+          minLength: 1,
+          description: PARAMETER_HELP.recall.reviewFromDate,
+        }),
+      ),
+      to_date: Type.Optional(
+        Type.String({
+          minLength: 1,
+          description: PARAMETER_HELP.recall.reviewToDate,
+        }),
+      ),
       question: Type.String({
         minLength: 1,
         description: PARAMETER_HELP.recall.reviewQuestion,
       }),
     }),
     async execute(_id, options, _signal, update) {
-      validateRecallQuery(options);
-      const globalCandidates = recallTurns({ entities: options.entities });
-      const projectCandidates = recallProjectMemory(options).results;
+      const resolved = validateRecallQuery(options);
+      const globalCandidates = recallTurns({
+        entities: resolved.entities,
+        fromTs: resolved.fromTs,
+        toTs: resolved.toTs,
+      });
+      const projectCandidates = resolved.entities.length
+        ? recallProjectMemory({
+            entities: resolved.entities,
+            fromTs: resolved.fromTs,
+            toTs: resolved.toTs,
+          }).results
+        : [];
       const candidates = [
         ...new Map(
           [...globalCandidates, ...projectCandidates].map((turn) => [
@@ -307,22 +360,22 @@ export function registerRecallTools(
         minLength: 1,
         description: PARAMETER_HELP.recall.fetchTurnId,
       }),
-      before: Type.Integer({
+      turns_before: Type.Integer({
         minimum: 0,
         maximum: Number.MAX_SAFE_INTEGER,
-        description: PARAMETER_HELP.recall.fetchBefore,
+        description: PARAMETER_HELP.recall.fetchTurnsBefore,
       }),
-      after: Type.Integer({
+      turns_after: Type.Integer({
         minimum: 0,
         maximum: Number.MAX_SAFE_INTEGER,
-        description: PARAMETER_HELP.recall.fetchAfter,
+        description: PARAMETER_HELP.recall.fetchTurnsAfter,
       }),
     }),
-    async execute(_id, { turn_id, before, after }) {
+    async execute(_id, { turn_id, turns_before, turns_after }) {
       const { stored, target, fromTurnIndex, toTurnIndex } = fetchTurnContext(
         turn_id,
-        before,
-        after,
+        turns_before,
+        turns_after,
       );
       output.addTranscript(
         stored.turns.map((turn) => ({
@@ -369,8 +422,8 @@ export function registerRecallTools(
         ],
         details: {
           turn_id,
-          before,
-          after,
+          turns_before,
+          turns_after,
           session_id: stored.session.session_id,
           target_turn_index: target.turn_index,
           from_turn_index: fromTurnIndex,

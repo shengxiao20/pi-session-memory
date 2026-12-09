@@ -141,6 +141,48 @@ try {
     return reviewResult(turns);
   }, () => {}));
   assert.equal(reviews, 2, "project errors must propagate rather than silently return global-only success");
+
+  // Date-window filtering across global and project stages, plus date-only recall without entities.
+  const dayOneMorning = new Date(2026, 11, 7, 9, 0, 0, 0).getTime();
+  const dayTwoAfternoon = new Date(2026, 11, 8, 15, 0, 0, 0).getTime();
+  const dayTwoEvening = new Date(2026, 11, 8, 20, 0, 0, 0).getTime();
+  const dayOneTurn = addTurn("pi:target", "day-one", dayOneMorning, "needle calendar check");
+  const dayTwoProjectTurn = addTurn("pi:target", "day-two-project", dayTwoAfternoon, "needle calendar check");
+  const dayTwoOtherTurn = addTurn("pi:other", "day-two-other", dayTwoEvening, "unrelated topic from day two");
+
+  const entityDateWindow = await recallSequentially(
+    {
+      entities: ["target app", "calendar check"],
+      from_date: "2026-12-08",
+      to_date: "2026-12-08",
+      question: "What calendar check ran on Dec 8?",
+    },
+    keepAll,
+    () => {},
+  );
+  assert.equal(entityDateWindow.dateWindow.fromDate, "2026-12-08");
+  assert.equal(entityDateWindow.dateWindow.toDate, "2026-12-08");
+  assert.deepEqual(ids(entityDateWindow.global.results), [dayTwoProjectTurn]);
+  assert.ok(!ids(entityDateWindow.global.results).includes(dayOneTurn));
+  assert.deepEqual(ids(entityDateWindow.project.results), []);
+
+  let dateOnlyReviews = 0;
+  const dateOnly = await recallSequentially(
+    {
+      from_date: "2026-12-08",
+      to_date: "2026-12-08",
+      question: "What did we talk about on Dec 8?",
+    },
+    async (_question, turns) => {
+      dateOnlyReviews++;
+      return reviewResult(turns);
+    },
+    () => {},
+  );
+  assert.equal(dateOnlyReviews, 1, "date-only recall skips project discovery and reviews only the global stage");
+  assert.deepEqual(ids(dateOnly.global.results), [dayTwoOtherTurn, dayTwoProjectTurn]);
+  assert.deepEqual(dateOnly.project.results, []);
+  assert.deepEqual(dateOnly.project.sessions, []);
 } finally {
   getDb().close();
   rmSync(home, { recursive: true, force: true });

@@ -41,25 +41,45 @@ export const PARAMETER_HELP = {
   },
   recall: {
     entities:
-      "Specific search phrases from the request's intent. Put the main " +
-      "subject first as a short standalone core entity. Add distinctive " +
-      "action, component, or detail phrases after it; add aliases, " +
-      "acronyms, or language variants only when they name the same " +
-      "concept. SQLite FTS5 tokenizes all phrases with OR to find " +
-      "candidates. Ranking favors a case-insensitive substring match " +
-      "of the first phrase, then the number of entity phrases matched, " +
-      "then recency. Avoid generic standalone terms because OR search " +
-      "can add unrelated candidates. Project discovery separately " +
-      "matches each phrase's token sequence in stored session directory " +
-      "names.",
+      "Specific search phrases from the request's intent. Required " +
+      "unless from_date or to_date is supplied for a date-window query. " +
+      "Put the main subject first as a short standalone core entity. " +
+      "Add distinctive action, component, or detail phrases after it; " +
+      "add aliases, acronyms, or language variants only when they name " +
+      "the same concept. SQLite FTS5 tokenizes all phrases with OR to " +
+      "find candidates. Ranking favors a case-insensitive substring " +
+      "match of the first phrase, then the number of entity phrases " +
+      "matched, then recency. Avoid generic standalone terms because " +
+      "OR search can add unrelated candidates. Project discovery " +
+      "separately matches each phrase's token sequence in stored " +
+      "session directory names.",
+    fromDate:
+      "Optional inclusive start local calendar date. Supply ONLY when " +
+      "the user explicitly asks for a time-window query; otherwise " +
+      "omit. Day granularity only: YYYY-MM-DD, today, yesterday, -Nd, " +
+      "or -Nw (resolves to local 00:00:00.000).",
+    toDate:
+      "Optional inclusive end local calendar date. Supply ONLY when " +
+      "the user explicitly asks for a time-window query; otherwise " +
+      "omit. Day granularity only: YYYY-MM-DD, today, yesterday, -Nd, " +
+      "or -Nw (resolves to local 23:59:59.999).",
     question: `${COMPLETE_REQUEST_HELP} Also used for Jev relevance filtering.`,
+    reviewEntities:
+      `Same entities as ${tools.recallMemory}; omit when ` +
+      `${tools.recallMemory} ran a date-window query without entities.`,
+    reviewFromDate:
+      `Same from_date as ${tools.recallMemory}; omit when ` +
+      `${tools.recallMemory} did not use from_date.`,
+    reviewToDate:
+      `Same to_date as ${tools.recallMemory}; omit when ` +
+      `${tools.recallMemory} did not use to_date.`,
     reviewQuestion:
       `${COMPLETE_REQUEST_HELP} ` + `Same question as ${tools.recallMemory}.`,
     fetchTurnId:
       `Complete Fetch turn ID from ${tools.recallMemory} or ` +
       `${tools.reviewRetrievedResults}; copy it unchanged.`,
-    fetchBefore: "Turn-index positions before the target; 0 for none.",
-    fetchAfter: "Turn-index positions after the target; 0 for none.",
+    fetchTurnsBefore: "Turn-index positions before the target; 0 for none.",
+    fetchTurnsAfter: "Turn-index positions after the target; 0 for none.",
   },
   consultation: {
     id:

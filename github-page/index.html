@@ -47,7 +47,7 @@
               </button>
             </div>
             <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
-            <p class="release-note">Version 3.2.0 · Code-generated OKF structure.</p>
+            <p class="release-note">Version 3.3.0 · Date-window recall &amp; external session indexing.</p>
           </div>
           <aside class="hero-visual" aria-labelledby="scenario-preview-title">
             <div class="ledger-heading"><span class="ledger-indicator" aria-hidden="true"></span><h2 class="diagram-label" id="scenario-preview-title">Which history do you need?</h2></div>
@@ -118,7 +118,7 @@
               <blockquote class="scenario-example">Review our earlier OAuth renewal sessions. What did we decide, and which questions remain?</blockquote>
               <p><strong>When:</strong> you need unfamiliar historical information or evidence across sessions. Even a remembered discussion from another session uses SQLite.</p>
               <p><strong>Source:</strong> the local SQLite turn index. It contains user and assistant text rather than complete message entries or tool payloads.</p>
-              <p><strong>Tools:</strong> <code>recall_memory</code> searches history. <code>fetch_session</code> expands exact indexed hits; <code>review_retrieved_results</code> audits filtered evidence. Native <code>read</code> opens saved files.</p>
+              <p><strong>Tools:</strong> <code>recall_memory</code> searches history by entities, optional local calendar dates (<code>from_date</code> / <code>to_date</code>) for explicit time-window requests, or both. <code>fetch_session</code> expands exact indexed hits with <code>turns_before</code> and <code>turns_after</code>; <code>review_retrieved_results</code> audits filtered evidence. Native <code>read</code> opens saved files.</p>
               <p><strong>Outcome:</strong> reuse clearly matching saved knowledge, or retrieve and compare new evidence through Normal or Discussion.</p>
               <p class="route-outcome"><strong>OKF:</strong> history review returns evidence. On an explicit save request, the main Pi agent writes minutes and validates them.</p>
               <a href="#review-routing">Compare historical perspectives <span aria-hidden="true">↓</span></a>
@@ -213,7 +213,7 @@
           </div>
           <ol class="workflow-steps">
             <li><span class="step-number" aria-hidden="true">01</span><div><h3>Locate saved knowledge</h3><p>Each request includes managed meeting frontmatter, paths, and the configured root. Read selected minutes and linked evidence with native tools; metadata alone proves no claim.</p></div></li>
-            <li><span class="step-number" aria-hidden="true">02</span><div><h3>Retrieve historical evidence</h3><p>Search global history and entity-matched project sessions. Historical appends retrieve fresh evidence. Expand exact turns for a specific context gap.</p></div></li>
+            <li><span class="step-number" aria-hidden="true">02</span><div><h3>Retrieve historical evidence</h3><p>Search global history and entity-matched project sessions, or narrow to an explicit local date window with <code>from_date</code> and <code>to_date</code>. Historical appends retrieve fresh evidence. Expand exact turns for a specific context gap.</p></div></li>
             <li><span class="step-number" aria-hidden="true">03</span><div><h3>Review or consult</h3><p>Compare answers within their historical sessions. Record explicit decision replacements. Cite timestamps or an explicit session relationship before assigning session order.</p></div></li>
             <li><span class="step-number" aria-hidden="true">04</span><div><h3>Write and validate when requested</h3><p>Generate each concept header and directory index with code helpers. Use native file tools to write cited minutes and evidence. Run <code>validate_okf</code>, fix reported errors, and check again. Keep recorded decisions, deployment verification, and uncertainty separate.</p></div></li>
           </ol>
@@ -268,7 +268,7 @@
             <li><h3>Install from npm</h3><p>Use the command above. Restart Pi or run <code>/reload</code> to load the extension.</p></li>
             <li><h3>Choose your settings</h3><p>Open <code>/pi-session-memory</code> and select <q>Agentic setup</q>. The guide explains one option at a time. Review the proposed settings and approve the final save.</p></li>
             <li><h3>Edit your configuration</h3><p>Open <code>/pi-session-memory</code> and select <q>Edit configuration</q>. Aligned rows show variable names with required/optional and <code>now: value</code> labels. Saved fields show current values; unset fields show defaults. Select a field to see its input rules. Enter saves immediately; Esc goes back.</p></li>
-            <li><h3>Import your existing history</h3><p>Approve the separate import after setup, or select <q>Import history</q> from the command menu. Full import can restore sessions manually deleted from SQLite.</p></li>
+            <li><h3>Import your existing history</h3><p>Approve the separate import after setup, or select <q>Import history</q> from the command menu. Full import can restore sessions manually deleted from SQLite. You can also select <q>Index Claude Code &amp; Codex sessions</q> to have Pi inspect local <code>~/.claude</code> and <code>~/.codex</code> JSONL files and import them with a disposable script.</p></li>
             <li><h3>Choose the retrieval scope</h3><p>For a remembered current-session detail, ask: <q>Read our retry-limit discussion from before compaction in this session.</q> For cross-session history, ask: <q>Review our earlier OAuth renewal sessions and summarize the decisions.</q></p></li>
           </ol>
         </section>

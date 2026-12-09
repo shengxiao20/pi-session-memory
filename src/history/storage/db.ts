@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { getUserHomeDirectory } from "../../settings/user-home.ts";
 import { mkdirSync, statSync } from "node:fs";
+import type { HistorySource } from "../../contracts/domain/history.ts";
 import { installMemoryTurnExclusion, isMemoryToolTurn } from "./memory-index-policy.ts";
 
 // This module owns the SQLite schema, migrations, and indexed-row operations.
@@ -66,9 +67,9 @@ function _migrate(db: DatabaseSync): void {
   if (!sourceColumns.some(column => column.name === "parser_version")) {
     db.exec("ALTER TABLE source_files ADD COLUMN parser_version TEXT NOT NULL DEFAULT ''");
   }
-  db.exec("DELETE FROM turns WHERE session_id IN (SELECT session_id FROM sessions WHERE source <> 'pi')");
-  db.exec("DELETE FROM sessions WHERE source <> 'pi'");
-  db.exec("DELETE FROM source_files WHERE source <> 'pi'");
+  db.exec("DELETE FROM turns WHERE session_id IN (SELECT session_id FROM sessions WHERE source NOT IN ('pi', 'claude', 'codex'))");
+  db.exec("DELETE FROM sessions WHERE source NOT IN ('pi', 'claude', 'codex')");
+  db.exec("DELETE FROM source_files WHERE source NOT IN ('pi', 'claude', 'codex')");
   db.exec("DROP TABLE IF EXISTS memory_sources");
   db.exec("DROP TABLE IF EXISTS cache_migration_audit");
   db.exec("DROP TABLE IF EXISTS memories");
@@ -108,11 +109,11 @@ function _installRecallFts(db: DatabaseSync): void {
   }
 }
 
-export interface SessionRow { session_id: string; source: "pi"; cwd: string; started_at: number; model_id: string | null; jsonl_path: string; }
+export interface SessionRow { session_id: string; source: HistorySource; cwd: string; started_at: number; model_id: string | null; jsonl_path: string; }
 export interface TurnRow { turn_id: string; session_id: string; turn_index: number; ts: number; user_text: string; reply_text: string; tool_names: string | null; user_message_id: string; }
 export interface StoredSession { session: SessionRow; turns: TurnRow[]; }
-export interface SourceFileRow { jsonl_path: string; source: "pi"; size: number; mtime_ms: number; sha256: string; parser_version?: string; }
-export interface HistoryStats { sessions: number; turns: number; oldestTs: number | null; newestTs: number | null; sources: Array<{ source: "pi"; sessions: number; turns: number }>; }
+export interface SourceFileRow { jsonl_path: string; source: HistorySource; size: number; mtime_ms: number; sha256: string; parser_version?: string; }
+export interface HistoryStats { sessions: number; turns: number; oldestTs: number | null; newestTs: number | null; sources: Array<{ source: HistorySource; sessions: number; turns: number }>; }
 export interface SessionTurnFrequency { turn_count: number; session_count: number; }
 
 /** Group stored sessions by turn count, including zero turns, without creating or migrating the index. */

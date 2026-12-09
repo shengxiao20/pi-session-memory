@@ -194,5 +194,14 @@ try {
   assert.ok(!existsSync(path), "Agentic setup does not save configuration");
   assert.ok(!existsSync(process.env.MEMORY_DB_PATH!),
     "Agentic setup does not initialize history");
+  const externalIndexSteps = [select("Index Claude Code & Codex sessions")];
+  await memoryCommand.options.handler("", _ui(externalIndexSteps));
+  assert.equal(externalIndexSteps.length, 0);
+  assert.equal(setupRequests.length, 2);
+  const externalIndexPrompt = (setupRequests as string[])[1] ?? "";
+  assert.ok(externalIndexPrompt.includes(process.env.MEMORY_DB_PATH!),
+    "external-session indexing prompt targets the configured SQLite path");
+  assert.ok(!existsSync(process.env.MEMORY_DB_PATH!),
+    "menu selection only sends the indexing prompt without opening SQLite");
   console.log("config editor tests passed: immediate per-field saves, Esc semantics, defaults and strict validation, conditional prerequisites, environment overrides, stale-write rejection, no history/service/credential effects");
 } finally { delete process.env[DISCUSSION_TURN_THRESHOLD_ENV]; delete process.env.EDITOR_TEST_KEY; rmSync(home, { recursive: true, force: true }); }

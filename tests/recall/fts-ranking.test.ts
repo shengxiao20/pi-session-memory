@@ -28,10 +28,16 @@ legacy.exec(`
     jsonl_path TEXT PRIMARY KEY, source TEXT NOT NULL, size INTEGER NOT NULL,
     mtime_ms REAL NOT NULL, sha256 TEXT NOT NULL, parser_version TEXT NOT NULL DEFAULT ''
   );
-  INSERT INTO sessions VALUES ('pi:legacy', 'pi', '/work/legacy', 1, NULL, '/legacy.jsonl');
-  INSERT INTO turns VALUES (
-    'pi:legacy:old', 'pi:legacy', 0, 1, 'migrationtoken from before the FTS index', '', NULL, 'legacy-message'
-  );
+  INSERT INTO sessions VALUES
+    ('pi:legacy', 'pi', '/work/legacy', 1, NULL, '/legacy.jsonl'),
+    ('claude:s1', 'claude', '/work/claude-app', 2, 'claude-sonnet', '/claude.jsonl'),
+    ('codex:s1', 'codex', '/work/codex-app', 3, 'gpt-5-codex', '/codex.jsonl'),
+    ('unknown:s1', 'unknown', '/work/unknown', 4, NULL, '/unknown.jsonl');
+  INSERT INTO turns VALUES
+    ('pi:legacy:old', 'pi:legacy', 0, 1, 'migrationtoken from before the FTS index', '', NULL, 'legacy-message'),
+    ('claude:s1:0', 'claude:s1', 0, 2, 'claudemigrationtoken preserved across open', '', NULL, 'c0'),
+    ('codex:s1:0', 'codex:s1', 0, 3, 'codexmigrationtoken preserved across open', '', NULL, 'x0'),
+    ('unknown:s1:0', 'unknown:s1', 0, 4, 'unknownmigrationtoken purged', '', NULL, 'u0');
 `);
 legacy.close();
 
@@ -65,6 +71,42 @@ function ids(turns: ReturnType<typeof recallTurns>): string[] {
 }
 
 try {
+  const fixedNow = new Date(2026, 11, 9, 15, 30, 0, 0);
+  const yesterdayQuery = validateRecallQuery(
+    { from_date: "yesterday", to_date: "yesterday", question: "What did we discuss yesterday?" },
+    fixedNow,
+  );
+  assert.deepEqual(yesterdayQuery.entities, []);
+  assert.equal(yesterdayQuery.fromDate, "2026-12-08");
+  assert.equal(yesterdayQuery.toDate, "2026-12-08");
+  assert.equal(yesterdayQuery.fromTs, new Date(2026, 11, 8, 0, 0, 0, 0).getTime());
+  assert.equal(yesterdayQuery.toTs, new Date(2026, 11, 8, 23, 59, 59, 999).getTime());
+
+  const relativeDays = validateRecallQuery(
+    { entities: ["LangGraph"], from_date: "-7d", to_date: "today", question: "Recent LangGraph work" },
+    fixedNow,
+  );
+  assert.equal(relativeDays.fromDate, "2026-12-02");
+  assert.equal(relativeDays.toDate, "2026-12-09");
+  assert.equal(
+    validateRecallQuery({ from_date: "-2w", question: "Two weeks" }, fixedNow).fromDate,
+    "2026-11-25",
+  );
+  assert.equal(
+    validateRecallQuery({ from_date: "2026-12-01", to_date: "2026-12-08", question: "Range" }, fixedNow).fromTs,
+    new Date(2026, 11, 1, 0, 0, 0, 0).getTime(),
+  );
+
+  assert.throws(() => validateRecallQuery({ question: "Missing scope" }, fixedNow));
+  assert.throws(() => validateRecallQuery({ entities: [], question: "Empty entities without date" }, fixedNow));
+  assert.throws(() => validateRecallQuery({ from_date: "2026-12-09", to_date: "2026-12-08", question: "Inverted range" }, fixedNow));
+  for (const invalidDate of ["2026-02-30", "2026-12-08T14:00", "2026-12-08T00:00:00Z", "-24h", "-0d", "1796688000000", "last week"]) {
+    assert.throws(
+      () => validateRecallQuery({ from_date: invalidDate, question: "Invalid date" }, fixedNow),
+      `must reject invalid date input: ${invalidDate}`,
+    );
+  }
+
   validateRecallQuery({ entities: ["LangGraph", "Payroll rule"], question: "Find the LangGraph rule flow." });
   assert.throws(() => validateRecallQuery({ entities: [], question: "Find a result." }));
   assert.throws(() => validateRecallQuery({ entities: ["  "], question: "Find a result." }));
@@ -76,6 +118,21 @@ try {
     ids(recallTurns({ entities: ["migrationtoken"] })),
     ["pi:legacy:old"],
     "opening an existing database rebuilds the FTS index from stored turns",
+  );
+  assert.deepEqual(
+    ids(recallTurns({ entities: ["claudemigrationtoken"] })),
+    ["claude:s1:0"],
+    "claude sessions survive database migration and are searchable via FTS",
+  );
+  assert.deepEqual(
+    ids(recallTurns({ entities: ["codexmigrationtoken"] })),
+    ["codex:s1:0"],
+    "codex sessions survive database migration and are searchable via FTS",
+  );
+  assert.deepEqual(
+    ids(recallTurns({ entities: ["unknownmigrationtoken"] })),
+    [],
+    "unsupported session sources remain excluded by migration",
   );
 
   add("coverage-full", "LangGraph payroll rule parallel branches", "", 10);
@@ -106,6 +163,24 @@ try {
     ranked.map((turn) => turn.score),
     [7, 6, 6, 5, 5, 2, 1, 0],
   );
+  assert.deepEqual(
+    ids(recallTurns({ entities: ["LangGraph"], fromTs: 100, toTs: 190 })),
+    [`${sessionId}:core-only-older`, `${sessionId}:coverage-partial-newer`],
+    "fromTs and toTs apply inclusive timestamp bounds to candidate turns",
+  );
+  const dateOnlyTurns = recallTurns({ fromTs: 100, toTs: 300 });
+  assert.deepEqual(
+    ids(dateOnlyTurns),
+    [
+      `${sessionId}:secondary-full-newest`,
+      `${sessionId}:core-only-newer`,
+      `${sessionId}:core-only-older`,
+      `${sessionId}:coverage-partial-newer`,
+    ],
+    "date-only recall returns all turns in the inclusive window ordered by recency",
+  );
+  assert.deepEqual(dateOnlyTurns.map((turn) => turn.score), [0, 0, 0, 0]);
+  assert.deepEqual(recallTurns({}), [], "omitting both entities and timestamps returns no turns");
 
   add("unicode", "CAFÉ and LangGraph", "", 600);
   assert.equal(

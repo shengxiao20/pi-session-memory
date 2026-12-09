@@ -1,4 +1,4 @@
-/** Hardcoded rates per million tokens. */
+/** Hardcoded official token rates per million tokens. */
 
 export type PricingCurrency = "USD" | "CNY";
 export interface TokenRates {
@@ -13,15 +13,22 @@ export interface ModelPricing {
   models: readonly string[];
   currency: PricingCurrency;
   rates: TokenRates;
-  long_context?: { input_above: number; rates: TokenRates };
+  /** An omitted long-context rate makes usage above the threshold unpriced. */
+  long_context?: { input_above: number; rates?: TokenRates };
 }
 
 /** GPT writes use 30m by default. Claude writes use 5m, plus the recorded 1h subset. */
+// OpenAI Standard API pricing: https://developers.openai.com/api/docs/pricing
 export const MODEL_PRICING: readonly ModelPricing[] = [
   {
     models: ["gpt-6.1-sol"], currency: "USD",
     rates: { input: 2, output: 10, cache_read: 0.1, cache_write: 2.5, cache_write_12h: 5 },
     long_context: { input_above: 272000, rates: { input: 4, output: 15, cache_read: 0.2, cache_write: 5, cache_write_12h: 10 } },
+  },
+  {
+    models: ["gpt-6.1-terra"], currency: "USD",
+    rates: { input: 1, output: 5, cache_read: 0.05, cache_write: 1.25, cache_write_12h: 2.5 },
+    long_context: { input_above: 272000, rates: { input: 2, output: 7.5, cache_read: 0.1, cache_write: 2.5, cache_write_12h: 5 } },
   },
   {
     models: ["gpt-6-luna"], currency: "USD",
@@ -42,6 +49,31 @@ export const MODEL_PRICING: readonly ModelPricing[] = [
     models: ["gpt-5.6-luna", "gpt-5.6-luna-2026-07-09"], currency: "USD",
     rates: { input: 0.2, output: 1.2, cache_read: 0.02, cache_write: 0.25, cache_write_12h: 0.5 },
     long_context: { input_above: 272000, rates: { input: 0.4, output: 1.8, cache_read: 0.04, cache_write: 0.5, cache_write_12h: 1 } },
+  },
+  // Google Cloud Global Standard PayGo rates; usage does not include endpoint
+  // region. Sources: https://cloud.google.com/model-garden/pricing and
+  // https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/context-cache/context-cache-overview
+  // Until 2027-01-12, cache creation uses the standard input rate. Exact
+  // long-context rates are not confirmed, so requests above 200K stay unpriced.
+  {
+    models: ["gemini-4-neon"], currency: "USD",
+    rates: { input: 3, output: 15, cache_read: 0.15, cache_write: 3 },
+    long_context: { input_above: 200000 },
+  },
+  {
+    models: ["gemini-4-hydrogen"], currency: "USD",
+    rates: { input: 1.5, output: 7.5, cache_read: 0.075, cache_write: 1.5 },
+    long_context: { input_above: 200000 },
+  },
+  {
+    models: ["gemini-4-carbon"], currency: "USD",
+    rates: { input: 4, output: 20, cache_read: 0.2, cache_write: 4 },
+    long_context: { input_above: 200000 },
+  },
+  {
+    models: ["gemini-4-argon"], currency: "USD",
+    rates: { input: 4, output: 20, cache_read: 0.2, cache_write: 4 },
+    long_context: { input_above: 200000 },
   },
   {
     models: ["claude-sonnet-4-6", "anthropic--claude-4.6-sonnet"], currency: "USD",
@@ -84,7 +116,7 @@ export function createCostEstimator(pricing: readonly ModelPricing[] = MODEL_PRI
     _validateRates(price.rates);
     if (price.long_context) {
       if (!Number.isSafeInteger(price.long_context.input_above) || price.long_context.input_above < 0) throw new Error("Invalid pricing input threshold");
-      _validateRates(price.long_context.rates);
+      if (price.long_context.rates) _validateRates(price.long_context.rates);
     }
     if (!price.models.length) throw new Error("Pricing needs model IDs");
     for (const model of price.models) {
@@ -103,7 +135,13 @@ export function createCostEstimator(pricing: readonly ModelPricing[] = MODEL_PRI
     if (usage.model === undefined) return { status: "unpriced", reason: "The usage record has no model ID." };
     const price = prices.get(usage.model);
     if (!price) return { status: "unpriced", reason: UNPRICED_MODEL_NOTES[usage.model] ?? "The model has no hardcoded price." };
-    const rates = price.long_context && requestInput > price.long_context.input_above ? price.long_context.rates : price.rates;
+    let rates = price.rates;
+    if (price.long_context && requestInput > price.long_context.input_above) {
+      if (!price.long_context.rates) {
+        return { status: "unpriced", reason: "The official long-context rate is not configured." };
+      }
+      rates = price.long_context.rates;
+    }
     if ((usage.cache_write_1h > 0 && rates.cache_write_1h === undefined) || (usage.cache_write_12h > 0 && rates.cache_write_12h === undefined)) {
       return { status: "unpriced", reason: "The recorded cache lifetime has no confirmed model price." };
     }

@@ -6,6 +6,9 @@ import type {
 export const NO_ADDITIONAL_PROJECT_TURNS =
   "No additional project turns returned after the existing project " +
   "search, optional Jev review, and exact turn_id deduplication.";
+export const NO_PROJECT_DISCOVERY_WITHOUT_ENTITIES =
+  "Project directory discovery was skipped because no entities were " +
+  "supplied for this date-window query.";
 export const RECALL_MODE_CANCELLED =
   "Recall mode selection cancelled. No transcripts were added and " +
   "no historical agents were opened.";
@@ -130,7 +133,8 @@ export function formatJevFilteredOut(
     ? filteredOut
         .map(
           ({ turn, noul }) =>
-            `## Filtered turn · noul relevance ${noul.toFixed(3)}\n` +
+            `## Filtered turn · noul relevance ${noul.toFixed(3)} · ` +
+            `${new Date(turn.ts).toLocaleString()}\n` +
             `**Fetch turn ID:** \`${turn.turn_id}\` ` +
             "(pass this exact value to " +
             "`fetch_session.turn_id`)\n" +

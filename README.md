@@ -11,7 +11,7 @@ The [download-history workflow](.github/workflows/download-history.yml) updates 
 ## Core features
 
 - **Recover remembered details.** Search and read compacted messages on the active Pi session branch, including stored tool arguments and results.
-- **Find past decisions.** Search indexed transcript turns with SQLite FTS5. Put the core entity first; results rank by literal entity-phrase coverage and recency.
+- **Find past decisions.** Search indexed transcript turns with SQLite FTS5, and narrow to an explicit local calendar-date window (`from_date` / `to_date`) when requested. Put the core entity first; results rank by literal entity-phrase coverage and recency.
 - **Compare historical perspectives.** Discussion automatically consults eligible historical Pi agents, then lets you ask private follow-up questions.
 - **Keep reusable knowledge.** Ask the main Pi agent to write cited Open Knowledge Format (OKF) Markdown with native file tools. Validate the files and reuse them later.
 - **Build ontologies.** Ask Pi to edit Turtle files from supplied context. Run syntax and optional SHACL validation, fix reported errors, and preview saved graphs.
@@ -77,7 +77,8 @@ It refreshes for each main-model request without writing to the session JSONL or
 Even an empty collection exposes its configured root without creating directories.
 
 For historical evidence, `recall_memory` searches indexed conversation turns.
-Use `fetch_session` to expand an exact hit with neighboring turns when its excerpt needs more context.
+When a request explicitly asks for a time window (for example, yesterday or the past week), `recall_memory` and `review_retrieved_results` accept optional local calendar dates via `from_date` and `to_date` (`YYYY-MM-DD`, `today`, `yesterday`, `-Nd`, or `-Nw`, at day granularity). Omit `entities` only for date-window queries without topic keywords; date-only queries scan turns in the window by recency and skip project directory discovery.
+Use `fetch_session` (`turns_before` / `turns_after`) to expand an exact hit with neighboring turns when its excerpt needs more context.
 The turn index contains user and assistant text, rather than complete message entries or tool payloads.
 Reviewing history alone writes no OKF file. A save requires an explicit request.
 A request to read saved minutes can use native file tools without retrieving history.
@@ -164,7 +165,7 @@ Set it during setup or through **Edit configuration**:
 | `discussion` | Start private workers for all eligible historical sessions and return their answers. If none qualify, use normal transcript results for that call. |
 
 **Edit configuration** saves each valid field immediately.
-The command menu also provides database session management, usage statistics, and indexed-tool-turn cleanup.
+The command menu also provides database session management, usage statistics, indexed-tool-turn cleanup, and **Index Claude Code & Codex sessions** (which prompts Pi to inspect local `~/.claude` and `~/.codex` JSONL files and import them into SQLite with a disposable script; Discussion still runs only on native Pi sessions).
 See the [setup reference](prompts/setup.md) for configuration details.
 
 ## Build ontologies

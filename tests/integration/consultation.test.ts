@@ -485,10 +485,16 @@ const probeMainTools = async (label: string) => {
 };
 await probeMainTools("before Discussion");
 const automaticCleanup = await startDiscussion();
-const independentFetch = await extensionTools.get("fetch_session").execute("source-check", { turn_id: turns[0].turn_id, before: 0, after: 0 });
+const independentFetch = await extensionTools.get("fetch_session").execute("source-check", { turn_id: turns[0].turn_id, turns_before: 0, turns_after: 0 });
 assert.equal(independentFetch.details.turnCount, 1, "main source checking must remain available during Discussion");
 const independentAudit = await extensionTools.get("review_retrieved_results").execute("audit", discussionOptions, undefined, () => {});
 assert.equal(independentAudit.details.jev.status, "disabled");
+const dateOnlyAudit = await extensionTools.get("review_retrieved_results").execute("date-audit", {
+  from_date: "today",
+  to_date: "today",
+  question: "What was discussed today?",
+}, undefined, () => {});
+assert.equal(dateOnlyAudit.details.jev.status, "disabled");
 await probeMainTools("during Discussion");
 const meetingsDirectory = join(knowledgePath, "meetings");
 const meetingsBeforeSettle = existsSync(meetingsDirectory) ? readdirSync(meetingsDirectory) : [];
@@ -592,6 +598,17 @@ assert.deepEqual(fallbackNotices, [{
   level: "warning",
 }]);
 assert.equal(calls.length, callsBeforeFallback, "fallback must not start historical agents");
+const dateOnlyToolResult = await extensionTools.get("recall_memory").execute(
+  "date-only-recall",
+  { from_date: "today", to_date: "today", question: "What happened today?" },
+  undefined,
+  () => {},
+  fallbackContext,
+);
+assert.equal(dateOnlyToolResult.details.mode, "transcript");
+assert.ok(dateOnlyToolResult.details.dateWindow?.fromDate);
+assert.equal(dateOnlyToolResult.details.dateWindow.fromDate, dateOnlyToolResult.details.dateWindow.toDate);
+assert.equal(dateOnlyToolResult.details.project.returnedResults, 0);
 process.env[DISCUSSION_TURN_THRESHOLD_ENV] = "0";
 mainAgent.dispose();
 

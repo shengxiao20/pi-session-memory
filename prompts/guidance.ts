@@ -94,6 +94,40 @@ export const SETUP_REQUEST =
   "features and ask one question at a time. Show final settings and " +
   "wait for my save approval. After saving, ask separately about import.";
 
+export function indexExternalSessionsRequest(dbPath: string): string {
+  return (
+    "Find local Claude Code (~/.claude, such as " +
+    "~/.claude/projects/**/*.jsonl) and Codex (~/.codex, such as " +
+    "~/.codex/sessions/**/*.jsonl and " +
+    "~/.codex/archived_sessions/**/*.jsonl) session JSONL files, " +
+    "inspect a few sample lines from each source to match its current " +
+    "local schema, and write a disposable one-off import script in a " +
+    "temporary directory (for example Node.js with node:sqlite or " +
+    "Python) to import them into the pi-session-memory SQLite " +
+    `database at ${dbPath}. ` +
+    `If the database is not initialized yet, call ` +
+    `${tools.getMemoryStats} first so tables and triggers exist. ` +
+    "Follow the exact schema: sessions(session_id, source, cwd, " +
+    "started_at, model_id, jsonl_path), turns(turn_id, session_id, " +
+    "turn_index, ts, user_text, reply_text, tool_names, " +
+    "user_message_id), and source_files(jsonl_path, source, size, " +
+    "mtime_ms, sha256, parser_version). Use source='claude' for " +
+    "Claude Code and source='codex' for Codex, prefix session_id as " +
+    "'claude:<id>' or 'codex:<id>', prefix turn_id as " +
+    "'<session_id>:<message_id_or_index>', use 0-based sequential " +
+    "turn_index, store started_at and ts as Unix epoch milliseconds, " +
+    "store a non-empty cwd, and store tool_names as NULL or a JSON " +
+    "array of tool-name strings (required by SQLite json_each " +
+    "triggers). Leave all 'pi' rows and source JSONL files untouched, " +
+    "do not edit turns_fts directly (existing triggers maintain it), " +
+    "skip unchanged files using source_files, and wrap each file's " +
+    "replace in a transaction. Run the script, delete the temporary " +
+    `script afterward, check totals with ${tools.getMemoryStats}, ` +
+    "and report imported, updated, skipped, and failed files per " +
+    "source."
+  );
+}
+
 export const KNOWLEDGE_NAVIGATION_NOTICE =
   "Use the injected knowledge_root and relative_path to locate managed " +
   "OKF minutes. Use Pi's native read, write, edit, or bash tools to " +

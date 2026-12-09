@@ -2,6 +2,36 @@
 
 ## [Unreleased]
 
+## [3.3.0]
+
+### History retrieval
+
+- Adds optional local calendar-date parameters (`from_date` and `to_date`) to
+  `recall_memory` and `review_retrieved_results`, accepting `YYYY-MM-DD`,
+  `today`, `yesterday`, `-Nd`, and `-Nw` at day granularity for explicit
+  time-window requests.
+- Allows omitting `entities` when `from_date` or `to_date` is supplied;
+  date-only queries scan turns in the window by recency and skip project
+  directory discovery.
+- Displays the resolved local date window and per-turn local timestamps in
+  recalled transcripts and Jev-filtered review results.
+- Renames `fetch_session` turn-offset parameters from `before` and `after` to
+  `turns_before` and `turns_after` (and internal `RecallOptions` timestamp
+  bounds from `after` and `before` to `fromTs` and `toTs`).
+- Adds the **Index Claude Code & Codex sessions** action under
+  `/pi-session-memory`, which prompts Pi to inspect local `~/.claude` and
+  `~/.codex` JSONL files and import them into SQLite with a disposable one-off
+  script.
+- Preserves `'claude'` and `'codex'` session sources during SQLite startup
+  migration and includes them in recall and history statistics while keeping
+  Discussion limited to native `'pi'` sessions.
+
+### Workspace usage pricing
+
+- Adds official Global Standard estimates for Gemini 4 Neon, Hydrogen,
+  Carbon, and Argon, plus GPT-6.1 Terra. Gemini requests above 200K input
+  tokens remain unpriced until official long-context rates are confirmed.
+
 ## [3.2.1]
 
 ### Historical Discussion and recall

@@ -1,6 +1,6 @@
 {
   "name": "pi-session-memory",
-  "version": "3.2.1",
+  "version": "3.3.0",
   "description": "Find Pi conversation history with SQLite-backed search instead of relying on lossy summaries. Use multi-agent discussion for deeper analysis and save reusable, evidence-based knowledge.",
   "keywords": [
     "pi-package",
