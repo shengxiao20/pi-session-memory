@@ -23,6 +23,7 @@ import {
   showWorkspaceUsage,
   WORKSPACE_USAGE_LABEL,
 } from "../presentation/workspace-usage.ts";
+import { FEEDBACK_LABEL, submitFeedback } from "../presentation/feedback.ts";
 import { editMemoryConfiguration } from "../setup/config-editor.ts";
 import { SETUP_REQUEST } from "../setup/setup.ts";
 
@@ -37,6 +38,7 @@ const SESSION_MEMORY_ACTIONS = {
   clean: "Clean indexed tool turns",
   backfill: "Import history",
   indexExternalSessions: "Index Claude Code & Codex sessions",
+  feedback: FEEDBACK_LABEL,
 } as const;
 
 /** Register the user menu separately from Agent tool execution. */
@@ -99,6 +101,12 @@ async function _openSessionMemoryMenu(
   }
   if (selection === SESSION_MEMORY_ACTIONS.indexExternalSessions) {
     pi.sendUserMessage(indexExternalSessionsRequest(getMemoryDbPath()));
+    return;
+  }
+  if (selection === SESSION_MEMORY_ACTIONS.feedback) {
+    await submitFeedback(ctx, (command, args, options) =>
+      pi.exec(command, args, options),
+    );
     return;
   }
   if (selection !== SESSION_MEMORY_ACTIONS.clean)

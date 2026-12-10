@@ -250,5 +250,5 @@ export function formatCompactedImage(mimeType: string): string {
 export const COMMAND_DESCRIPTION =
   "Open ontology search and preview, configuration editing or setup, " +
   "database sessions, workspace usage, approved session deletion, " +
-  "history import or indexed-tool-turn cleanup. Transcript review " +
-  "uses Agent tools.";
+  "history import, indexed-tool-turn cleanup or GitHub feedback. " +
+  "Transcript review uses Agent tools.";

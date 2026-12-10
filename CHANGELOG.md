@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [3.3.1]
+
+### In-Pi feedback
+
+- Adds the **Send feedback** action under `/pi-session-memory` to submit a
+  public GitHub issue on `shengxiao20/pi-session-memory` via the local `gh`
+  CLI without leaving Pi, or direct users to `18621994368@163.com`.
+- Verifies `gh auth status --hostname github.com` before prompting for input
+  and surfaces actionable setup instructions when `gh` is unavailable or
+  unauthenticated.
+- Collects category, title, and multi-line details in Pi TUI, appends only
+  non-sensitive runtime metadata (plugin version, Node version, and platform),
+  and requires explicit confirmation of the full preview before creating the
+  issue.
+
 ## [3.3.0]
 
 ### History retrieval
