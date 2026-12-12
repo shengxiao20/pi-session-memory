@@ -14,6 +14,7 @@ import { MemoryOutput } from "../presentation/memory-output.ts";
 import { withConfigContext } from "../settings/tool-config-context.ts";
 import { registerRecallTools } from "../recall/recall-tools.ts";
 import { JevRuntime } from "../relevance/jev-runtime.ts";
+import { registerRsiTools } from "../rsi/rsi-tools.ts";
 import { registerSetupTools } from "../setup/setup-tools.ts";
 import { registerMemoryCommand } from "./command.ts";
 import { registerMemoryLifecycle } from "./lifecycle.ts";
@@ -63,4 +64,5 @@ export function registerMemoryExtension(
     consultationPresentation,
   );
   registerHistoryTools(registerTool);
+  registerRsiTools((tool) => pi.registerTool(tool));
 }

@@ -221,6 +221,23 @@ export const TOOL_PROMPTS = {
       "and the backup path. Source JSONL, saved OKF, session metadata " +
       "and current model context remain unchanged.",
   },
+  [tools.rsiScanSessions]: {
+    description:
+      "Preflight-scan raw Pi JSONL sessions for Pi RSI review without " +
+      "calling an LLM or mutating files. Filters by project, time window " +
+      "and objective user-abort events (aborted turns or cancelled bash).",
+    promptSnippet:
+      "Preflight-scan Pi JSONL sessions for user-abort review targets.",
+  },
+  [tools.rsiReviewSessions]: {
+    description:
+      "Review one or more Pi JSONL sessions from a problem, approach, " +
+      "and effectiveness perspective in an isolated read-only context. " +
+      "Audits current AGENTS.md, skills, prompts and extensions, then " +
+      "returns structured reviews and harness suggestions directly.",
+    promptSnippet:
+      "Review Pi sessions for problem, approach, outcome and RSI ideas.",
+  },
 } satisfies Record<
   string,
   { description: string; promptSnippet?: string; promptGuidelines?: string[] }

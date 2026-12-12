@@ -1,5 +1,10 @@
 # pi-session-memory
 
+[![npm version](https://img.shields.io/npm/v/pi-session-memory?color=cb3837&logo=npm)](https://www.npmjs.com/package/pi-session-memory)
+[![npm downloads](https://img.shields.io/npm/dm/pi-session-memory?color=cb3837&logo=npm)](https://www.npmjs.com/package/pi-session-memory)
+[![Pi package](https://img.shields.io/badge/Pi-package-6B5BFF)](https://pi.dev/packages)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 Recover compacted session details, search Pi history with SQLite, compare historical perspectives, save cited knowledge, and build ontologies from supplied context.
 
 [Project website](https://shengxiao20.github.io/pi-session-memory/) · [npm](https://www.npmjs.com/package/pi-session-memory) · [CHANGELOG.md](CHANGELOG.md)
@@ -15,6 +20,7 @@ The [download-history workflow](.github/workflows/download-history.yml) updates 
 - **Compare historical perspectives.** Discussion automatically consults eligible historical Pi agents, then lets you ask private follow-up questions.
 - **Keep reusable knowledge.** Ask the main Pi agent to write cited Open Knowledge Format (OKF) Markdown with native file tools. Validate the files and reuse them later.
 - **Build ontologies.** Ask Pi to edit Turtle files from supplied context. Run syntax and optional SHACL validation, fix reported errors, and preview saved graphs.
+- **Evaluate aborted trajectories.** Run **Trajectory evaluation「RSI :D」** from `/pi-session-memory` to inspect native Pi `.jsonl` sessions with at least 3 user aborts in an isolated evaluator and surface feedback directly in chat.
 
 Pi's native context compaction stays in place. Readback adds selected stored messages to model context when a remembered detail is missing.
 
@@ -165,8 +171,18 @@ Set it during setup or through **Edit configuration**:
 | `discussion` | Start private workers for all eligible historical sessions and return their answers. If none qualify, use normal transcript results for that call. |
 
 **Edit configuration** saves each valid field immediately.
-The command menu also provides database session management, usage statistics, indexed-tool-turn cleanup, and **Index Claude Code & Codex sessions** (which prompts Pi to inspect local `~/.claude` and `~/.codex` JSONL files and import them into SQLite with a disposable script; Discussion still runs only on native Pi sessions).
+The command menu also provides **Trajectory evaluation「RSI :D」**, database session management, usage statistics, indexed-tool-turn cleanup, **Index Claude Code & Codex sessions** (which prompts Pi to inspect local `~/.claude` and `~/.codex` JSONL files and import them into SQLite with a disposable script; Discussion still runs only on native Pi sessions), and **Send feedback**.
 See the [setup reference](prompts/setup.md) for configuration details.
+
+## Evaluate aborted trajectories
+
+Open `/pi-session-memory` and select **Trajectory evaluation「RSI :D」** to review sessions where the user aborted repeatedly:
+
+- **Zero-SQLite direct scan.** Reads native Pi `.jsonl` files under `~/.pi/agent/sessions` directly, filters for sessions with at least 3 user aborts (`stopReason: "aborted"` or cancelled `bashExecution`), and sorts them by abort count descending.
+- **Isolated full-trace judge.** Selecting a session sends its lossless trajectory (with common secrets redacted and prior OKF/RSI messages stripped) plus active `AGENTS.md`, skills, prompts, and extensions to a tool-free isolated Pi session.
+- **In-chat output, zero file artifacts.** Posts the evaluation directly into the active TUI transcript (`pi-session-memory/rsi-evaluation`) so the main Pi agent sees it on your next prompt without writing files to disk.
+
+The Agent tools `rsi_scan_sessions` and `rsi_review_sessions` expose the same read-only preflight scan and isolated evaluation workflow.
 
 ## Build ontologies
 
@@ -208,6 +224,7 @@ Decompaction reads the active session branch directly; SQLite retrieval uses the
 Retrieved evidence enters model context. Optional relevance filtering uses your configured model service.
 Discussion uses your Pi model and in-memory session copies.
 Consultation leaves the original historical transcript files unchanged.
+Trajectory evaluation reads native `.jsonl` transcripts directly without writing to SQLite or disk, and sends the redacted trace plus harness inventory to your configured Pi model; its output enters active session context so the main agent can act on it.
 The OKF catalogue metadata is also sent to the main model and consumes context tokens.
 History and consultation tool results stay in request-local memory; native file tool inputs and results follow Pi's normal session persistence.
 Writing retrieved evidence with native tools can therefore put those bytes in session JSONL.

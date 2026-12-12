@@ -1,6 +1,22 @@
 # Changelog
 
-## [Unreleased]
+## [3.4.0]
+
+### Trajectory evaluation (RSI)
+
+- Adds **Trajectory evaluation「RSI :D」** under `/pi-session-memory`,
+  scanning native Pi `.jsonl` files directly for sessions with at least
+  three user abort events (`stopReason: "aborted"` or cancelled
+  `bashExecution`), sorted by abort count descending.
+- Evaluates the selected session's full trajectory and current harness
+  inventory (`AGENTS.md`, skills, prompts, and extensions) in an isolated
+  read-only Pi session with no SQLite writes or generated file artifacts.
+- Posts the candid Markdown evaluation directly to the active TUI chat
+  (`pi-session-memory/rsi-evaluation`, `display: true`) so both the user and
+  the main Pi agent can see and act on it immediately, while filtering prior
+  RSI evaluations out of future trace extractions.
+- Registers `rsi_scan_sessions` and `rsi_review_sessions` for programmatic
+  preflight scanning and isolated trajectory evaluation.
 
 ## [3.3.1]
 

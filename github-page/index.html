@@ -47,7 +47,7 @@
               </button>
             </div>
             <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
-            <p class="release-note">Version 3.3.0 · Date-window recall &amp; external session indexing.</p>
+            <p class="release-note">Version 3.4.0 · Trajectory evaluation「RSI :D」for aborted sessions.</p>
           </div>
           <aside class="hero-visual" aria-labelledby="scenario-preview-title">
             <div class="ledger-heading"><span class="ledger-indicator" aria-hidden="true"></span><h2 class="diagram-label" id="scenario-preview-title">Which history do you need?</h2></div>
@@ -254,7 +254,7 @@
         </aside>
         <aside class="boundaries" aria-labelledby="boundaries-title">
           <h2 id="boundaries-title">Local storage. Explicit model choices.</h2>
-          <p>Current-branch readback and SQLite retrieval run locally. Retrieved evidence enters model context. Optional relevance filtering sends transcript fragments to your configured service. Discussion uses your Pi model and in-memory session copies, preserving source transcripts. Catalogue metadata is sent to the main model. Native file operations follow Pi's normal session persistence; authored evidence can also appear in JSONL.</p>
+          <p>Current-branch readback and SQLite retrieval run locally. Trajectory evaluation scans native <code>.jsonl</code> sessions with at least 3 aborts without writing files or SQLite rows, sending the redacted trace and harness inventory to an isolated Pi evaluator and posting the feedback into active chat context. Retrieved evidence enters model context. Optional relevance filtering sends transcript fragments to your configured service. Discussion uses your Pi model and in-memory session copies, preserving source transcripts. Catalogue metadata is sent to the main model. Native file operations follow Pi's normal session persistence; authored evidence can also appear in JSONL.</p>
           <a class="text-link" href="https://github.com/shengxiao20/pi-session-memory#data-and-model-use">Review model use <span aria-hidden="true">↗</span></a>
         </aside>
         <section class="getting-started section-grid" id="get-started" aria-labelledby="get-started-title">
@@ -270,6 +270,7 @@
             <li><h3>Edit your configuration</h3><p>Open <code>/pi-session-memory</code> and select <q>Edit configuration</q>. Aligned rows show variable names with required/optional and <code>now: value</code> labels. Saved fields show current values; unset fields show defaults. Select a field to see its input rules. Enter saves immediately; Esc goes back.</p></li>
             <li><h3>Import your existing history</h3><p>Approve the separate import after setup, or select <q>Import history</q> from the command menu. Full import can restore sessions manually deleted from SQLite. You can also select <q>Index Claude Code &amp; Codex sessions</q> to have Pi inspect local <code>~/.claude</code> and <code>~/.codex</code> JSONL files and import them with a disposable script.</p></li>
             <li><h3>Choose the retrieval scope</h3><p>For a remembered current-session detail, ask: <q>Read our retry-limit discussion from before compaction in this session.</q> For cross-session history, ask: <q>Review our earlier OAuth renewal sessions and summarize the decisions.</q></p></li>
+            <li><h3>Evaluate aborted trajectories</h3><p>Open <code>/pi-session-memory</code> and select <q>Trajectory evaluation「RSI :D」</q> to rank sessions with at least 3 user aborts, inspect a selected trace in an isolated evaluator, and send the feedback straight to the main Pi agent without creating files.</p></li>
           </ol>
         </section>
       </main>

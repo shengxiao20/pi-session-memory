@@ -107,4 +107,15 @@ export const PARAMETER_HELP = {
       "or directory scope, supply the target path; use an empty string " +
       "for the root directory. Omit for catalogue scope.",
   },
+  rsi: {
+    scope:
+      "Scan scope: current_project (default), single_session, workspace, " +
+      "or cross_project.",
+    window: "Time window: today, 7d (default), 14d, 30d, or all.",
+    cwd: "Workspace directory filter for workspace or current_project scope.",
+    sessionId: "Specific Pi session_id for single_session scope.",
+    includeClean: "Include sessions without user abort events (default false).",
+    sessionIds:
+      "One or more Pi session_id values from rsi_scan_sessions to review.",
+  },
 };

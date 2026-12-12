@@ -24,12 +24,17 @@ import {
   WORKSPACE_USAGE_LABEL,
 } from "../presentation/workspace-usage.ts";
 import { FEEDBACK_LABEL, submitFeedback } from "../presentation/feedback.ts";
+import {
+  openRsiSuggestionMenu,
+  RSI_MENU_LABEL,
+} from "../presentation/rsi-suggestion.ts";
 import { editMemoryConfiguration } from "../setup/config-editor.ts";
 import { SETUP_REQUEST } from "../setup/setup.ts";
 
 const SESSION_MEMORY_ACTIONS = {
   setup: "Agentic setup",
   edit: "Edit configuration",
+  rsiSuggestion: RSI_MENU_LABEL,
   database: "Database session management",
   workspaceUsage: WORKSPACE_USAGE_LABEL,
   searchOntology: "Search ontology",
@@ -73,6 +78,10 @@ async function _openSessionMemoryMenu(
   }
   if (selection === SESSION_MEMORY_ACTIONS.setup) {
     pi.sendUserMessage(SETUP_REQUEST);
+    return;
+  }
+  if (selection === SESSION_MEMORY_ACTIONS.rsiSuggestion) {
+    await openRsiSuggestionMenu(pi, ctx);
     return;
   }
   if (selection === SESSION_MEMORY_ACTIONS.database) {

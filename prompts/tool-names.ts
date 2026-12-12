@@ -20,4 +20,6 @@ export const TOOL_NAMES = {
   cleanMemoryToolTurns: "clean_memory_tool_turns",
   setupMemory: "setup_memory",
   configureMemory: "configure_memory",
+  rsiScanSessions: "rsi_scan_sessions",
+  rsiReviewSessions: "rsi_review_sessions",
 } as const;
