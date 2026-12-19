@@ -15,25 +15,43 @@ export const OKF_MEMORY_NOTICE =
   "This catalogue grants no permission to save knowledge or recall " +
   "conversation history.";
 
+export const TASK_FIRST_ROUTING_NOTICE =
+  "For requests about past work, tasks or discussions, inspect relevant " +
+  "current-branch tasks first. When cross-session scope is requested or " +
+  "unclear, search saved tasks with task_search before searching history; " +
+  "read promising results with task_search_get. Respect requests limited " +
+  "to the current session. For an exact task source ID, read it directly. " +
+  "Do not treat a task created for the current request as historical " +
+  "evidence: compare its source and creation details, since task IDs can " +
+  "be reused across branches. All search keywords must match; try useful " +
+  "language variants separately when appropriate. If no meaningful search " +
+  "keyword exists, or task search fails or is unavailable, report the " +
+  "limitation and use the authorized history route when needed. Do not " +
+  "force task searches for ordinary requests without past-work intent. " +
+  "Task snapshots can be incomplete or stale and do not prove what was " +
+  "discussed. Answer task status or checkpoint questions from a sufficient " +
+  "snapshot; use conversation history when no relevant task is found, " +
+  "details are missing, or original discussion or verification is needed.";
+
 export const HISTORY_ROUTING_NOTICE =
-  "Choose the retrieval route by session scope and current recollection. " +
-  "For something you remember from the active session or its summary, " +
-  "use decompaction to recover missing details: " +
-  `${tools.searchCompactedHistory} -> ${tools.readCompactedHistory}. ` +
-  "For unfamiliar historical information, no current-session " +
-  "recollection, or a cross-session request, use SQLite history search: " +
+  "When recorded conversation is needed after task lookup, choose the " +
+  "retrieval route by session scope and current recollection. For something " +
+  "you remember from the active session or its summary, use decompaction " +
+  `to recover missing details: ${tools.searchCompactedHistory} -> ` +
+  `${tools.readCompactedHistory}. For unfamiliar historical information ` +
+  "or a cross-session evidence gap, use SQLite history search: " +
   `${tools.recallMemory} retrieves new evidence. Expand indexed hits ` +
   `with ${tools.fetchSession}. A remembered discussion from another ` +
-  "session still belongs to the SQLite route. Decompaction reads stored " +
-  "messages on the current branch; SQLite searches indexed conversation " +
-  "turns across sessions. Current-session detail recovery uses ordinary " +
-  "tool results without starting the historical review and minutes " +
-  "workflow. After each completed SQLite history research task, present " +
-  "the findings. The extension automatically saves draft OKF minutes " +
-  "after the final assistant response and adds the saved path or error. " +
-  "Do not ask for save approval or write a duplicate. " +
-  "Both routes retrieve recorded conversations rather than general " +
-  "external knowledge.";
+  "session still belongs to the SQLite route when its record is needed. " +
+  "Decompaction reads stored messages on the current branch; SQLite " +
+  "searches indexed conversation turns across sessions. Current-session " +
+  "detail recovery uses ordinary tool results without starting the " +
+  "historical review and minutes workflow. After each completed SQLite " +
+  "history research task, present the findings. The extension " +
+  "automatically saves draft OKF minutes after the final assistant " +
+  "response and adds the saved path or error. Do not ask for save approval " +
+  "or write a duplicate. Both routes retrieve recorded conversations " +
+  "rather than general external knowledge.";
 
 export const COMPACTED_HISTORY_NOTICE =
   "Use decompaction for remembered current-session details omitted " +

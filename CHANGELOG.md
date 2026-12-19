@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.5.0]
+
+### Added
+
+- Added branch-local task management with progress, dependencies, independent focus, and recovery from native Pi session snapshots.
+- Added read-only cross-session task search and the `/task-search` browser, including a cancellable scanning indicator.
+- Added task-first guidance for past work, with conversation history available when snapshots lack details or original evidence is needed.
+
+### Changed
+
+- Migrated legacy task snapshots with provenance and review markers for ambiguous statuses.
+
 ## [3.4.0]
 
 ### Trajectory evaluation (RSI)

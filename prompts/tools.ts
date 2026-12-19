@@ -2,6 +2,7 @@ import {
   SETUP_NOTICE,
   OKF_OUTPUT_NOTICE,
   COMPACTED_HISTORY_NOTICE,
+  TASK_FIRST_ROUTING_NOTICE,
   HISTORY_ROUTING_NOTICE,
   HISTORICAL_COMPACTED_HISTORY_NOTICE,
 } from "./guidance.ts";
@@ -48,14 +49,19 @@ export const TOOL_PROMPTS = {
       "active session or its summary and need details omitted by " +
       "compaction. Searches stored text and tool arguments only on the " +
       "current compacted branch through SessionManager, with current " +
-      "context edits applied. For unfamiliar historical information or " +
-      `cross-session discovery, use ${tools.recallMemory}. Matching is ` +
+      "context edits applied. When task lookup is insufficient and " +
+      "cross-session records are needed, use " +
+      `${tools.recallMemory}. Matching is ` +
       "literal and case-insensitive. " +
       "An empty query lists readable entries. Returns bounded excerpts, " +
       "session and compaction IDs, entry IDs and match-page continuation.",
     promptSnippet:
       "Find remembered current-session details omitted by compaction.",
-    promptGuidelines: [HISTORY_ROUTING_NOTICE, COMPACTED_HISTORY_NOTICE],
+    promptGuidelines: [
+      TASK_FIRST_ROUTING_NOTICE,
+      HISTORY_ROUTING_NOTICE,
+      COMPACTED_HISTORY_NOTICE,
+    ],
   },
   [tools.readCompactedHistory]: {
     description:
@@ -71,7 +77,11 @@ export const TOOL_PROMPTS = {
     promptSnippet:
       "Read stored messages and tool payloads for a remembered " +
       "current-session detail.",
-    promptGuidelines: [HISTORY_ROUTING_NOTICE, COMPACTED_HISTORY_NOTICE],
+    promptGuidelines: [
+      TASK_FIRST_ROUTING_NOTICE,
+      HISTORY_ROUTING_NOTICE,
+      COMPACTED_HISTORY_NOTICE,
+    ],
   },
   [tools.followUpSession]: {
     description:
@@ -145,10 +155,10 @@ export const TOOL_PROMPTS = {
   },
   [tools.recallMemory]: {
     description:
-      "SQLite history search: use for unfamiliar historical information, " +
-      "when you have no current-session recollection, or for any " +
-      "cross-session request. For something you remember from the " +
-      "active session but need to inspect in detail, use " +
+      "SQLite history search: after relevant task lookup, use when task " +
+      "snapshots are insufficient, no relevant task is found, or recorded " +
+      "cross-session evidence is needed. For a remembered detail from the " +
+      "active session that needs its record, use " +
       `${tools.searchCompactedHistory} and ${tools.readCompactedHistory}. ` +
       "Searches indexed conversation turns rather than complete message " +
       "entries or tool payloads. One call searches global turns, " +
@@ -177,7 +187,11 @@ export const TOOL_PROMPTS = {
     promptSnippet:
       "Discover unfamiliar or cross-session conversation history " +
       "through SQLite.",
-    promptGuidelines: [HISTORY_ROUTING_NOTICE, OKF_OUTPUT_NOTICE],
+    promptGuidelines: [
+      TASK_FIRST_ROUTING_NOTICE,
+      HISTORY_ROUTING_NOTICE,
+      OKF_OUTPUT_NOTICE,
+    ],
   },
   [tools.reviewRetrievedResults]: {
     description:
@@ -199,7 +213,11 @@ export const TOOL_PROMPTS = {
       "and use the smallest useful turns_before/turns_after window. " +
       "Both zero reads the target.",
     promptSnippet: "Expand SQLite search hits with indexed turn context.",
-    promptGuidelines: [HISTORY_ROUTING_NOTICE, OKF_OUTPUT_NOTICE],
+    promptGuidelines: [
+      TASK_FIRST_ROUTING_NOTICE,
+      HISTORY_ROUTING_NOTICE,
+      OKF_OUTPUT_NOTICE,
+    ],
   },
   [tools.getMemoryStats]: {
     description: "Report locally indexed Pi transcript storage totals.",
