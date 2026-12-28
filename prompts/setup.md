@@ -123,7 +123,20 @@ Ask: **Enable Jev relevance filtering?** If enabled, ask these separately:
 Before confirming a remote service, explain that candidate transcript fragments
 will be sent to it.
 
-### 5. Knowledge and ontology locations
+### 5. Optional async background subagents
+
+`subagentEnable` controls whether the plugin registers asynchronous background
+subagent tools (`subagent_spawn`, `subagent_status`, `subagent_cancel`,
+`subagent_cleanup`). When disabled (the default `false`), those tools are not
+registered at startup, keeping the main prompt compact. Subagents inherit the
+main Pi model, thinking level, and tools, support isolated git worktrees for
+code edits, and notify the main agent automatically via `followUp` callbacks.
+`PI_SESSION_MEMORY_SUBAGENT_ENABLE` overrides this setting. Restart Pi after
+enabling it to register the tools.
+
+Ask: **Enable asynchronous background subagents?**
+
+### 6. Knowledge and ontology locations
 
 `knowledgePath` is an optional absolute OKF root. The default is
 `~/.pi/agent/pi-session-memory/knowledge/`. It is independent of consultation.
@@ -149,7 +162,7 @@ For configurations with retired `enableDiscussion`, `obsidianExportEnabled`,
 replacement. Confirm `recallMode` and the complete knowledge root explicitly.
 Approved saving removes retired fields and leaves stored files in place.
 
-### 6. Environment-only options
+### 7. Environment-only options
 
 Explain these inputs separately from JSON settings:
 
@@ -158,6 +171,8 @@ Explain these inputs separately from JSON settings:
 - `PI_SESSION_MEMORY_DISCUSSION_TURN_THRESHOLD` overrides the saved threshold.
   Use canonical decimal notation for a non-negative safe integer, without
   whitespace or leading zeros except `0`. Set it before starting Pi.
+- `PI_SESSION_MEMORY_SUBAGENT_ENABLE` overrides `subagentEnable`. Use `true` or
+  `false`. Set it before starting Pi to control tool registration.
 - `OLLAMA_HOST` is overridden for a managed child process by the configured API
   root. Unmanaged connections use `baseURL`.
 - The variable named by `apiKeyEnv` supplies runtime credentials.
@@ -165,7 +180,7 @@ Explain these inputs separately from JSON settings:
 Ask: **Keep your environment settings unchanged?** Requested shell changes are
 separate from this JSON setup.
 
-### 7. Review and save
+### 8. Review and save
 
 Show changed and retained settings, the JSON diff and the configuration path:
 `~/.pi/agent/pi-session-memory/config.json`.
@@ -199,6 +214,7 @@ These are proposed settings, subject to the user's answers and save approval:
   "recallLimit": 20,
   "recallMode": "choice",
   "jevEnable": false,
+  "subagentEnable": false,
   "model": "nimble",
   "jevConnection": {
     "baseURL": "http://127.0.0.1:11434",

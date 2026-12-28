@@ -11,6 +11,7 @@ import {
   TaskStore,
   updateTask,
 } from "../../src/tasks/task-state.ts";
+import { buildTaskContextContent } from "../../src/tasks/task-lifecycle.ts";
 import { createTaskTools } from "../../src/tasks/task-tools.ts";
 import { TASK_SNAPSHOT_KIND } from "../../src/tasks/task-types.ts";
 
@@ -204,4 +205,101 @@ const result = await tools
   .get("task_get")!
   .execute("4", { task_id: "T-1" }, signal, undefined, ctx);
 assert.match((result.content[0] as { text: string }).text, /Found cause/);
+
+// subagentId defaults to null, supports explicit set/clear, backward-compatible migration, and board display.
+{
+  const created = createTask(
+    createEmptyTaskBoard(),
+    { title: "Async job", description: "Delegate to subagent" },
+    now,
+  );
+  assert.equal(created.task.subagentId, null);
+
+  const assigned = updateTask(
+    created.state,
+    { taskId: "T-1", subagentId: "sub-2" },
+    now,
+  );
+  assert.equal(assigned.task.subagentId, "sub-2");
+  assert.match(formatTaskResumeSnapshot(assigned.task), /Subagent: sub-2/);
+  const boardText = buildTaskContextContent(assigned.state) ?? "";
+  assert.match(boardText, /\[subagent: sub-2\]/);
+
+  const cleared = updateTask(
+    assigned.state,
+    { taskId: "T-1", subagentId: null },
+    now,
+  );
+  assert.equal(cleared.task.subagentId, null);
+  assert.doesNotMatch(
+    buildTaskContextContent(cleared.state) ?? "",
+    /\[subagent:/,
+  );
+
+  // Empty/whitespace string also normalizes to null.
+  const blankCleared = updateTask(
+    assigned.state,
+    { taskId: "T-1", subagentId: "   " },
+    now,
+  );
+  assert.equal(blankCleared.task.subagentId, null);
+
+  // Existing snapshots without subagentId deserialize cleanly with subagentId: null.
+  const legacyNoSubagent = structuredClone(
+    created.state,
+  ) as unknown as Record<string, unknown>;
+  delete (legacyNoSubagent.tasks as Array<Record<string, unknown>>)[0]!
+    .subagentId;
+  const migrated = reconstructTaskBoard([
+    {
+      type: "custom",
+      customType: TASK_SNAPSHOT_KIND,
+      data: legacyNoSubagent,
+    },
+  ]);
+  assert.equal(migrated.tasks[0]?.subagentId, null);
+
+  // task_update and task_list expose subagent_id / subagentId.
+  const subStore = new TaskStore();
+  const subTools = new Map(createTaskTools(subStore).map((t) => [t.name, t]));
+  await subTools
+    .get("task_create")!
+    .execute(
+      "sub-c1",
+      { title: "Worker task", description: "Run in background" },
+      signal,
+      undefined,
+      ctx,
+    );
+  const updRes = await subTools
+    .get("task_update")!
+    .execute(
+      "sub-u1",
+      { task_id: "T-1", subagent_id: "sub-7" },
+      signal,
+      undefined,
+      ctx,
+    );
+  const updJson = JSON.parse((updRes.content[0] as { text: string }).text);
+  assert.equal(updJson.updated.subagentId, "sub-7");
+
+  const listRes = await subTools
+    .get("task_list")!
+    .execute("sub-l1", {}, signal, undefined, ctx);
+  const listJson = JSON.parse((listRes.content[0] as { text: string }).text);
+  assert.equal(listJson.tasks[0].subagentId, "sub-7");
+
+  const clrRes = await subTools
+    .get("task_update")!
+    .execute(
+      "sub-u2",
+      { task_id: "T-1", subagent_id: null },
+      signal,
+      undefined,
+      ctx,
+    );
+  const clrJson = JSON.parse((clrRes.content[0] as { text: string }).text);
+  assert.equal(clrJson.updated.subagentId, null);
+}
+
 console.log("tasks tests passed");

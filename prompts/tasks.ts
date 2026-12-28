@@ -107,6 +107,9 @@ export const TASK_PARAMETER_HELP = {
   focus:
     "Select or deselect this task as current focus, independently of status.",
   progress: "Concise checkpoint of progress and the exact next step.",
+  subagentId:
+    "Active background subagent job ID handling this task (e.g. sub-1), " +
+    "or null when unassigned.",
   constraints: "Explicit user constraints or requirements.",
   references: "Relevant file paths, URLs or other output references.",
   facts: "Verified facts with provenance (key, value, source).",

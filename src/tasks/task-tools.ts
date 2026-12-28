@@ -218,6 +218,7 @@ export function createTaskTools(store: TaskStore): ToolDefinition[] {
             id: task.id,
             title: task.title,
             status: task.status,
+            subagentId: task.subagentId,
             blockedBy: task.blockedBy,
             progress: task.progress,
             needsReview: task.legacyStatus?.needsReview ?? false,
@@ -265,6 +266,11 @@ export function createTaskTools(store: TaskStore): ToolDefinition[] {
         status: Type.Optional(Status),
         focus: Type.Optional(Type.Boolean({ description: help.focus })),
         progress: Type.Optional(Type.String({ description: help.progress })),
+        subagent_id: Type.Optional(
+          Type.Union([Type.String(), Type.Null()], {
+            description: help.subagentId,
+          }),
+        ),
         add_constraints: Type.Optional(stringList(help.constraints)),
         add_references: Type.Optional(stringList(help.references)),
         add_facts: Type.Optional(
@@ -281,6 +287,7 @@ export function createTaskTools(store: TaskStore): ToolDefinition[] {
           status: params.status,
           focus: params.focus,
           progress: params.progress,
+          subagentId: params.subagent_id,
           addConstraints: params.add_constraints,
           addReferences: params.add_references,
           addFacts: params.add_facts,

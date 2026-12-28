@@ -16,6 +16,7 @@ import { registerRecallTools } from "../recall/recall-tools.ts";
 import { JevRuntime } from "../relevance/jev-runtime.ts";
 import { registerRsiTools } from "../rsi/rsi-tools.ts";
 import { registerSetupTools } from "../setup/setup-tools.ts";
+import { registerSubagentFeature } from "../subagents/index.ts";
 import { registerTaskFeature } from "../tasks/index.ts";
 import { registerMemoryCommand } from "./command.ts";
 import { registerMemoryLifecycle } from "./lifecycle.ts";
@@ -66,5 +67,6 @@ export function registerMemoryExtension(
   );
   registerHistoryTools(registerTool);
   registerRsiTools((tool) => pi.registerTool(tool));
-  registerTaskFeature(pi);
+  const taskStore = registerTaskFeature(pi);
+  registerSubagentFeature(pi, { taskStore });
 }

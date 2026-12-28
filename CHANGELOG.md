@@ -1,5 +1,21 @@
 # Changelog
 
+## [4.0.0]
+
+> ⭐ Enjoying **pi-session-memory**? Please consider giving us a Star on GitHub — it really helps more Pi users discover the project: https://github.com/shengxiao20/pi-session-memory
+
+### Added
+
+- Added asynchronous, isomorphic background subagents (`subagent_spawn`, `subagent_status`, `subagent_cancel`, and `subagent_cleanup`) that inherit the main Pi agent's model, thinking level, tools, and configuration.
+- Added isolated Git worktree execution (`worktree: true`) for code-modifying subagents with temporary `pi-subagent/<job-id>` branches, diff/commit summaries, and explicit post-review cleanup.
+- Added event-driven completion callbacks (`deliverAs: "followUp"`, `triggerTurn: true`), `PI_SUBAGENT_DEPTH` recursion guards, session-switch callback isolation, and automatic subprocess cleanup on `session_shutdown`.
+- Added the `subagentEnable` configuration toggle (default `false`) with `PI_SESSION_MEMORY_SUBAGENT_ENABLE` environment override, startup tool-registration gating, runtime `subagent_spawn` guard, and full integration in `/pi-session-memory → Edit configuration`, `configure_memory`, and `prompts/setup.md`.
+- Added `subagentId: string | null` to the local `Task` schema with automatic binding on `subagent_spawn`, automatic clearing on completion/failure/cancellation, stale-ID cleanup on `session_start`, `[subagent: sub-N]` board badges, and optional `subagent_id` support in `task_update`.
+
+### Changed
+
+- Updated `subagent_spawn` guidelines to clarify when to prefer `codemode` (deterministic batching and filtering) versus `subagent_spawn` (independent reasoning, multi-turn debugging, context isolation, and parallel code edits).
+
 ## [3.5.0]
 
 ### Added

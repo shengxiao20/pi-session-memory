@@ -29,6 +29,7 @@ export interface Task {
   facts: GroundedFact[];
   references: string[];
   blockedBy: string[];
+  subagentId: string | null;
   createdAt: string;
   updatedAt: string;
   legacyStatus?: LegacyStatus;
@@ -58,6 +59,7 @@ export interface CreateTaskInput {
   references?: string[];
   facts?: GroundedFactInput[];
   blockedBy?: string[];
+  subagentId?: string | null;
 }
 
 export interface UpdateTaskInput {
@@ -67,6 +69,7 @@ export interface UpdateTaskInput {
   status?: TaskStatus;
   focus?: boolean;
   progress?: string;
+  subagentId?: string | null;
   addConstraints?: string[];
   addReferences?: string[];
   addFacts?: GroundedFactInput[];

@@ -39,6 +39,8 @@ export interface SessionMemoryConfig {
   recallLimit: number;
   /** Optional System One relevance filtering; omitted legacy configuration means false. */
   jevEnable: boolean;
+  /** Optional asynchronous isomorphic subagent tools; omitted configuration means false. */
+  subagentEnable: boolean;
   /** Decision model name; omitted local configuration means nimble. */
   model: JevModel;
   /** Missing connection configuration retains the original managed local Ollama behavior. */
@@ -62,8 +64,8 @@ export function getSessionMemoryConfig(): SessionMemoryConfig {
 
 /** Validate proposed setup settings with the same rules used by every runtime reader. */
 export function validateMemoryConfig(value: unknown, path = getMemoryConfigPath()): SessionMemoryConfig {
-  if (!_isConfig(value)) throw new Error(`Invalid pi-session-memory configuration at ${path}: recallMode must be discussion, normal or choice (default choice); enableDiscussion is no longer supported: remove it through Edit configuration or approved setup; discussion mode requires consultation with positive integer timeoutMs and optional non-negative safe integer turnThreshold; knowledgePath and ontologyPath must be non-empty absolute paths when provided; obsidianExportEnabled, obsidianVaultPath and consultation.knowledgePath are no longer supported: replace them with knowledgePath through Edit configuration or approved setup; enableEnv is no longer supported; recallLimit must be a positive integer; jevEnable must be a boolean when provided; model must be a non-empty string when provided; jevConnection requires an HTTP(S) baseURL without credentials, query, hash or a full systemone endpoint, and boolean manageOllama; apiKeyEnv must be an environment variable name and contextWindow a positive integer when provided; unmanaged connections require explicit model, apiKeyEnv and contextWindow; managed Ollama requires a local HTTP root URL.`);
-  return { recallMode: value.recallMode ?? DEFAULT_RECALL_MODE, ...(value.consultation ? { consultation: value.consultation } : {}), recallLimit: value.recallLimit, jevEnable: value.jevEnable ?? false, model: value.model ?? "nimble", jevConnection: value.jevConnection ?? { ...DEFAULT_JEV_CONNECTION }, knowledgePath: value.knowledgePath, ...(value.ontologyPath === undefined ? {} : { ontologyPath: value.ontologyPath }) };
+  if (!_isConfig(value)) throw new Error(`Invalid pi-session-memory configuration at ${path}: recallMode must be discussion, normal or choice (default choice); enableDiscussion is no longer supported: remove it through Edit configuration or approved setup; discussion mode requires consultation with positive integer timeoutMs and optional non-negative safe integer turnThreshold; knowledgePath and ontologyPath must be non-empty absolute paths when provided; obsidianExportEnabled, obsidianVaultPath and consultation.knowledgePath are no longer supported: replace them with knowledgePath through Edit configuration or approved setup; enableEnv is no longer supported; recallLimit must be a positive integer; jevEnable and subagentEnable must be booleans when provided; model must be a non-empty string when provided; jevConnection requires an HTTP(S) baseURL without credentials, query, hash or a full systemone endpoint, and boolean manageOllama; apiKeyEnv must be an environment variable name and contextWindow a positive integer when provided; unmanaged connections require explicit model, apiKeyEnv and contextWindow; managed Ollama requires a local HTTP root URL.`);
+  return { recallMode: value.recallMode ?? DEFAULT_RECALL_MODE, ...(value.consultation ? { consultation: value.consultation } : {}), recallLimit: value.recallLimit, jevEnable: value.jevEnable ?? false, subagentEnable: value.subagentEnable ?? false, model: value.model ?? "nimble", jevConnection: value.jevConnection ?? { ...DEFAULT_JEV_CONNECTION }, knowledgePath: value.knowledgePath, ...(value.ontologyPath === undefined ? {} : { ontologyPath: value.ontologyPath }) };
 }
 
 /** Read the required global recall result limit from Pi's extension configuration directory. */
@@ -81,6 +83,7 @@ function _isConfig(value: unknown): value is StoredConfig {
       && _isPositiveInteger(value.consultation.timeoutMs)
       && (value.consultation.turnThreshold === undefined || _isNonNegativeInteger(value.consultation.turnThreshold))))
     && (value.jevEnable === undefined || typeof value.jevEnable === "boolean")
+    && (value.subagentEnable === undefined || typeof value.subagentEnable === "boolean")
     && (value.model === undefined || _isNonEmptyString(value.model))
     && (value.jevConnection === undefined || (_isConnection(value.jevConnection) && (value.jevConnection.manageOllama || _isNonEmptyString(value.model))))
     && !("obsidianExportEnabled" in value)
@@ -97,6 +100,22 @@ export function getDiscussionConfiguration(): SessionConsultationConfig | undefi
 
 export const DISCUSSION_TURN_THRESHOLD_ENV = "PI_SESSION_MEMORY_DISCUSSION_TURN_THRESHOLD";
 export const DEFAULT_DISCUSSION_TURN_THRESHOLD = 5;
+export const SUBAGENT_ENABLE_ENV = "PI_SESSION_MEMORY_SUBAGENT_ENABLE";
+
+/** Read whether asynchronous subagent tools are enabled, honoring the env override first. */
+export function isSubagentEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  const raw = env[SUBAGENT_ENABLE_ENV];
+  if (raw !== undefined) {
+    if (raw === "true") return true;
+    if (raw === "false") return false;
+    throw new Error(`${SUBAGENT_ENABLE_ENV} must be "true" or "false"`);
+  }
+  try {
+    return getSessionMemoryConfig().subagentEnable;
+  } catch {
+    return false;
+  }
+}
 
 /** Read the exclusive unique returned-turn threshold on each consultation selection. */
 export function getDiscussionTurnThreshold(): number {

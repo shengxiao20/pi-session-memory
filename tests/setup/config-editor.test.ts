@@ -43,6 +43,7 @@ try {
   const defaults = JSON.parse(readFileSync(path, "utf8"));
   assert.equal(defaults.consultation.timeoutMs, 120000); assert.equal(defaults.consultation.turnThreshold, 5);
   assert.equal(defaults.recallMode, "choice");
+  assert.equal(defaults.subagentEnable, false);
   assert.equal(defaults.model, "nimble"); assert.equal(defaults.jevConnection.manageOllama, true);
   assert.ok(!existsSync(process.env.MEMORY_DB_PATH!)); assert.ok(!existsSync(join(dirname(path), "knowledge")));
 
@@ -76,6 +77,11 @@ try {
     await _edit([select("field:recallMode"), select(mode), select()]);
     assert.equal(JSON.parse(readFileSync(path, "utf8")).recallMode, mode);
   }
+  _reset();
+  await _edit([select("field:subagentEnable"), select("true"), select()]);
+  assert.equal(JSON.parse(readFileSync(path, "utf8")).subagentEnable, true);
+  await _edit([select("field:subagentEnable"), select("false"), select()]);
+  assert.equal(JSON.parse(readFileSync(path, "utf8")).subagentEnable, false);
   // Required: the direct editor saves and removes the TTL path, while Esc and invalid input preserve settings and files.
   // Production: editMemoryConfiguration, configureMemory and resolveOntologyPath.
   // Detect an inaccessible field, ignored submitted directory, early writes or silent path fallback.

@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { CONFIG_FIELD_HELP, ENVIRONMENT_HELP } from "../../prompts/configuration.ts";
 import { getUserHomeDirectory } from "../settings/user-home.ts";
-import { DEFAULT_JEV_CONNECTION, DEFAULT_DISCUSSION_TURN_THRESHOLD, DISCUSSION_TURN_THRESHOLD_ENV, RECALL_MODES, DEFAULT_RECALL_MODE } from "../settings/config.ts";
+import { DEFAULT_JEV_CONNECTION, DEFAULT_DISCUSSION_TURN_THRESHOLD, DISCUSSION_TURN_THRESHOLD_ENV, RECALL_MODES, DEFAULT_RECALL_MODE, SUBAGENT_ENABLE_ENV } from "../settings/config.ts";
 
 export interface ConfigField {
   key: string;
@@ -25,6 +25,7 @@ export const CONFIG_FIELDS: readonly ConfigField[] = [
   { key: "knowledgePath", kind: "string", ...CONFIG_FIELD_HELP.knowledgePath, defaultLabel: join(getUserHomeDirectory(), ".pi", "agent", "pi-session-memory", "knowledge") },
   { key: "ontologyPath", kind: "string", ...CONFIG_FIELD_HELP.ontologyPath },
   { key: "jevEnable", kind: "boolean", ...CONFIG_FIELD_HELP.jevEnable, defaultValue: false },
+  { key: "subagentEnable", kind: "boolean", ...CONFIG_FIELD_HELP.subagentEnable(SUBAGENT_ENABLE_ENV), defaultValue: false },
   { key: "model", kind: "string", ...CONFIG_FIELD_HELP.model, defaultValue: "nimble", requiredWhen: { key: "jevConnection.manageOllama", value: false } },
   { key: "jevConnection.baseURL", kind: "string", ...CONFIG_FIELD_HELP["jevConnection.baseURL"], defaultValue: DEFAULT_JEV_CONNECTION.baseURL, defaultLabel: DEFAULT_JEV_CONNECTION.baseURL },
   { key: "jevConnection.manageOllama", kind: "boolean", ...CONFIG_FIELD_HELP["jevConnection.manageOllama"], defaultValue: true },
@@ -34,6 +35,7 @@ export const CONFIG_FIELDS: readonly ConfigField[] = [
 
 export const ENVIRONMENT_INPUTS = [
   { key: DISCUSSION_TURN_THRESHOLD_ENV, ...ENVIRONMENT_HELP.discussionTurnThreshold },
+  { key: SUBAGENT_ENABLE_ENV, ...ENVIRONMENT_HELP.subagentEnable },
   { key: "MEMORY_DB_PATH", ...ENVIRONMENT_HELP.databasePath },
   { key: "OLLAMA_HOST", ...ENVIRONMENT_HELP.ollamaHost },
   { key: "<jevConnection.apiKeyEnv>", ...ENVIRONMENT_HELP.apiKey },

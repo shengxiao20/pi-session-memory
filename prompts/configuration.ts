@@ -64,6 +64,15 @@ export const CONFIG_FIELD_HELP = {
       "System One model.",
     defaultLabel: "false",
   },
+  subagentEnable: (environmentName: string) => ({
+    label: "Async background subagents",
+    requirement: "optional",
+    description:
+      "Register asynchronous background subagent tools with optional " +
+      "git worktree isolation. Restart Pi after enabling to register " +
+      `the tools. ${environmentName} overrides this setting.`,
+    defaultLabel: "false",
+  }),
   model: {
     label: "Jev decision model",
     requirement: "optional; required when manageOllama=false",
@@ -113,6 +122,13 @@ export const ENVIRONMENT_HELP = {
       "Read-only shell override. Use a canonical non-negative " +
       "decimal safe integer. Unset it in the shell to use the saved " +
       "value.",
+  },
+  subagentEnable: {
+    requirement: "optional",
+    default: "subagentEnable, then false",
+    description:
+      "Read-only shell override. Use true or false to enable or " +
+      "disable async subagent tools without editing config.json.",
   },
   databasePath: {
     requirement: "optional",

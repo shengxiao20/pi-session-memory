@@ -57,6 +57,14 @@ export function normalizeTaskState(raw: string): TaskStatus {
   }
 }
 
+export function normalizeSubagentId(
+  raw: string | null | undefined,
+): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -96,6 +104,7 @@ function validTask(value: unknown): value is Task {
     factsValid(value.facts) &&
     strings(value.references) &&
     strings(value.blockedBy) &&
+    (value.subagentId === null || typeof value.subagentId === "string") &&
     typeof value.createdAt === "string" &&
     typeof value.updatedAt === "string" &&
     (value.legacyStatus === undefined ||
@@ -158,6 +167,14 @@ function migrateBoard(value: unknown): TaskBoardState | null {
     const tasks: Task[] = value.tasks.map((raw: unknown) => {
       if (!isRecord(raw) || typeof raw.id !== "string")
         throw new Error("Invalid task");
+      if (validTask({ ...raw, subagentId: raw.subagentId ?? null })) {
+        return {
+          ...(structuredClone(raw) as unknown as Task),
+          subagentId: normalizeSubagentId(
+            typeof raw.subagentId === "string" ? raw.subagentId : null,
+          ),
+        };
+      }
       const flat = typeof raw.status === "string";
       const meta = flat ? raw : raw.metadata;
       const oldStatus = flat
@@ -222,6 +239,7 @@ function migrateBoard(value: unknown): TaskBoardState | null {
         facts: structuredClone(meta.facts),
         references: dedupeStrings([], references),
         blockedBy: [...meta.blockedBy],
+        subagentId: null,
         createdAt: meta.createdAt,
         updatedAt,
       };
@@ -333,6 +351,7 @@ export function createTask(
     facts: upsertFacts([], input.facts, now),
     references: dedupeStrings([], input.references),
     blockedBy: [],
+    subagentId: normalizeSubagentId(input.subagentId),
     createdAt: now,
     updatedAt: now,
   };
@@ -365,6 +384,8 @@ export function updateTask(
     task.description = input.description.trim();
   }
   if (input.progress !== undefined) task.progress = input.progress.trim();
+  if (input.subagentId !== undefined)
+    task.subagentId = normalizeSubagentId(input.subagentId);
   task.constraints = dedupeStrings(task.constraints, input.addConstraints);
   task.references = dedupeStrings(task.references, input.addReferences);
   task.facts = upsertFacts(task.facts, input.addFacts, now);
@@ -419,7 +440,7 @@ export function formatTaskResumeSnapshot(task: Task): string {
   const legacy = task.legacyStatus?.needsReview
     ? `\nLegacy status needs review: ${task.legacyStatus.state} (${task.legacyStatus.sourceFormat}; local phase: ${task.legacyStatus.localPhase ?? "unknown"})\n`
     : "";
-  return `[TASK SNAPSHOT ${task.id}]\nTitle: ${task.title}\nStatus: ${task.status}\nGoal: ${task.description}\nBlocked By: ${task.blockedBy.join(", ") || "None"}\n${legacy}\nProgress:\n${task.progress || "(not recorded yet)"}\n\nConstraints:\n${list(task.constraints)}\n\nGrounded Facts:\n${list(task.facts.map((f) => `${f.key}: ${f.value} (source: ${f.source})`))}\n\nReferences:\n${list(task.references)}`;
+  return `[TASK SNAPSHOT ${task.id}]\nTitle: ${task.title}\nStatus: ${task.status}\nSubagent: ${task.subagentId ?? "None"}\nGoal: ${task.description}\nBlocked By: ${task.blockedBy.join(", ") || "None"}\n${legacy}\nProgress:\n${task.progress || "(not recorded yet)"}\n\nConstraints:\n${list(task.constraints)}\n\nGrounded Facts:\n${list(task.facts.map((f) => `${f.key}: ${f.value} (source: ${f.source})`))}\n\nReferences:\n${list(task.references)}`;
 }
 export class TaskStore {
   private state = createEmptyTaskBoard();

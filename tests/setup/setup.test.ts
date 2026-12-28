@@ -46,6 +46,7 @@ try {
     { ...baseline, consultation: { timeoutMs: 0 } },
     { ...baseline, consultation: { timeoutMs: 1000, knowledgePath: "relative" } },
     { ...baseline, jevEnable: true, model: " " },
+    { ...baseline, subagentEnable: "yes" },
     { ...baseline, jevConnection: { baseURL: "https://service.test", manageOllama: true } },
     { ...baseline, jevConnection: { baseURL: "http://127.0.0.1:11434/v1/systemone", manageOllama: true } },
     { ...baseline, jevConnection: { baseURL: "https://service.test", manageOllama: false, apiKey: "must-not-save" } },
@@ -69,10 +70,11 @@ try {
   assert.equal(getSessionMemoryConfig().ontologyPath, customOntologies);
   assert.equal(existsSync(customOntologies), false);
   const customRoot = join(home, "custom-knowledge");
-  const complete = { ...baseline, recallLimit: 12, recallMode: "discussion", consultation: { timeoutMs: 9000 }, knowledgePath: customRoot, jevEnable: true, model: "tev1:4b", jevConnection: { baseURL: "https://service.test/api", manageOllama: false, apiKeyEnv: "TEST_SETUP_SECRET", contextWindow: 8192 } };
+  const complete = { ...baseline, recallLimit: 12, recallMode: "discussion", consultation: { timeoutMs: 9000 }, knowledgePath: customRoot, jevEnable: true, subagentEnable: true, model: "tev1:4b", jevConnection: { baseURL: "https://service.test/api", manageOllama: false, apiKeyEnv: "TEST_SETUP_SECRET", contextWindow: 8192 } };
   configureMemory(complete);
   const runtime = getSessionMemoryConfig();
   assert.equal(runtime.consultation!.timeoutMs, 9000);
+  assert.equal(runtime.subagentEnable, true);
   assert.deepEqual(runtime.jevConnection, complete.jevConnection);
   assert.ok(!existsSync(customRoot), "saving does not initialize knowledge storage");
   assert.equal(runtime.knowledgePath, customRoot);

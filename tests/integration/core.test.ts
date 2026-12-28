@@ -14,17 +14,24 @@ const { fetchTurnContext } = await import("../../src/history/fetch-turn-context.
 const { recallTurns } = await import("../../src/recall/retriever.ts");
 const { recallProjectMemory } = await import("../../src/recall/project-retriever.ts");
 const { backfillAll, syncChangedHistory } = await import("../../src/history/import/backfill.ts");
-const { getSessionMemoryConfig, JEV_MODELS, DEFAULT_JEV_CONNECTION } = await import("../../src/settings/config.ts");
+const { getSessionMemoryConfig, isSubagentEnabled, SUBAGENT_ENABLE_ENV, JEV_MODELS, DEFAULT_JEV_CONNECTION } = await import("../../src/settings/config.ts");
 
 function cleanup(): void { for (const suffix of ["", "-wal", "-shm"]) rmSync(`${dbPath}${suffix}`, { force: true }); rmSync(historyHome, { recursive: true, force: true }); }
 cleanup();
 mkdirSync(join(historyHome, ".pi", "agent", "pi-session-memory"), { recursive: true });
 const configPath = join(historyHome, ".pi", "agent", "pi-session-memory", "config.json");
 writeFileSync(configPath, JSON.stringify({ recallLimit: 2 }));
-assert.deepEqual(getSessionMemoryConfig(), { recallMode: "choice", recallLimit: 2, jevEnable: false, model: "nimble", jevConnection: DEFAULT_JEV_CONNECTION, knowledgePath: undefined });
+assert.deepEqual(getSessionMemoryConfig(), { recallMode: "choice", recallLimit: 2, jevEnable: false, subagentEnable: false, model: "nimble", jevConnection: DEFAULT_JEV_CONNECTION, knowledgePath: undefined });
+assert.equal(isSubagentEnabled({}), false);
+assert.equal(isSubagentEnabled({ [SUBAGENT_ENABLE_ENV]: "true" }), true);
+writeFileSync(configPath, JSON.stringify({ recallLimit: 2, subagentEnable: true }));
+assert.equal(getSessionMemoryConfig().subagentEnable, true);
+assert.equal(isSubagentEnabled({}), true);
+assert.equal(isSubagentEnabled({ [SUBAGENT_ENABLE_ENV]: "false" }), false);
+assert.throws(() => isSubagentEnabled({ [SUBAGENT_ENABLE_ENV]: "maybe" }));
 for (const model of JEV_MODELS) {
   writeFileSync(configPath, JSON.stringify({ recallLimit: 2, jevEnable: true, model }));
-  assert.deepEqual(getSessionMemoryConfig(), { recallMode: "choice", recallLimit: 2, jevEnable: true, model, jevConnection: DEFAULT_JEV_CONNECTION, knowledgePath: undefined });
+  assert.deepEqual(getSessionMemoryConfig(), { recallMode: "choice", recallLimit: 2, jevEnable: true, subagentEnable: false, model, jevConnection: DEFAULT_JEV_CONNECTION, knowledgePath: undefined });
 }
 writeFileSync(configPath, JSON.stringify({ recallLimit: 2, model: "custom-decision-model" }));
 assert.equal(getSessionMemoryConfig().model, "custom-decision-model");

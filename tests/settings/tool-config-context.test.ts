@@ -13,6 +13,7 @@ const discussionConfig: SessionMemoryConfig = {
   recallMode: "discussion",
   consultation: { timeoutMs: 120_000, turnThreshold: 2 },
   jevEnable: false,
+  subagentEnable: false,
   model: "nimble",
   jevConnection: { ...DEFAULT_JEV_CONNECTION },
   knowledgePath: "/private/knowledge",

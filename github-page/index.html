@@ -3,299 +3,552 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Track branch-local Pi tasks, browse past snapshots, and recover conversation history when you need evidence.">
-    <meta name="theme-color" content="#101719">
-    <meta property="og:title" content="pi-session-memory — Read this session. Search past sessions.">
-    <meta property="og:description" content="Track branch-local Pi tasks, browse past snapshots, and recover conversation history when you need evidence.">
+    <meta name="description" content="Async Git worktree subagents, branch-local tasks with automatic subagent tracking, current-session decompaction, SQLite history search, and cited OKF knowledge for Pi.">
+    <meta name="theme-color" content="#08090a">
+    <meta property="og:title" content="pi-session-memory v4.0 — Memory, Tasks & Async Worktree Subagents for Pi">
+    <meta property="og:description" content="Track branch-local tasks, dispatch non-blocking Git worktree subagents, recover compacted details, and search Pi conversation history with SQLite.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://shengxiao20.github.io/pi-session-memory/">
-    <title>pi-session-memory — Read this session. Search past sessions.</title>
+    <title>pi-session-memory — Memory, Tasks & Async Worktree Subagents for Pi</title>
     <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./styles.css">
     <script src="./main.js" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
-    <div class="frame">
-      <header class="header">
-        <a class="wordmark" href="./" aria-label="pi-session-memory home">
-          <img src="./assets/favicon.svg" width="26" height="26" alt="">
-          pi-session-memory
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="./" aria-label="pi-session-memory home">
+          <img src="./assets/favicon.svg" width="24" height="24" alt="">
+          <span>pi-session-memory</span>
+          <span class="version-pill">v4.0.0</span>
         </a>
         <nav class="nav-links" aria-label="Main navigation">
-          <a href="#tasks">Tasks</a>
-          <a href="#history-retrieval">Use cases</a>
-          <a href="#architecture">Source map</a>
-          <a href="#workflow">Workflow</a>
-          <a href="https://github.com/shengxiao20/pi-session-memory#readme">Docs</a>
-          <a class="repository-link" href="https://github.com/shengxiao20/pi-session-memory">GitHub <span aria-hidden="true">↗</span></a>
+          <a class="nav-hide-sm" href="#subagents">Subagents</a>
+          <a class="nav-hide-sm" href="#tasks">Tasks</a>
+          <a class="nav-hide-md" href="#history-retrieval">Retrieval</a>
+          <a class="nav-hide-md" href="#architecture">Architecture</a>
+          <a class="nav-hide-sm" href="https://github.com/shengxiao20/pi-session-memory#readme">Docs</a>
+          <a class="star-nav-btn" href="https://github.com/shengxiao20/pi-session-memory">
+            <span class="star-icon" aria-hidden="true">★</span>
+            <span>Star on GitHub</span>
+          </a>
         </nav>
-      </header>
-      <main id="main">
+      </div>
+    </header>
+
+    <main id="main">
+      <div class="container">
+        <!-- Hero -->
         <section class="hero" aria-labelledby="hero-title">
           <div class="hero-copy">
-            <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Current-session readback. SQLite history search.</p>
-            <h1 id="hero-title">Read this session.<br><span>Search past sessions.</span></h1>
-            <p class="lede">Keep tasks across turns and browse saved snapshots. Recover compacted details or search past sessions when you need the original evidence.</p>
-            <div class="actions">
-              <a class="button button-primary" href="https://www.npmjs.com/package/pi-session-memory">Install from npm <span aria-hidden="true">→</span></a>
-              <a class="button" href="#history-retrieval">Choose your use case <span aria-hidden="true">↓</span></a>
+            <div class="hero-badge">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span>Version 4.0.0 · Async worktree subagents &amp; auto-bound tasks</span>
             </div>
-            <div class="install">
+            <h1 id="hero-title">
+              Remember every session.<br>
+              <span class="muted-line">Run work in parallel.</span>
+            </h1>
+            <p class="hero-lede">
+              A local-first memory, task, and async Git worktree subagent extension for Pi.
+              Recover compacted details, search SQLite history, compare past sessions, and dispatch
+              isolated background workers without blocking your chat.
+            </p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="https://www.npmjs.com/package/pi-session-memory">
+                Install from npm <span aria-hidden="true">→</span>
+              </a>
+              <a class="btn" href="https://github.com/shengxiao20/pi-session-memory">
+                <span class="star-icon" aria-hidden="true">★</span> Star on GitHub
+              </a>
+            </div>
+            <div class="install-box">
+              <span class="install-prompt" aria-hidden="true">$</span>
               <code id="install-command">pi install npm:pi-session-memory</code>
-              <button id="copy-install" type="button" aria-label="Copy install command" title="Copy install command">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="1"></rect><path d="M5 15H4V4h11v1"></path></svg>
+              <button
+                id="copy-install"
+                type="button"
+                aria-label="Copy install command"
+                title="Copy install command"
+              >
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                  <rect x="9" y="9" width="11" height="11" rx="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
               </button>
             </div>
             <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
-            <p class="release-note">Version 3.5.0 · Branch-local tasks and read-only cross-session discovery.</p>
+            <p class="hero-meta">Local-first SQLite · Native Pi sessions · Zero cloud lock-in · MIT License</p>
           </div>
-          <aside class="hero-visual" aria-labelledby="scenario-preview-title">
-            <div class="ledger-heading"><span class="ledger-indicator" aria-hidden="true"></span><h2 class="diagram-label" id="scenario-preview-title">Which history do you need?</h2></div>
-            <article class="scenario-preview">
-              <p class="scenario-kicker">01 / Current-session decompaction</p>
-              <h3>A detail missing from the summary</h3>
-              <p>You remember discussing it in this session. Read selected stored messages from the current compacted branch.</p>
-              <p class="scenario-path">Search branch <span aria-hidden="true">→</span> Read entries <span aria-hidden="true">→</span> Continue</p>
-              <a class="scenario-result" href="#current-session-readback">Adds context · Keeps native compaction <span aria-hidden="true">↓</span></a>
-            </article>
-            <article class="scenario-preview">
-              <p class="scenario-kicker">02 / SQLite history search</p>
-              <h3>A decision from other sessions</h3>
-              <p>You need unfamiliar history or cross-session evidence. FTS5 finds candidate turns; core-entity and literal phrase matches rank them. Compare findings through Normal or Discussion.</p>
-              <p class="scenario-path">Use metadata <span aria-hidden="true">→</span> Search SQLite <span aria-hidden="true">→</span> Review</p>
-              <a class="scenario-result" href="#sqlite-history">New review · Cited OKF conclusion <span aria-hidden="true">↓</span></a>
-            </article>
-            <p class="diagram-caption">Task snapshots help locate past work. Completed historical retrievals are automatically archived as draft minutes; current-session readback alone is not.</p>
-          </aside>
-        </section>
-        <div class="source-strip" aria-label="History retrieval sources"><span class="source-intro">Pi-native by design.</span><span>Two retrieval scopes</span><span class="source-detail">Current-branch readback · Indexed history search · Cited knowledge</span></div>
-        <section class="features core-features" aria-label="Core capabilities">
-          <article class="feature">
-            <span class="feature-number" aria-hidden="true">01 /</span>
-            <h2>Recover missing details</h2>
-            <p>Use decompaction for a detail you remember from the active session or its summary. Use SQLite for unfamiliar history or requests across sessions.</p>
-            <a href="#history-retrieval">Choose a retrieval route <span aria-hidden="true">↓</span></a>
-          </article>
-          <article class="feature">
-            <span class="feature-number" aria-hidden="true">02 /</span>
-            <h2>Multi-agent Discussion</h2>
-            <p>Start a private worker for every eligible native Pi session above the returned-turn threshold. The default requires at least 6 unique hits. Workers answer privately and sequentially without changing source history. If none qualify, Pi returns transcript evidence for that call.</p>
-            <a href="https://github.com/shengxiao20/pi-session-memory#compare-historical-perspectives">Explore Discussion <span aria-hidden="true">↗</span></a>
-          </article>
-          <article class="feature">
-            <span class="feature-number" aria-hidden="true">03 /</span>
-            <h2>Portable knowledge</h2>
-            <p>Ask Pi to write cited Open Knowledge Format (OKF) Markdown. Code generates frontmatter and directory indexes; native file tools write the returned content. Reuse saved records, append evidence, or reorganize folders.</p>
-            <a href="#save-update">Explore saved knowledge <span aria-hidden="true">↓</span></a>
-          </article>
-          <article class="feature">
-            <span class="feature-number" aria-hidden="true">04 /</span>
-            <h2>Build ontologies</h2>
-            <p>Edit user-selected Turtle files with native Pi tools. Validate syntax and optional SHACL constraints, fix reported errors, and preview saved graphs.</p>
-            <a href="https://github.com/shengxiao20/pi-session-memory#build-ontologies">Explore ontology building <span aria-hidden="true">↗</span></a>
-          </article>
-        </section>
-        <section class="workflow" id="tasks" aria-labelledby="tasks-title">
-          <div class="section-intro">
-            <p class="eyebrow">Pi Task · Local and branch-aware</p>
-            <h2 id="tasks-title">Keep work across turns.</h2>
-            <p>Record goals, progress, constraints, facts, references, and dependencies in native Pi session snapshots. Work status and focus are separate; reopening or compaction restores the current branch.</p>
-          </div>
-          <div class="features history-routes">
-            <article class="feature"><h3>Manage the current branch</h3><p>Use <code>/tasks</code> or task tools to inspect and manage work. Reference <code>@T-1</code> or <code>#T-1</code> to select a snapshot. Task IDs are branch-local and can be reused after a fork or rewind.</p></article>
-            <article class="feature"><h3>Browse past work read-only</h3><p>Use <code>/task-search</code> to choose a workspace and task. Esc goes back or cancels scanning. Completed tasks appear; canceled tasks are hidden. Search also works through <code>task_search</code> and <code>task_search_get</code>.</p></article>
-          </div>
-          <p class="source-map-note">For past work, Pi checks relevant task snapshots first. Snapshots may be stale, so retrieve conversation history when details or original evidence are needed. Cross-session results are not injected automatically or written back to source sessions. Default discovery can miss custom session directories outside the standard and current locations.</p>
-        </section>
-        <section class="workflow" id="history-retrieval" aria-labelledby="history-retrieval-title">
-          <div class="section-intro">
-            <p class="eyebrow">Choose by scenario</p>
-            <h2 id="history-retrieval-title">One remembered detail, or a historical review?</h2>
-            <p>For past work, check task snapshots first. A remembered detail from the active session uses decompaction when its original text is needed; unfamiliar or cross-session evidence uses SQLite.</p>
-          </div>
-          <div class="features history-routes">
-            <article class="feature" id="current-session-readback">
-              <p class="scenario-kicker">01 / Current-session decompaction</p>
-              <h2>A remembered detail from this session</h2>
-              <blockquote class="scenario-example">In this session, we agreed on a retry limit before compaction. Read that original discussion.</blockquote>
-              <p><strong>When:</strong> you remember a detail from the active session or its summary and need the omitted text.</p>
-              <p><strong>Source:</strong> the active <code>SessionManager</code> branch, before the latest compaction boundary. Readback uses stored entries directly, without a SQLite import or synchronization step.</p>
-              <p><strong>Tools:</strong> <code>search_compacted_history</code>, then <code>read_compacted_history</code>. Search returns session, compaction, and entry IDs. Read small windows and continue with returned offsets.</p>
-              <p><strong>Outcome:</strong> selected text and tool payloads enter context as ordinary tool results. Continue the conversation with native compaction and source entries intact.</p>
-              <p class="route-outcome"><strong>OKF:</strong> readback itself ends with recovered context. Saving minutes requires a separate request.</p>
-            </article>
-            <article class="feature" id="sqlite-history">
-              <p class="scenario-kicker">02 / SQLite history search</p>
-              <h2>Unfamiliar or cross-session history</h2>
-              <blockquote class="scenario-example">Review our earlier OAuth renewal sessions. What did we decide, and which questions remain?</blockquote>
-              <p><strong>When:</strong> you need unfamiliar historical information or evidence across sessions. Even a remembered discussion from another session uses SQLite.</p>
-              <p><strong>Source:</strong> the local SQLite turn index. It contains user and assistant text rather than complete message entries or tool payloads.</p>
-              <p><strong>Tools:</strong> <code>recall_memory</code> searches history by entities, optional local calendar dates (<code>from_date</code> / <code>to_date</code>) for explicit time-window requests, or both. <code>fetch_session</code> expands exact indexed hits with <code>turns_before</code> and <code>turns_after</code>; <code>review_retrieved_results</code> audits filtered evidence. Native <code>read</code> opens saved files.</p>
-              <p><strong>Outcome:</strong> reuse clearly matching saved knowledge, or retrieve and compare new evidence through Normal or Discussion.</p>
-              <p class="route-outcome"><strong>OKF:</strong> after a completed historical retrieval and final response, the extension attempts to save draft minutes and evidence and reports the path or error. Canceled or failed retrievals are not archived.</p>
-              <a href="#review-routing">Compare historical perspectives <span aria-hidden="true">↓</span></a>
-            </article>
-          </div>
-          <aside class="route-boundary" aria-labelledby="route-boundary-title">
-            <h3 id="route-boundary-title">Readback and historical review have different save behavior.</h3>
-            <p>Decompaction recovers context without automatically saving minutes. Completed historical retrievals are automatically archived as draft minutes. For requested current-context saves or edits, Pi uses native file tools and calls <code>validate_okf</code>; the validator changes no files.</p>
-            <p>A Discussion participant may use decompaction inside its historical session copy. <code>finish_session_consultation</code> returns answers and evidence to the main agent and releases participants. File authoring stays with the main agent.</p>
-          </aside>
-          <p class="source-map-note">Decompaction covers the active compacted branch and applies current context edits: omitted messages stay omitted; replacements return their effective text. Readback includes stored text, tool arguments, and tool results. Thinking, image data, context-hook content, and external observation files remain outside this view. Use SQLite for unfamiliar history, including information that might belong to the active session.</p>
-        </section>
-        <section class="source-architecture" id="architecture" aria-labelledby="source-architecture-title">
-          <div class="section-intro">
-            <p class="eyebrow">Implementation architecture · CodeGraph Map</p>
-            <h2 id="source-architecture-title">A source-map snapshot.</h2>
-            <p>This earlier map covers 68 TypeScript files: one Pi entry point and ten source module groups. It predates the task module and does not represent the complete current architecture. Arrows show source dependencies; runtime execution requires separate evidence.</p>
-          </div>
-          <figure class="source-map-figure" aria-labelledby="source-map-caption">
-            <div class="source-map-scroll" tabindex="0" role="region" aria-label="Source architecture map. Scroll horizontally on small screens.">
-              <img class="source-map" src="./assets/codegraph-map.svg" width="1200" height="1200" alt="Source architecture: extensions/index.ts connects ten module groups, including ontology. Ontology and knowledge import shared helpers and names from each other. History imports ontology tool names. Recall imports relevance types; consultation imports history statically and dynamically. Code generates OKF frontmatter and indexes; native authoring and plugin validation remain separate.">
+
+          <!-- Pi TUI Live Snapshot -->
+          <aside class="terminal-card" aria-labelledby="scenario-preview-title">
+            <div class="terminal-bar">
+              <div class="terminal-dots" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </div>
+              <span class="terminal-title" id="scenario-preview-title">pi · session-memory · v4.0.0</span>
+              <span class="terminal-tag">async · worktree</span>
             </div>
-            <figcaption id="source-map-caption">The snapshot's file counts include <code>.ts</code> and <code>.d.ts</code> files from its earlier scope. Relationship counts measure static import declarations, including type-only imports. Dynamic imports are listed separately. Cards name the snapshot's cross-domain dependencies; arrows show selected relationships. The knowledge-to-ontology and ontology-to-knowledge imports use tool names and layout helpers. These group-level relationships describe source dependencies. Tests, shared <code>prompts/</code>, and browser JavaScript resources are outside this count. On small screens, scroll the map horizontally or open the full-size SVG.</figcaption>
-          </figure>
-          <ol class="source-map-guide">
-            <li><h3>Start with the entry point</h3><p><code>extensions/index.ts</code> connects the groups shown in the snapshot; the task module is not shown.</p></li>
-            <li><h3>Follow domain responsibilities</h3><p>Knowledge generates OKF frontmatter and directory indexes, and validates saved files. Ontology exposes file validation, queries, and saved-file preview. Legacy publication and draft helpers remain in source, outside registered authoring.</p></li>
-            <li><h3>Follow a requested save</h3><p>The context hook supplies catalogue metadata. History tools return evidence. The main Pi agent writes files, receives validator diagnostics, corrects authorized changes, and validates again.</p></li>
-            <li><h3>Check shared dependencies</h3><p><code>history</code> imports ontology tool names for indexing policy. <code>contracts</code> and <code>settings</code> contain their own types and configuration.</p></li>
-          </ol>
-          <div class="source-map-links">
-            <a class="text-link" href="./assets/codegraph-map.svg">Open full-size map <span aria-hidden="true">↗</span></a>
-            <a class="text-link" href="./assets/codegraph-map.json">Inspect Map evidence <span aria-hidden="true">↗</span></a>
-            <a class="text-link" href="https://github.com/shengxiao20/pi-session-memory#source-architecture">Read module ownership <span aria-hidden="true">↗</span></a>
-          </div>
-          <p class="source-map-note">CodeGraph exploration and an earlier source review support this snapshot. Dependency arrows describe imports between module groups; runtime execution and initialization require separate checks.</p>
-        </section>
-        <section class="architecture" id="review-routing" aria-labelledby="architecture-title">
-          <div class="architecture-intro">
-            <p class="eyebrow">SQLite historical review · separate from current-session readback</p>
-            <h2 id="architecture-title">One main agent.<br><span>Multiple historical perspectives.</span></h2>
-            <p>After SQLite retrieval, Discussion automatically starts private workers for every eligible native Pi session, one at a time. The main agent keeps its tools and can expand indexed evidence for a specific gap.</p>
-            <p><code>recallMode</code> selects <code>normal</code>, <code>discussion</code>, or <code>choice</code> (default). Choice asks after each completed global/project search and shows unique-turn counts. The selection applies only to that call; Esc cancels. Non-interactive use needs a fixed mode.</p>
-            <a class="text-link" href="https://github.com/shengxiao20/pi-session-memory#compare-historical-perspectives">Read evidence-routing boundaries <span aria-hidden="true">↗</span></a>
-          </div>
-          <dl class="architecture-facts" aria-label="Multi-agent architecture facts">
-            <div><dt>1</dt><dd>current main agent</dd></div>
-            <div><dt>More than 5 hits</dt><dd>default session threshold</dd></div>
-            <div><dt>2</dt><dd>SQLite evidence routes</dd></div>
-          </dl>
-          <figure class="routing-figure" aria-labelledby="routing-caption">
-            <figcaption id="routing-caption"><span>SQLite request routing</span> Discussion changes the evidence response. The main agent keeps its role.</figcaption>
-            <div class="routing-main routing-node"><span class="node-kicker">Current session</span><strong>Main agent</strong><small>owns tools, source checks, and final judgment</small></div>
-            <div class="routing-arrow" aria-hidden="true">↓</div>
-            <div class="routing-request routing-node"><code>recall_memory</code><small>one explicit historical-review request</small></div>
-            <div class="routing-split" aria-label="Two SQLite evidence routes">
-              <article class="transcript-route">
-                <span class="route-tag">Route A · transcripts</span>
-                <h3>Direct evidence review</h3>
-                <p><code>normal</code> mode. Ranked transcript excerpts return to the main agent without opening historical agents.</p>
-              </article>
-              <article class="discussion-route">
-                <span class="hot-tag">Multi-agent Discussion</span>
-                <span class="route-tag">Route B · consultation</span>
-                <h3>Ask historical Pi agents</h3>
-                <div class="agent-chain" aria-label="All eligible historical agents run sequentially, without a session-count cap">
-                  <span><b>A1</b><small>History</small></span><i aria-hidden="true">→</i>
-                  <span><b>A2</b><small>History</small></span><i aria-hidden="true">→</i>
-                  <span><b>AN</b><small>History</small></span>
+            <div class="terminal-body">
+              <p class="term-section-label">[SESSION TASK BOARD]</p>
+              <div class="board-list">
+                <div class="board-row active">
+                  <span class="task-id">T-1</span>
+                  <span class="pill pill-indigo">in_progress</span>
+                  <span class="pill pill-green">subagent: sub-1</span>
+                  <span class="task-title">Refactor auth middleware</span>
                 </div>
-                <p>Eligible agents answer privately and sequentially. The main agent selects Discussion; it does not select participants individually. Agents use reconstructed context and indexed evidence first. For a specific gap, they can use only <code>search_compacted_history</code> and <code>read_compacted_history</code>.</p>
-                <p>Each agent reads its own active compacted branch in an in-memory historical session copy. File tools, cross-session search, and main-session access remain outside its permissions. Source sessions stay unchanged.</p>
-                <p>Discussion requires a positive <code>consultation.timeoutMs</code>. A missing timeout raises an error. With no eligible participants, the main agent receives the retrieved transcripts for that call only. Cancellation and errors stop the request.</p>
-                <p><code>consultation.turnThreshold</code> sets the exclusive unique returned-turn threshold. The default is 5. <code>PI_SESSION_MEMORY_DISCUSSION_TURN_THRESHOLD</code> overrides the saved setting. Eligible sessions have no count cap.</p>
-              </article>
+                <div class="board-row">
+                  <span class="task-id">T-2</span>
+                  <span class="pill pill-muted">pending</span>
+                  <span class="task-title">Audit prior API decision in SQLite</span>
+                </div>
+              </div>
+
+              <p class="term-section-label">LIVE EXECUTION TRACE</p>
+              <div class="term-log">
+                <div class="term-line">
+                  <span class="sig">→</span>
+                  <span><strong>subagent_spawn</strong>({ task_id: "T-1", worktree: true })</span>
+                </div>
+                <div class="term-line">
+                  <span class="sig">↳</span>
+                  <span>branch <strong>pi-subagent/sub-1</strong> isolated · chat stays unblocked</span>
+                </div>
+                <div class="term-line">
+                  <span class="ok">✓</span>
+                  <span><strong>followUp callback</strong>: tests pass, diff ready → T-1.subagentId cleared</span>
+                </div>
+                <div class="term-line">
+                  <span class="sig">→</span>
+                  <span><strong>subagent_cleanup</strong>({ job_id: "sub-1" }) · worktree removed</span>
+                </div>
+              </div>
             </div>
-            <aside class="source-verification">
-              <span class="independent-tag">Source-checking tools</span>
-              <div><h3><code>fetch_session</code> stays with the main agent</h3><p>Expand an indexed hit with neighboring turns for a specific evidence gap during Discussion. Keep each private answer within its historical session. Fetching starts through an explicit tool call.</p></div>
-            </aside>
-            <div class="routing-arrow" aria-hidden="true">↓</div>
-            <div class="routing-outcome routing-node"><span class="node-kicker">Compared by the main agent</span><strong>Cited conclusion</strong><small>findings · decisions · uncertainty · actions</small></div>
-            <p class="route-principle"><span aria-hidden="true">✓</span> Indexed turns for cross-session evidence. Read-only branch recovery for each historical agent.</p>
-          </figure>
+          </aside>
         </section>
-        <section class="workflow section-grid" id="workflow" aria-labelledby="workflow-title">
-          <div class="section-intro">
-            <p class="eyebrow">The SQLite historical-review workflow</p>
-            <h2 id="workflow-title">Evidence first. Conclusions second.</h2>
-            <p>Historical review uses Normal or Discussion to collect evidence. Saved metadata helps locate relevant files. After the final response, the extension attempts to archive completed retrievals as draft minutes.</p>
-            <a class="text-link" href="https://github.com/shengxiao20/pi-session-memory#use-your-history">Read the history workflow <span aria-hidden="true">↗</span></a>
+
+        <!-- Signal Strip -->
+        <div class="signal-strip" aria-label="Core capabilities overview">
+          <strong>Built natively for Pi 1.11+</strong>
+          <div class="signal-items">
+            <span>Async Git Worktrees</span>
+            <span>·</span>
+            <span>Branch-Local Tasks</span>
+            <span>·</span>
+            <span>Decompaction Readback</span>
+            <span>·</span>
+            <span>SQLite FTS5 + Discussion</span>
+            <span>·</span>
+            <span>OKF Knowledge</span>
           </div>
-          <ol class="workflow-steps">
-            <li><span class="step-number" aria-hidden="true">01</span><div><h3>Locate saved knowledge</h3><p>Each request includes managed meeting frontmatter, paths, and the configured root. Read selected minutes and linked evidence with native tools; metadata alone proves no claim.</p></div></li>
-            <li><span class="step-number" aria-hidden="true">02</span><div><h3>Retrieve historical evidence</h3><p>Search global history and entity-matched project sessions, or narrow to an explicit local date window with <code>from_date</code> and <code>to_date</code>. Historical appends retrieve fresh evidence. Expand exact turns for a specific context gap.</p></div></li>
-            <li><span class="step-number" aria-hidden="true">03</span><div><h3>Review or consult</h3><p>Compare answers within their historical sessions. Record explicit decision replacements. Cite timestamps or an explicit session relationship before assigning session order.</p></div></li>
-            <li><span class="step-number" aria-hidden="true">04</span><div><h3>Archive and validate</h3><p>Completed historical retrievals are automatically archived as draft minutes after the final response. For requested current-context saves or edits, generate headers and indexes, write with native file tools, and run <code>validate_okf</code>. Keep recorded decisions, deployment verification, and uncertainty separate.</p></div></li>
-          </ol>
-        </section>
-        <section class="workflow saved-knowledge" id="save-update" aria-labelledby="save-update-title">
-          <div class="section-intro">
-            <p class="eyebrow">Saved knowledge</p>
-            <h2 id="save-update-title">Choose what to save or append.</h2>
-            <p>Current-context saves use visible dialogue only. Historical saves use returned evidence. For either append, Pi reads the selected original minutes and linked sources.</p>
-            <p>Appends preserve the original <code>meeting_id</code>, location, earlier text, and evidence. New sources use unused IDs and filenames. Chat output stays independent from the saved file.</p>
-            <a class="text-link" href="https://github.com/shengxiao20/pi-session-memory#save-or-update-knowledge">Read save and append examples <span aria-hidden="true">↗</span></a>
+        </div>
+
+        <!-- Core Capabilities Bento -->
+        <section class="section" aria-labelledby="capabilities-title">
+          <div class="section-head">
+            <p class="eyebrow">Capabilities</p>
+            <h2 id="capabilities-title">One extension for memory, tasks, and parallel execution.</h2>
+            <p>
+              Everything stays local on your machine, integrates with native Pi sessions and file tools,
+              and keeps your main context window focused.
+            </p>
           </div>
-          <div class="features">
-            <article class="feature">
-              <span class="feature-number" aria-hidden="true">01 /</span>
-              <h3>New current-context save</h3>
-              <p>Ask Pi to save the current conversation as OKF. Pi uses native file tools to write an Agent-supplied snapshot and runs <code>validate_okf</code>.</p>
+          <div class="grid-3">
+            <article class="card">
+              <p class="card-kicker">01 / PARALLEL WORKERS</p>
+              <h3>Async Worktree Subagents</h3>
+              <p>
+                Opt in with <code>subagentEnable: true</code> to dispatch non-blocking background Pi
+                workers on isolated Git worktrees with automatic <code>followUp</code> callbacks.
+              </p>
+              <a class="card-link" href="#subagents">Explore subagents →</a>
             </article>
-            <article class="feature">
-              <span class="feature-number" aria-hidden="true">02 /</span>
-              <h3>Current-context append</h3>
-              <p>Ask Pi to append the revised plan using only this conversation. Pi reads the original files, adds current-context evidence, preserves prior citations, and validates.</p>
+            <article class="card">
+              <p class="card-kicker">02 / TASK CONTINUITY</p>
+              <h3>Branch-Local Tasks</h3>
+              <p>
+                Persist goals, constraints, facts, progress, and active <code>subagentId</code> in
+                native Pi session entries. Survives compaction, forks, and reopens.
+              </p>
+              <a class="card-link" href="#tasks">See task auto-binding →</a>
             </article>
-            <article class="feature">
-              <span class="feature-number" aria-hidden="true">03 /</span>
-              <h3>Historical append</h3>
-              <p>Ask Pi to append newly available historical evidence. Pi retrieves and compares evidence, closes any consultation, then edits and validates the selected files.</p>
+            <article class="card">
+              <p class="card-kicker">03 / CURRENT SESSION</p>
+              <h3>Compacted History Readback</h3>
+              <p>
+                Remember discussing something earlier in this session? Read exact stored messages
+                before the latest compaction boundary without leaving your branch.
+              </p>
+              <a class="card-link" href="#current-session-readback">Read decompaction flow →</a>
+            </article>
+            <article class="card">
+              <p class="card-kicker">04 / CROSS-SESSION</p>
+              <h3>SQLite FTS5 &amp; Discussion</h3>
+              <p>
+                Search indexed conversation turns across projects or consult private historical
+                session workers in parallel to compare how decisions evolved.
+              </p>
+              <a class="card-link" href="#sqlite-history">Compare retrieval routes →</a>
+            </article>
+            <article class="card">
+              <p class="card-kicker">05 / PORTABLE KNOWLEDGE</p>
+              <h3>Cited OKF Markdown</h3>
+              <p>
+                Automatically archive completed historical retrievals as draft Meeting Minutes with
+                verifiable sibling evidence files, generated frontmatter, and validated indexes.
+              </p>
+              <a class="card-link" href="#save-update">Inspect OKF authoring →</a>
+            </article>
+            <article class="card">
+              <p class="card-kicker">06 / QUALITY &amp; SEMANTICS</p>
+              <h3>RSI Reviews &amp; Ontologies</h3>
+              <p>
+                Audit aborted sessions with <code>rsi_scan_sessions</code> /
+                <code>rsi_review_sessions</code>, and query or validate local Turtle / SHACL Core
+                ontologies with read-only SPARQL.
+              </p>
+              <a class="card-link" href="#architecture">View source architecture →</a>
             </article>
           </div>
         </section>
-        <aside class="route-boundary" aria-labelledby="authoring-limits-title">
-          <h3 id="authoring-limits-title">Native file editing. Explicit validation limits.</h3>
-          <p>You can authorize folder reorganization without a fixed writer interface. Preserve sources and identities, update navigation, and validate the collection afterward. Native operations provide no multi-file rollback.</p>
-          <p>Managed OKF discovery reads <code>minutes.md</code> under <code>knowledge_root/meetings/</code>. <code>validate_okf</code> accepts root-relative paths, requires directory indexes and sibling Markdown evidence links, and checks structure rather than claim accuracy.</p>
-          <p><code>validate_ontology</code> accepts explicit data paths and a SHACL path or <code>null</code>. The local parser limits each file to 40,000 UTF-8 bytes and 1,500 lines. SHACL Core runs without fetching imports; zero targeted nodes means no data nodes were checked.</p>
-          <p>Successful Turtle or SHACL validation establishes local conformance. SDK-specific compilation, runtime behavior, and deployment require separate evidence. Ontology search and preview read files in the configured library.</p>
-          <p>The source removes the old OKF writer and ontology draft tools. Reload or restart Pi to load changed registrations and prompts. Existing saved files remain in place.</p>
-        </aside>
-        <aside class="boundaries" aria-labelledby="boundaries-title">
-          <h2 id="boundaries-title">Local storage. Explicit model choices.</h2>
-          <p>Current-branch readback and SQLite retrieval run locally. Trajectory evaluation scans native <code>.jsonl</code> sessions with at least 3 aborts without writing files or SQLite rows, sending the redacted trace and harness inventory to an isolated Pi evaluator and posting the feedback into active chat context. Retrieved evidence enters model context. Optional relevance filtering sends transcript fragments to your configured service. Discussion uses your Pi model and in-memory session copies, preserving source transcripts. Catalogue metadata is sent to the main model. Native file operations follow Pi's normal session persistence; authored evidence can also appear in JSONL.</p>
-          <a class="text-link" href="https://github.com/shengxiao20/pi-session-memory#data-and-model-use">Review model use <span aria-hidden="true">↗</span></a>
-        </aside>
-        <section class="getting-started section-grid" id="get-started" aria-labelledby="get-started-title">
-          <div class="section-intro">
-            <p class="eyebrow">Get started</p>
-            <h2 id="get-started-title">Bring your history<br>into the next session.</h2>
-            <p>You need Pi and native Pi session files. This shared format supports both transcript retrieval and Discussion activation.</p>
-            <a class="text-link" href="https://github.com/shengxiao20/pi-session-memory/blob/main/prompts/setup.md">Read the setup guide <span aria-hidden="true">↗</span></a>
+
+        <!-- 4.0.0 Subagents Section -->
+        <section class="section" id="subagents" aria-labelledby="subagents-title">
+          <div class="section-head">
+            <p class="eyebrow">New in v4.0.0 · Async Subagents</p>
+            <h2 id="subagents-title">Isomorphic background workers with Git worktree isolation.</h2>
+            <p>
+              No rigid personas, no blocking loops. Each subagent inherits your main Pi agent's model,
+              thinking level, tools, and config, runs asynchronously in the background, and delivers
+              results automatically via an event-driven <code>followUp</code> turn.
+            </p>
           </div>
-          <ol class="setup-steps">
-            <li><h3>Install from npm</h3><p>Use the command above. Restart Pi or run <code>/reload</code> to load the extension.</p></li>
-            <li><h3>Choose your settings</h3><p>Open <code>/pi-session-memory</code> and select <q>Agentic setup</q>. The guide explains one option at a time. Review the proposed settings and approve the final save.</p></li>
-            <li><h3>Edit your configuration</h3><p>Open <code>/pi-session-memory</code> and select <q>Edit configuration</q>. Aligned rows show variable names with required/optional and <code>now: value</code> labels. Saved fields show current values; unset fields show defaults. Select a field to see its input rules. Enter saves immediately; Esc goes back.</p></li>
-            <li><h3>Import your existing history</h3><p>Approve the separate import after setup, or select <q>Import history</q> from the command menu. Full import can restore sessions manually deleted from SQLite. You can also select <q>Index Claude Code &amp; Codex sessions</q> to have Pi inspect local <code>~/.claude</code> and <code>~/.codex</code> JSONL files and import them with a disposable script.</p></li>
-            <li><h3>Choose the retrieval scope</h3><p>For a remembered current-session detail, ask: <q>Read our retry-limit discussion from before compaction in this session.</q> For cross-session history, ask: <q>Review our earlier OAuth renewal sessions and summarize the decisions.</q></p></li>
-            <li><h3>Evaluate aborted trajectories</h3><p>Open <code>/pi-session-memory</code> and select <q>Trajectory evaluation「RSI :D」</q> to rank sessions with at least 3 user aborts, inspect a selected trace in an isolated evaluator, and send the feedback straight to the main Pi agent without creating files.</p></li>
-          </ol>
+
+          <div class="tool-grid">
+            <div class="tool-card">
+              <span class="tool-name">subagent_spawn</span>
+              <p>
+                Dispatch 1–8 async background tasks. Pass <code>worktree: true</code> for any code
+                edits to isolate changes on a temporary <code>pi-subagent/sub-N</code> branch, and
+                optional <code>task_id</code> to auto-bind <code>Task.subagentId</code>.
+              </p>
+            </div>
+            <div class="tool-card">
+              <span class="tool-name">subagent_status</span>
+              <p>
+                Inspect live status, elapsed time, worktree branch info, and captured output for a
+                specific job or all jobs whenever you want an on-demand check.
+              </p>
+            </div>
+            <div class="tool-card">
+              <span class="tool-name">subagent_cancel</span>
+              <p>
+                Terminate a queued or running subprocess cleanly, optionally removing its temporary
+                worktree and clearing the linked task's <code>subagentId</code>.
+              </p>
+            </div>
+            <div class="tool-card">
+              <span class="tool-name">subagent_cleanup</span>
+              <p>
+                After reviewing diffs and tests and merging into your main branch, remove the
+                temporary worktree directory and branch in one call.
+              </p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="callout">
+              <h3>Opt-in by default — zero prompt bloat when disabled</h3>
+              <p>
+                <code>subagentEnable</code> defaults to <code>false</code>. When off, no
+                <code>subagent_*</code> tools are registered at startup. Enable it in
+                <code>/pi-session-memory → Edit configuration</code>, via <code>configure_memory</code>,
+                or per run with an environment variable:
+              </p>
+              <pre class="code-block">PI_SESSION_MEMORY_SUBAGENT_ENABLE=true pi</pre>
+            </div>
+            <div class="callout">
+              <h3>Built-in safety guards</h3>
+              <p>
+                Child workers run with <code>PI_SUBAGENT_DEPTH &gt;= 1</code> and cannot recursively
+                spawn more subagents. Switching sessions suppresses stale callbacks from prior
+                sessions, and <code>session_shutdown</code> automatically terminates active child
+                processes.
+              </p>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="compare-table" aria-label="subagent_spawn versus codemode">
+              <thead>
+                <tr>
+                  <th>Pattern</th>
+                  <th>Prefer <code>codemode</code></th>
+                  <th>Prefer <code>subagent_spawn</code></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Best for</td>
+                  <td>Deterministic multi-tool batching, joins, and filtering large outputs in JS.</td>
+                  <td>Independent reasoning, multi-turn debugging, context isolation, or parallel code edits.</td>
+                </tr>
+                <tr>
+                  <td>Execution</td>
+                  <td>Synchronous sandbox script inside the current turn.</td>
+                  <td>Non-blocking background Pi process with automatic <code>followUp</code> callback.</td>
+                </tr>
+                <tr>
+                  <td>Code isolation</td>
+                  <td>Shares current working tree.</td>
+                  <td>Dedicated Git worktree &amp; branch (<code>worktree: true</code>) per worker.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
-      </main>
-      <footer class="footer">
-        <div><a class="footer-mark" href="./">pi-session-memory</a><p>A Pi extension for evidence-based historical review.</p></div>
-        <nav class="footer-links" aria-label="Project links">
-          <a href="https://github.com/shengxiao20/pi-session-memory#readme">Docs</a>
+
+        <!-- Tasks Section -->
+        <section class="section" id="tasks" aria-labelledby="tasks-title">
+          <div class="section-head">
+            <p class="eyebrow">Tasks &amp; Auto-Binding</p>
+            <h2 id="tasks-title">Branch-local task snapshots that track live subagents automatically.</h2>
+            <p>
+              Use <code>task_create</code>, <code>task_update</code>, <code>task_list</code>, and
+              <code>task_get</code> to keep goals, constraints, sourced facts, and progress across
+              long sessions — plus <code>/tasks</code> and <code>/task-search</code> for TUI
+              management and read-only cross-session discovery.
+            </p>
+          </div>
+
+          <div class="grid-3">
+            <article class="card">
+              <p class="card-kicker">AUTOMATIC LIFECYCLE SYNC</p>
+              <h3>Zero-drift <code>Task.subagentId</code></h3>
+              <p>
+                Spawning with <code>task_id</code> automatically binds <code>subagentId</code> and
+                displays <code>[subagent: sub-N]</code> on the task board. Completion, failure, or
+                cancellation clears it back to <code>null</code> automatically.
+              </p>
+            </article>
+            <article class="card">
+              <p class="card-kicker">CRASH &amp; RESTART SAFE</p>
+              <h3>Stale-ID scrubbing on <code>session_start</code></h3>
+              <p>
+                Snapshots live in native Pi session entries. On reload or session switch, any restored
+                <code>subagentId</code> not running in the current process is scrubbed automatically
+                so the board never lies.
+              </p>
+            </article>
+            <article class="card">
+              <p class="card-kicker">CROSS-SESSION DISCOVERY</p>
+              <h3>Search past work first</h3>
+              <p>
+                <code>task_search</code> and <code>task_search_get</code> scan saved snapshots across
+                discoverable sessions read-only before falling back to SQLite history search.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <!-- History Retrieval Routes -->
+        <section class="section" id="history-retrieval" aria-labelledby="history-retrieval-title">
+          <div class="section-head">
+            <p class="eyebrow">History Retrieval</p>
+            <h2 id="history-retrieval-title">Choose the exact retrieval route you need.</h2>
+            <p>
+              Current-session decompaction and SQLite history search solve different problems and keep
+              their storage boundaries cleanly separated.
+            </p>
+          </div>
+
+          <div class="grid-2">
+            <article class="card" id="current-session-readback">
+              <p class="card-kicker">01 / CURRENT-SESSION DECOMPACTION</p>
+              <h3>A detail omitted by compaction</h3>
+              <p>
+                You remember discussing it in the active session or its summary. Use
+                <code>search_compacted_history</code> and <code>read_compacted_history</code> to read
+                exact stored messages before the latest compaction boundary into ordinary tool
+                results.
+              </p>
+              <p>
+                Reads directly from the active <code>SessionManager</code> branch — does not touch
+                SQLite or auto-archive minutes.
+              </p>
+            </article>
+            <article class="card" id="sqlite-history">
+              <p class="card-kicker">02 / SQLITE HISTORY SEARCH</p>
+              <h3>Unfamiliar or cross-session evidence</h3>
+              <p>
+                Use <code>recall_memory</code> to search indexed turns with SQLite FTS5, rank by core
+                entity and recency, optionally filter with Jev (<code>review_retrieved_results</code>
+                audits filtered hits), and expand context with <code>fetch_session</code>.
+              </p>
+              <p>
+                Completed retrievals are automatically archived as cited draft OKF minutes after the
+                final answer.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <!-- Knowledge & OKF -->
+        <section class="section" id="save-update" aria-labelledby="save-update-title">
+          <div class="section-head">
+            <p class="eyebrow">Knowledge &amp; Review</p>
+            <h2 id="save-update-title">Portable Open Knowledge Format (OKF) with strict validation.</h2>
+            <p>
+              Keep conclusions separated from evidence. Application code generates frontmatter and
+              directory indexes; native Pi file tools write and edit Markdown; <code>validate_okf</code>
+              verifies local structure and evidence links.
+            </p>
+          </div>
+
+          <div class="grid-3">
+            <article class="card">
+              <p class="card-kicker">DISCUSSION MODE</p>
+              <h3>Private historical participants</h3>
+              <p>
+                When sessions pass the unique-turn threshold, Discussion starts private read-only Pi
+                workers for each historical session, supports targeted follow-ups, and cites every
+                returned <code>source_id</code>.
+              </p>
+            </article>
+            <article class="card">
+              <p class="card-kicker">OKF AUTHORING</p>
+              <h3>Code-owned headers &amp; indexes</h3>
+              <p>
+                <code>generate_okf_frontmatter</code> and <code>generate_okf_directory_index</code>
+                produce deterministic YAML and navigation without overwriting unrelated entries.
+              </p>
+            </article>
+            <article class="card">
+              <p class="card-kicker">SELF-IMPROVEMENT &amp; RDF</p>
+              <h3>RSI &amp; Local Ontologies</h3>
+              <p>
+                Review aborted sessions for harness improvements, and inspect or SHACL-validate local
+                Turtle ontologies through bounded read-only SPARQL.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <!-- Architecture -->
+        <section class="section" id="architecture" aria-labelledby="architecture-title">
+          <div class="section-head">
+            <p class="eyebrow">Source Architecture</p>
+            <h2 id="architecture-title">Clean separation between prompts, execution, and validation.</h2>
+            <p>
+              <code>prompts/</code> owns Agent-facing specifications and guidelines; <code>src/</code>
+              and <code>extensions/</code> own schemas, SQLite indexing, task snapshots, worktree
+              subagents, and validators.
+            </p>
+          </div>
+
+          <div class="arch-panel">
+            <div class="arch-panel-head">
+              <span>Static module map · pi-session-memory v4.0.0</span>
+              <span>src/subagents · src/tasks · src/recall · src/knowledge</span>
+            </div>
+            <pre class="code-block" style="margin: 0; border: 0; border-radius: 0;">Pi model request
+└─ extensions/index.ts context hook
+   ├─ presentation/MemoryContext: restore request-local history evidence
+   ├─ tasks/: inject open task board (with live [subagent: sub-N] badges) &amp; focused snapshot
+   └─ knowledge/okf-context.ts: read current meeting frontmatter and paths
+
+Main Pi agent, after a user request
+├─ subagents/: dispatch async worktree subagents, auto-sync Task.subagentId, deliver followUp callbacks
+├─ tasks/: manage branch-local snapshots &amp; read-only cross-session discovery
+├─ recall/ &amp; consultation/: return FTS5 / Discussion evidence; archive draft OKF minutes
+├─ Pi native read/write/edit/bash: inspect, create, move, or edit files
+└─ knowledge/okf-validation.ts or ontology/ontology-file-validation.ts</pre>
+            <img
+              class="arch-diagram"
+              src="./assets/codegraph-map.svg"
+              alt="Static source dependency map of pi-session-memory modules"
+            >
+            <p class="arch-caption" id="source-map-caption">
+              Static dependency overview — see <code>github-page/DESIGN.md</code> for this page's design tokens and
+              <code>README.md</code> for full configuration details.
+            </p>
+          </div>
+        </section>
+
+        <!-- Workflow / Get Started -->
+        <section class="section" id="workflow" aria-labelledby="workflow-title">
+          <div class="section-head" id="get-started">
+            <p class="eyebrow">Get Started</p>
+            <h2 id="workflow-title">Up and running in three commands.</h2>
+            <p>
+              Works out of the box with local Pi sessions. Optional features like Jev relevance
+              filtering and async worktree subagents stay opt-in until you enable them.
+            </p>
+          </div>
+
+          <div class="grid-3">
+            <div class="step-card">
+              <span class="step-num">1</span>
+              <h3>Install the package</h3>
+              <p>
+                Run <code>pi install npm:pi-session-memory</code> and restart or reload Pi to
+                register the extension and slash commands.
+              </p>
+            </div>
+            <div class="step-card">
+              <span class="step-num">2</span>
+              <h3>Configure &amp; opt in</h3>
+              <p>
+                Open <code>/pi-session-memory → Edit configuration</code> to set your knowledge root,
+                toggle <code>subagentEnable</code>, or configure recall mode.
+              </p>
+            </div>
+            <div class="step-card">
+              <span class="step-num">3</span>
+              <h3>Import &amp; work</h3>
+              <p>
+                Backfill existing Pi history when ready, track work with <code>/tasks</code>, and
+                dispatch parallel worktree subagents on demand.
+              </p>
+            </div>
+          </div>
+
+          <!-- Star CTA Banner -->
+          <div class="cta-banner">
+            <div>
+              <h3>Find pi-session-memory useful?</h3>
+              <p>
+                Give the repository a Star on GitHub — it helps more Pi users discover local-first
+                session memory, branch-local tasks, and async worktree subagents.
+              </p>
+            </div>
+            <div class="cta-actions">
+              <a class="btn btn-primary" href="https://github.com/shengxiao20/pi-session-memory">
+                <span class="star-icon" aria-hidden="true">★</span> Star on GitHub
+              </a>
+              <a class="btn" href="https://github.com/shengxiao20/pi-session-memory/blob/main/CHANGELOG.md">
+                Read v4.0.0 Changelog
+              </a>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>pi-session-memory v4.0.0 · MIT License</span>
+        <div class="footer-links">
           <a href="https://github.com/shengxiao20/pi-session-memory">GitHub</a>
           <a href="https://www.npmjs.com/package/pi-session-memory">npm</a>
-          <a href="https://github.com/shengxiao20/pi-session-memory/blob/main/LICENSE">MIT license</a>
-        </nav>
-      </footer>
-    </div>
+          <a href="https://github.com/shengxiao20/pi-session-memory/blob/main/CHANGELOG.md">Changelog</a>
+          <a href="https://github.com/shengxiao20/pi-session-memory/issues">Issues</a>
+        </div>
+      </div>
+    </footer>
   </body>
 </html>

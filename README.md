@@ -1,13 +1,16 @@
 # pi-session-memory
 
+[![GitHub stars](https://img.shields.io/github/stars/shengxiao20/pi-session-memory?style=social)](https://github.com/shengxiao20/pi-session-memory)
 [![npm version](https://img.shields.io/npm/v/pi-session-memory?color=cb3837&logo=npm)](https://www.npmjs.com/package/pi-session-memory)
 [![npm downloads](https://img.shields.io/npm/dm/pi-session-memory?color=cb3837&logo=npm)](https://www.npmjs.com/package/pi-session-memory)
 [![Pi package](https://img.shields.io/badge/Pi-package-6B5BFF)](https://pi.dev/packages)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+> ⭐ If you find **pi-session-memory** useful, please consider [starring the GitHub repository](https://github.com/shengxiao20/pi-session-memory) — it really helps more Pi users discover the project!
+
 Track local tasks across long conversations, recover compacted session details, search Pi history, compare historical perspectives, and build reusable knowledge.
 
-[Project website](https://shengxiao20.github.io/pi-session-memory/) · [npm](https://www.npmjs.com/package/pi-session-memory) · [CHANGELOG.md](CHANGELOG.md)
+[GitHub](https://github.com/shengxiao20/pi-session-memory) · [Project website](https://shengxiao20.github.io/pi-session-memory/) · [npm](https://www.npmjs.com/package/pi-session-memory) · [CHANGELOG.md](CHANGELOG.md)
 
 [![npm download history](.github/assets/npm-download-history.svg)](https://www.npmjs.com/package/pi-session-memory)
 
@@ -15,7 +18,8 @@ The [download-history workflow](.github/workflows/download-history.yml) updates 
 
 ## Core features
 
-- **Track work across turns.** Keep branch-local task snapshots with progress, evidence references, status, and independent focus; browse historical snapshots read-only.
+- **Track work across turns.** Keep branch-local task snapshots with progress, evidence references, status, active `subagentId`, and independent focus; browse historical snapshots read-only.
+- **Run async worktree subagents.** Opt in with `subagentEnable: true` to dispatch non-blocking background Pi workers in isolated Git worktrees with automatic `followUp` completion callbacks and task auto-binding.
 - **Recover remembered details.** Search and read compacted messages on the active Pi session branch, including stored tool arguments and results.
 - **Find past decisions.** Search indexed transcript turns with SQLite FTS5, and narrow to an explicit local calendar-date window (`from_date` / `to_date`) when requested. Put the core entity first; results rank by literal entity-phrase coverage and recency.
 - **Compare historical perspectives.** Discussion automatically consults eligible historical Pi agents, then lets you ask private follow-up questions.
@@ -47,7 +51,7 @@ To update the package, run `pi update`.
 
 For substantive work, Pi can create a local task to preserve its goal, progress, constraints, sourced facts, references, and dependencies. The task tools are `task_create`, `task_update`, `task_list`, and `task_get`. Creation is guided by prompts, not enforced by the runtime.
 
-Each task has a work status: `pending`, `in_progress`, `waiting`, `paused`, `completed`, or `canceled`. Focus is separate from status: selecting a task does not mean work is running. Completing or canceling the focused task clears focus; canceled tasks are hidden from the default lists, not deleted. Waiting means a genuine unmet condition and paused means an intentional pause, not merely that a turn ended.
+Each task has a work status: `pending`, `in_progress`, `waiting`, `paused`, `completed`, or `canceled`, plus an optional active worker field `subagentId: string | null` (default `null`). Focus is separate from status: selecting a task does not mean work is running. Completing or canceling the focused task clears focus; canceled tasks are hidden from the default lists, not deleted. Waiting means a genuine unmet condition and paused means an intentional pause, not merely that a turn ended. When a task is dispatched via `subagent_spawn` with `task_id`, `subagentId` is bound automatically (and shown as `[subagent: sub-N]` on the task board), cleared back to `null` on completion, failure, or cancellation, and scrubbed on `session_start` if a restored snapshot references a job no longer running in this process. `task_update` also accepts `subagent_id` for manual overrides.
 
 Use `/tasks` to inspect and manage the current branch. The model receives an open-task summary and, normally, the focused snapshot. Mention `@T-1` or `#T-1` to select a task snapshot explicitly; a bare `T-1` does not trigger automatic selection. A single valid, nonterminal reference can also switch focus. IDs are branch-local and can be reused after a rewind or fork.
 
@@ -56,6 +60,16 @@ Snapshots are stored in native Pi session entries and restored from the current 
 For prior work, Pi checks relevant current-branch tasks, then can use `task_search` and `task_search_get` to find and read saved snapshots across discoverable sessions. Search requires every keyword to match and does not translate keywords. Snapshots may be stale and are not proof of an original discussion: use conversation history for missing details or verification. To continue historical work, create a new local task referencing the source. Global search results are not automatically injected into context.
 
 Use `/task-search` to browse without keywords: select a workspace, then a task to view its read-only snapshot. Esc returns to the workspace list; Esc during scanning cancels it. Completed tasks are shown and canceled tasks hidden. Discovery scans the standard Pi session directory and the current session directory, so custom locations elsewhere may be missed. It does not modify source sessions or require SQLite.
+
+## Run async worktree subagents
+
+When enabled, Pi can split independent work into background workers using `subagent_spawn`, `subagent_status`, `subagent_cancel`, and `subagent_cleanup`.
+
+- **Opt-in by default (`subagentEnable: false`).** When disabled, no `subagent_*` tools are registered at startup so main-session prompt tokens stay lean. Enable it in `/pi-session-memory → Edit configuration`, via `configure_memory`, or per run with `PI_SESSION_MEMORY_SUBAGENT_ENABLE=true` (or `false` to override `config.json`). Disabling it mid-session immediately blocks new `subagent_spawn` dispatches.
+- **Isomorphic and non-blocking.** Each subagent inherits the main Pi agent's model, thinking level, tools, and configuration, runs asynchronously without blocking the chat, and notifies the main agent automatically via an event-driven `followUp` callback when it finishes.
+- **Git worktree isolation.** Pass `worktree: true` for any subagent that modifies code. Each job runs on its own temporary branch (`pi-subagent/sub-N`) and worktree directory so parallel edits never collide with the main workspace. After reviewing diffs and tests and merging changes, run `subagent_cleanup` to remove the worktree and branch.
+- **Safety guards.** Child subagents receive `PI_SUBAGENT_DEPTH >= 1` and cannot spawn further subagents; switching sessions suppresses stale callbacks from prior sessions; `session_shutdown` terminates running subprocesses.
+- **When to use `subagent_spawn` vs. `codemode`.** Prefer `codemode` for deterministic multi-tool batching or output filtering; use `subagent_spawn` when work needs independent reasoning, multi-turn debugging, context isolation, or parallel code edits.
 
 ## Choose the history retrieval route
 
@@ -266,6 +280,7 @@ Main Pi agent, after a user request
 ├─ recall/ and consultation/: return evidence; close participants
 ├─ presentation/memory-output.ts: archive completed historical retrievals after the final response
 ├─ tasks/: manage branch-local snapshots and read-only cross-session discovery
+├─ subagents/: dispatch async worktree subagents and deliver followUp callbacks
 ├─ Pi native read/write/edit/bash: inspect, create, move, or edit files
 └─ knowledge/okf-validation.ts or ontology/ontology-file-validation.ts
    └─ return diagnostics → main agent corrects files → validate again

@@ -49,12 +49,15 @@ function formatOpenTaskIndexLine(
   activeTaskId: string | null,
 ): string {
   const activeMarker = task.id === activeTaskId ? " [ACTIVE]" : "";
+  const subagentMarker = task.subagentId
+    ? ` [subagent: ${task.subagentId}]`
+    : "";
   const blocked =
     task.blockedBy.length > 0
       ? ` (blocked_by: ${task.blockedBy.join(", ")})`
       : "";
   const progress = task.progress ? ` — ${task.progress}` : "";
-  return `- ${task.id}${activeMarker} [${task.status}] ${task.title}${blocked}${progress}`;
+  return `- ${task.id}${activeMarker}${subagentMarker} [${task.status}] ${task.title}${blocked}${progress}`;
 }
 
 /**
