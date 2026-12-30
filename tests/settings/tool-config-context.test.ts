@@ -3,20 +3,17 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
-  formatDiscussionContext,
+  formatRecallContext,
   withConfigContext,
 } from "../../src/settings/tool-config-context.ts";
 import { DEFAULT_JEV_CONNECTION, type SessionMemoryConfig } from "../../src/settings/config.ts";
 
-const discussionConfig: SessionMemoryConfig = {
+const baseConfig: SessionMemoryConfig = {
   recallLimit: 20,
-  recallMode: "discussion",
-  consultation: { timeoutMs: 120_000, turnThreshold: 2 },
   jevEnable: false,
   subagentEnable: false,
   model: "nimble",
   jevConnection: { ...DEFAULT_JEV_CONNECTION },
-  knowledgePath: "/private/knowledge",
 };
 const home = mkdtempSync(join(tmpdir(), "pi-config-context-"));
 const previousHome = process.env.HOME;
@@ -26,7 +23,14 @@ process.env.USERPROFILE = home;
 const directory = join(home, ".pi", "agent", "pi-session-memory");
 mkdirSync(directory, { recursive: true });
 const configPath = join(directory, "config.json");
-writeFileSync(configPath, JSON.stringify(discussionConfig));
+writeFileSync(configPath, JSON.stringify({
+  ...baseConfig,
+  // Legacy deprecated fields must be silently ignored on load.
+  recallMode: "discussion",
+  consultation: { timeoutMs: 120_000, turnThreshold: 2 },
+  knowledgePath: "/private/knowledge",
+  ontologyPath: "/private/ontology",
+}));
 
 try {
   const result = {
@@ -56,61 +60,30 @@ try {
   assert.strictEqual(plainOutput, result, "unrelated tool output remains unchanged");
   assert.equal(executions, 1);
 
-  const consultationUpdates: unknown[] = [];
-  const consultationTool = withConfigContext({
-    name: "follow_up_session",
-    label: "Follow up",
-    description: "Test consultation state in model content",
-    parameters: {} as any,
-    async execute(_id: string, _params: unknown, _signal: unknown,
-      onUpdate: ((value: unknown) => void) | undefined) {
-      writeFileSync(configPath, JSON.stringify({ ...discussionConfig, recallMode: "normal" }));
-      onUpdate?.(progress);
-      return result;
-    },
-  } as any);
-  const consultationOutput = await consultationTool.execute(
-    "call", {}, undefined, (update: unknown) => consultationUpdates.push(update), context,
-  );
-  const state = (consultationOutput.content.at(-1) as { text: string }).text;
-  assert.match(state, /configuredMode=discussion/);
-  assert.match(state, /activeMode=discussion/);
-  assert.match(state, /consultation=enabled/);
-  assert.match(state, /timeoutMs=120000/);
-  assert.doesNotMatch(state, /private\/knowledge/);
-  assert.strictEqual(consultationOutput.details, result.details);
-  assert.strictEqual(consultationUpdates[0], progress, "progress does not repeat final configuration context");
+  assert.equal(formatRecallContext(baseConfig), "Runtime state · jev=disabled · resultLimit=20");
 
-  const normalConfig = { ...discussionConfig, recallMode: "normal" as const };
-  writeFileSync(configPath, JSON.stringify(normalConfig));
-  const next = await consultationTool.execute("call", {}, undefined, undefined, context);
-  const nextState = (next.content.at(-1) as { text: string }).text;
-  assert.match(nextState, /consultation=disabled by recallMode/);
-  assert.match(nextState, /timeoutMs=120000/);
-
-  const choiceConfig = { ...discussionConfig, recallMode: "choice" as const, consultation: undefined };
-  assert.match(formatDiscussionContext(choiceConfig, "normal"), /configuredMode=choice/);
-  assert.match(formatDiscussionContext(choiceConfig, "normal"), /activeMode=normal/);
-  assert.match(formatDiscussionContext(choiceConfig), /consultation=not configured/);
-  assert.match(formatDiscussionContext(choiceConfig), /timeoutMs=not configured/);
-
-  const recallConfig = { ...discussionConfig, jevEnable: true, model: "jev-local" };
+  const recallConfig = { ...baseConfig, jevEnable: true, model: "jev-local" };
   writeFileSync(configPath, JSON.stringify(recallConfig));
+  const recallUpdates: unknown[] = [];
   const recallTool = withConfigContext({
     name: "recall_memory",
     label: "Recall",
     description: "Test retrieval state in model content",
     parameters: {} as any,
-    async execute() {
-      return { ...result, details: { mode: "consultation", recallMode: "discussion" } };
+    async execute(_id: string, _params: unknown, _signal: unknown, onUpdate: ((value: unknown) => void) | undefined) {
+      onUpdate?.(progress);
+      return result;
     },
   } as any);
-  const recallOutput = await recallTool.execute("recall", {}, undefined, undefined, context);
+  const recallOutput = await recallTool.execute(
+    "recall", {}, undefined, (update: unknown) => recallUpdates.push(update), context,
+  );
   const recallState = (recallOutput.content.at(-1) as { text: string }).text;
-  assert.match(recallState, /activeMode=discussion/);
   assert.ok(recallState.includes("jev=enabled (jev-local)"));
   assert.match(recallState, /resultLimit=20/);
-  assert.match(recallState, /timeoutMs=120000/);
+  assert.doesNotMatch(recallState, /private\/knowledge/);
+  assert.strictEqual(recallOutput.details, result.details);
+  assert.strictEqual(recallUpdates[0], progress, "progress does not repeat final configuration context");
 
   const failure = new Error("explicit tool failure");
   const failing = withConfigContext({
@@ -132,7 +105,7 @@ try {
     /Invalid pi-session-memory configuration/,
   );
   assert.equal(executions, 0, "invalid configuration blocks tool execution");
-  console.log("tool-config-context.test.ts: selective discussion state, validation, unchanged progress, and errors passed");
+  console.log("tool-config-context.test.ts: recall state, legacy config tolerance, validation, and errors passed");
 } finally {
   if (previousHome === undefined) delete process.env.HOME;
   else process.env.HOME = previousHome;

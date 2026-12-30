@@ -1,5 +1,28 @@
 # Changelog
 
+## [5.0.0]
+
+> ⭐ Enjoying **pi-session-memory**? Please consider giving us a Star on GitHub — it really helps more Pi users discover the project: https://github.com/shengxiao20/pi-session-memory
+
+### Removed
+
+- **OKF knowledge module:** Removed `generate_okf_frontmatter`, `generate_okf_directory_index`, `validate_okf`, per-turn OKF catalogue context injection, and automatic draft meeting-minutes archiving after historical recalls. Existing files on disk are never modified or deleted.
+- **Ontology module:** Removed `validate_ontology`, `search_ontology_catalogue`, `search_ontology_find`, `search_ontology_describe`, `search_ontology_relations`, `search_ontology`, `/pi-session-memory` ontology search/preview actions, and all RDF/SHACL/Cytoscape runtime dependencies (`oxigraph`, `n3`, `sparqljs`, `rdf-validate-shacl`, `cytoscape`, `@tpluscode/rdf-ns-builders`).
+- **Historical consultation (Discussion) module:** Removed `follow_up_session`, `finish_session_consultation`, `cancel_session_consultation`, per-call `recallMode` selection (`choice` / `normal` / `discussion`), and `PI_SESSION_MEMORY_DISCUSSION_TURN_THRESHOLD`.
+- **Agentic setup workflow:** Removed the `/pi-session-memory → Agentic setup` menu action, `setup_memory` and `configure_memory` tools, and `prompts/setup.md`. Direct configuration editing remains available via `/pi-session-memory → Edit configuration`.
+- **Trajectory evaluation (RSI) module:** Removed `/pi-session-memory → Trajectory evaluation「RSI :D」`, `rsi_scan_sessions`, `rsi_review_sessions`, `src/rsi/`, and the `yaml` runtime dependency.
+
+### Added
+
+- **On-demand tool context activation:** Conditional tools (`search_compacted_history`, `read_compacted_history`, `review_retrieved_results`) register with `defaultActive: false` and activate automatically only when the active branch has compaction entries or `jevEnable: true`. Low-frequency SQLite admin tools (`get_memory_stats`, `backfill_memory`, `clean_memory_tool_turns`) register with `exposure: "deferred"` under the `memory_admin` namespace and activate automatically when triggered from `/pi-session-memory`.
+
+### Changed
+
+- Simplified `recall_memory` to query SQLite FTS5 directly (with optional Jev relevance filtering) and return transcript snippets paired with `fetch_session`.
+- Renamed `/pi-session-memory → Database session management` (and its TUI view heading) to **Sqlite index insight**.
+- Removed `knowledgePath`, `ontologyPath`, `recallMode`, and `consultation` from configuration schemas and `/pi-session-memory → Edit configuration`.
+- **Backward-compatible config loading:** Existing `~/.pi/agent/pi-session-memory/config.json` files containing deprecated keys (`knowledgePath`, `ontologyPath`, `recallMode`, `consultation`, `enableDiscussion`, `obsidianExportEnabled`, `obsidianVaultPath`) are silently tolerated on read and automatically stripped on the next approved save while preserving unrelated custom keys.
+
 ## [4.0.0]
 
 > ⭐ Enjoying **pi-session-memory**? Please consider giving us a Star on GitHub — it really helps more Pi users discover the project: https://github.com/shengxiao20/pi-session-memory

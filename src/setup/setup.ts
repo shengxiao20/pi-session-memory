@@ -4,18 +4,12 @@ import { CONFIG_FIELDS, ENVIRONMENT_INPUTS } from "./config-fields.ts";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { getMemoryConfigPath, validateMemoryConfig } from "../settings/config.ts";
-import { resolveKnowledgePath } from "../knowledge/publication/knowledge-storage.ts";
-import { resolveOntologyPath } from "../ontology/ontology-path.ts";
 
-const GUIDE_PATH = fileURLToPath(new URL("../../prompts/setup.md", import.meta.url));
-export { SETUP_NOTICE, SETUP_REQUEST } from "../../prompts/guidance.ts";
-
-/** Load the packaged guide and raw current settings. Only an explicitly missing file is a new setup. */
+/** Load raw current settings and editable field metadata. Only an explicitly missing file is a new setup. */
 export function readMemorySetup() {
   const config_path = getMemoryConfigPath();
-  return { guide_path: GUIDE_PATH, config_path, configuration: _readConfiguration(config_path), fields: CONFIG_FIELDS, environment_inputs: ENVIRONMENT_INPUTS, guide: fs.readFileSync(GUIDE_PATH, "utf8") };
+  return { config_path, configuration: _readConfiguration(config_path), fields: CONFIG_FIELDS, environment_inputs: ENVIRONMENT_INPUTS };
 }
 
 /** Validate and atomically save approved settings without starting services or touching the transcript index. */
@@ -26,14 +20,16 @@ export function configureMemory(configuration: Record<string, unknown>) {
   // Complete supported settings replace the old settings; unrelated top-level keys remain.
   const proposed: Record<string, unknown> = { ...current };
   for (const key of Object.keys(setupConfigurationSchema.properties)) delete proposed[key];
-  // Remove retired top-level keys only during an explicitly approved save. Never infer a knowledge path.
+  // Remove retired top-level keys only during an explicitly approved save.
   delete proposed.enableDiscussion;
+  delete proposed.recallMode;
+  delete proposed.consultation;
+  delete proposed.knowledgePath;
+  delete proposed.ontologyPath;
   delete proposed.obsidianExportEnabled;
   delete proposed.obsidianVaultPath;
   Object.assign(proposed, configuration);
-  const normalized = validateMemoryConfig(proposed, config_path);
-  resolveKnowledgePath(normalized);
-  resolveOntologyPath(normalized);
+  validateMemoryConfig(proposed, config_path);
   fs.mkdirSync(dirname(config_path), { recursive: true });
   const pending = join(dirname(config_path), `.config-${randomUUID()}.pending`);
   try {

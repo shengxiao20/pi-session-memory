@@ -1,25 +1,11 @@
-// Shared identifiers for tool registration and prompt text.
+/** Canonical Pi tool names shared across prompts and registration modules. */
 export const TOOL_NAMES = {
-  inspectMemoryKnowledge: "inspect_memory_knowledge",
-  readMemoryKnowledge: "read_memory_knowledge",
-  generateOkfFrontmatter: "generate_okf_frontmatter",
-  generateOkfDirectoryIndex: "generate_okf_directory_index",
-  validateOkf: "validate_okf",
-  recallMemory: "recall_memory",
-  fetchSession: "fetch_session",
   searchCompactedHistory: "search_compacted_history",
   readCompactedHistory: "read_compacted_history",
+  recallMemory: "recall_memory",
   reviewRetrievedResults: "review_retrieved_results",
-  followUpSession: "follow_up_session",
-  finishSessionConsultation: "finish_session_consultation",
-  finishMemoryRecall: "finish_memory_recall",
-  writeOkf: "write_okf",
-  cancelSessionConsultation: "cancel_session_consultation",
+  fetchSession: "fetch_session",
   getMemoryStats: "get_memory_stats",
   backfillMemory: "backfill_memory",
   cleanMemoryToolTurns: "clean_memory_tool_turns",
-  setupMemory: "setup_memory",
-  configureMemory: "configure_memory",
-  rsiScanSessions: "rsi_scan_sessions",
-  rsiReviewSessions: "rsi_review_sessions",
 } as const;

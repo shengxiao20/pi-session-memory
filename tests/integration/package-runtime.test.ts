@@ -32,22 +32,6 @@ try {
     mkdirSync(dirname(peerPath), { recursive: true });
     symlinkSync(join(hostModules, peer), peerPath, "dir");
   }
-  const constraintsUrl = pathToFileURL(join(installed, "src/ontology/engine/ontology-constraints.ts")).href;
-  const validationScript = join(consumer, "validate.mjs");
-  writeFileSync(validationScript, `
-    import assert from "node:assert/strict";
-    const { parseConstraints, validateOntology } = await import(${JSON.stringify(constraintsUrl)});
-    const shapes = parseConstraints('@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix ex: <https://example.org/> . @prefix xsd: <http://www.w3.org/2001/XMLSchema#> . ex:S a sh:NodeShape ; sh:targetNode ex:a ; sh:property [ sh:path ex:age ; sh:datatype xsd:integer ] .');
-    const valid = await validateOntology('@prefix ex: <https://example.org/> . ex:a ex:age 42 .', shapes);
-    assert.equal(valid.conforms, true);
-    assert.equal(valid.targeted_nodes, 1);
-    const invalid = await validateOntology('@prefix ex: <https://example.org/> . @prefix xsd: <http://www.w3.org/2001/XMLSchema#> . ex:a ex:age "adult"^^xsd:integer .', shapes);
-    assert.equal(invalid.conforms, false);
-    assert.ok(invalid.results.some(result => result.constraint.value.endsWith("DatatypeConstraintComponent")));
-  `);
-  const validation = spawnSync(process.execPath, [validationScript], { cwd: consumer, encoding: "utf8" });
-  assert.equal(validation.error, undefined);
-  assert.equal(validation.status, 0, validation.stderr);
   const importExtension = `const { default: extension } = await import(${JSON.stringify(pathToFileURL(join(installed, "extensions/index.ts")).href)});`;
   const importSetup = `const { readMemorySetup } = await import(${JSON.stringify(pathToFileURL(join(installed, "src/setup/setup.ts")).href)});`;
   let runIndex = 0;
@@ -68,9 +52,6 @@ try {
   assert.ok(!existsSync(join(temporary, "unused.db"))
     && !existsSync(join(temporary, "home/.pi/agent/pi-session-memory/config.json")),
   "import and read-only setup create no history or configuration");
-  rmSync(join(installed, "prompts/setup.md"));
-  const missingGuide = runInstalled(`${importSetup}readMemorySetup();`);
-  assert.notEqual(missingGuide.status, 0, "missing Markdown must fail");
   rmSync(join(installed, "prompts/tools.ts"));
   const missingModule = runInstalled(importExtension);
   assert.notEqual(missingModule.status, 0, "missing static prompt module must fail");

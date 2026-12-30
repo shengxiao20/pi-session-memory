@@ -84,5 +84,5 @@ function _verifyIntegrity(db: DatabaseSync): void {
 
 /** Report only counts and paths; never return the deleted turn bodies. */
 export function formatMemoryToolCleanup(result: MemoryToolCleanupResult): string {
-  return `[session-memory] SQLite cleanup removed ${result.removed_turns} package-tool turns; ${result.after_turns} turns remain.\nDatabase: ${result.database_path}\nBackup: ${result.backup_path}\nJSONL and saved OKF files are unchanged. Existing model context and compaction summaries are not cleared.`;
+  return `[session-memory] SQLite cleanup removed ${result.removed_turns} package-tool turns; ${result.after_turns} turns remain.\nDatabase: ${result.database_path}\nBackup: ${result.backup_path}\nSource JSONL files are unchanged. Existing model context and compaction summaries are not cleared.`;
 }

@@ -9,24 +9,7 @@ export const NO_ADDITIONAL_PROJECT_TURNS =
 export const NO_PROJECT_DISCOVERY_WITHOUT_ENTITIES =
   "Project directory discovery was skipped because no entities were " +
   "supplied for this date-window query.";
-export const RECALL_MODE_CANCELLED =
-  "Recall mode selection cancelled. No transcripts were added and " +
-  "no historical agents were opened.";
-
-export function discussionFallbackResponse(reason: string): string {
-  return (
-    "# Discussion fallback · normal transcript mode\n" +
-    `**Reason:** ${reason}\n` +
-    "The same recalled transcript evidence follows."
-  );
-}
 export const NO_PERSISTED_TURNS = "No persisted turns in the requested range.";
-export const AUTO_RECALL_OKF_NOTICE =
-  "The extension automatically saves draft OKF minutes after the final " +
-  "assistant response for each completed history retrieval. It appends " +
-  "the saved path or any write error to that response. Do not ask for " +
-  "approval or create a duplicate. Cancelled and failed retrievals are " +
-  "not saved.";
 
 export function globalRecallTitle(count: number): string {
   return `Global recall · returned turns: ${count}`;
@@ -39,26 +22,6 @@ export function projectRecallTitle(
   return (
     `Project recall · new turns: ${count} · ` +
     `duplicates removed: ${duplicatesRemoved}`
-  );
-}
-
-export function consultationResponse(
-  consultation: string,
-  guidance: string,
-): string {
-  return (
-    `## Private historical-session consultation\n` +
-    `${consultation}\n${guidance}\n\n${AUTO_RECALL_OKF_NOTICE}`
-  );
-}
-
-export function recallEvidenceResponse(
-  evidence: string,
-  notice: string,
-  sources: string,
-): string {
-  return (
-    `${evidence}\n\n${notice}\nSources: ${sources}\n\n` + AUTO_RECALL_OKF_NOTICE
   );
 }
 

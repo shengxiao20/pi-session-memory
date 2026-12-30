@@ -21,7 +21,7 @@ cleanup();
 mkdirSync(join(historyHome, ".pi", "agent", "pi-session-memory"), { recursive: true });
 const configPath = join(historyHome, ".pi", "agent", "pi-session-memory", "config.json");
 writeFileSync(configPath, JSON.stringify({ recallLimit: 2 }));
-assert.deepEqual(getSessionMemoryConfig(), { recallMode: "choice", recallLimit: 2, jevEnable: false, subagentEnable: false, model: "nimble", jevConnection: DEFAULT_JEV_CONNECTION, knowledgePath: undefined });
+assert.deepEqual(getSessionMemoryConfig(), { recallLimit: 2, jevEnable: false, subagentEnable: false, model: "nimble", jevConnection: DEFAULT_JEV_CONNECTION });
 assert.equal(isSubagentEnabled({}), false);
 assert.equal(isSubagentEnabled({ [SUBAGENT_ENABLE_ENV]: "true" }), true);
 writeFileSync(configPath, JSON.stringify({ recallLimit: 2, subagentEnable: true }));
@@ -31,19 +31,24 @@ assert.equal(isSubagentEnabled({ [SUBAGENT_ENABLE_ENV]: "false" }), false);
 assert.throws(() => isSubagentEnabled({ [SUBAGENT_ENABLE_ENV]: "maybe" }));
 for (const model of JEV_MODELS) {
   writeFileSync(configPath, JSON.stringify({ recallLimit: 2, jevEnable: true, model }));
-  assert.deepEqual(getSessionMemoryConfig(), { recallMode: "choice", recallLimit: 2, jevEnable: true, subagentEnable: false, model, jevConnection: DEFAULT_JEV_CONNECTION, knowledgePath: undefined });
+  assert.deepEqual(getSessionMemoryConfig(), { recallLimit: 2, jevEnable: true, subagentEnable: false, model, jevConnection: DEFAULT_JEV_CONNECTION });
 }
 writeFileSync(configPath, JSON.stringify({ recallLimit: 2, model: "custom-decision-model" }));
 assert.equal(getSessionMemoryConfig().model, "custom-decision-model");
 writeFileSync(configPath, JSON.stringify({ recallLimit: 2, model: " " }));
 assert.throws(() => getSessionMemoryConfig());
-writeFileSync(configPath, JSON.stringify({ recallLimit: 2, obsidianExportEnabled: true }));
-assert.throws(() => getSessionMemoryConfig());
-writeFileSync(configPath, JSON.stringify({ recallLimit: 2, obsidianExportEnabled: true, obsidianVaultPath: "/vault" }));
-assert.throws(() => getSessionMemoryConfig());
-writeFileSync(configPath, JSON.stringify({ recallLimit: 2, knowledgePath: "/knowledge" }));
-assert.equal(getSessionMemoryConfig().knowledgePath, "/knowledge");
-assert.equal(getSessionMemoryConfig().consultation, undefined);
+// Deprecated OKF / Ontology / Consultation / Obsidian fields in legacy configs are silently ignored on read.
+writeFileSync(configPath, JSON.stringify({
+  recallLimit: 2,
+  recallMode: "discussion",
+  consultation: { timeoutMs: 9000, turnThreshold: 3 },
+  knowledgePath: "/knowledge",
+  ontologyPath: "/ontology",
+  obsidianExportEnabled: true,
+  obsidianVaultPath: "/vault",
+  enableDiscussion: true,
+}));
+assert.deepEqual(getSessionMemoryConfig(), { recallLimit: 2, jevEnable: false, subagentEnable: false, model: "nimble", jevConnection: DEFAULT_JEV_CONNECTION });
 writeFileSync(configPath, JSON.stringify({ recallLimit: 2 }));
 
 upsertSession({ session_id: "pi:project-a", source: "pi", cwd: "/workspace/project-a", started_at: 1, model_id: null, jsonl_path: "/tmp/project-a.jsonl" });

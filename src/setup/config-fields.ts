@@ -1,7 +1,5 @@
-import { join } from "node:path";
 import { CONFIG_FIELD_HELP, ENVIRONMENT_HELP } from "../../prompts/configuration.ts";
-import { getUserHomeDirectory } from "../settings/user-home.ts";
-import { DEFAULT_JEV_CONNECTION, DEFAULT_DISCUSSION_TURN_THRESHOLD, DISCUSSION_TURN_THRESHOLD_ENV, RECALL_MODES, DEFAULT_RECALL_MODE, SUBAGENT_ENABLE_ENV } from "../settings/config.ts";
+import { DEFAULT_JEV_CONNECTION, SUBAGENT_ENABLE_ENV } from "../settings/config.ts";
 
 export interface ConfigField {
   key: string;
@@ -19,11 +17,6 @@ export interface ConfigField {
 /** Shared, serializable field help for the direct editor and read-only Agent setup tool. */
 export const CONFIG_FIELDS: readonly ConfigField[] = [
   { key: "recallLimit", kind: "integer", ...CONFIG_FIELD_HELP.recallLimit, defaultValue: 20, minimum: 1 },
-  { key: "recallMode", kind: "enum", ...CONFIG_FIELD_HELP.recallMode, choices: RECALL_MODES, defaultValue: DEFAULT_RECALL_MODE },
-  { key: "consultation.timeoutMs", kind: "integer", ...CONFIG_FIELD_HELP["consultation.timeoutMs"], defaultValue: 120000, minimum: 1 },
-  { key: "consultation.turnThreshold", kind: "integer", ...CONFIG_FIELD_HELP["consultation.turnThreshold"](DISCUSSION_TURN_THRESHOLD_ENV), defaultValue: DEFAULT_DISCUSSION_TURN_THRESHOLD, minimum: 0 },
-  { key: "knowledgePath", kind: "string", ...CONFIG_FIELD_HELP.knowledgePath, defaultLabel: join(getUserHomeDirectory(), ".pi", "agent", "pi-session-memory", "knowledge") },
-  { key: "ontologyPath", kind: "string", ...CONFIG_FIELD_HELP.ontologyPath },
   { key: "jevEnable", kind: "boolean", ...CONFIG_FIELD_HELP.jevEnable, defaultValue: false },
   { key: "subagentEnable", kind: "boolean", ...CONFIG_FIELD_HELP.subagentEnable(SUBAGENT_ENABLE_ENV), defaultValue: false },
   { key: "model", kind: "string", ...CONFIG_FIELD_HELP.model, defaultValue: "nimble", requiredWhen: { key: "jevConnection.manageOllama", value: false } },
@@ -34,7 +27,6 @@ export const CONFIG_FIELDS: readonly ConfigField[] = [
 ];
 
 export const ENVIRONMENT_INPUTS = [
-  { key: DISCUSSION_TURN_THRESHOLD_ENV, ...ENVIRONMENT_HELP.discussionTurnThreshold },
   { key: SUBAGENT_ENABLE_ENV, ...ENVIRONMENT_HELP.subagentEnable },
   { key: "MEMORY_DB_PATH", ...ENVIRONMENT_HELP.databasePath },
   { key: "OLLAMA_HOST", ...ENVIRONMENT_HELP.ollamaHost },
@@ -46,10 +38,6 @@ export function createConfigDraft(raw: Record<string, unknown> | null): Record<s
   const draft: Record<string, unknown> = {};
   for (const key of new Set(CONFIG_FIELDS.map(field => field.key.split(".")[0]))) {
     if (raw && Object.hasOwn(raw, key)) draft[key] = structuredClone(raw[key]);
-  }
-  if (draft.consultation !== undefined) {
-    getConfigFieldValue(draft, "consultation.timeoutMs"); // Reject malformed groups before removing the retired field.
-    delete (draft.consultation as Record<string, unknown>).knowledgePath;
   }
   return draft;
 }

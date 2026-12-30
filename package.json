@@ -1,20 +1,18 @@
 {
   "name": "pi-session-memory",
-  "version": "4.0.0",
-  "description": "Find Pi conversation history with SQLite-backed search instead of relying on lossy summaries. Use multi-agent discussion for deeper analysis and save reusable, evidence-based knowledge.",
+  "version": "5.0.0",
+  "description": "Branch-local tasks and async Git worktree subagents for Pi, backed by local SQLite indexing and FTS5 keyword recall for untasked history.",
   "keywords": [
     "pi-package",
     "pi-extension",
+    "tasks",
+    "subagents",
+    "git-worktree",
+    "async-subagents",
     "sqlite",
+    "fts5",
     "local-first",
-    "session-memory",
-    "conversation-history",
-    "cross-session",
-    "multi-agent",
-    "agent-discussion",
-    "knowledge-management",
-    "markdown",
-    "okf"
+    "session-memory"
   ],
   "repository": {
     "type": "git",
@@ -39,14 +37,12 @@
     "lint": "bun run --bun eslint prompts/ --max-warnings=0 && bun run --bun prettier prompts/ --check",
     "format": "bun run --bun prettier prompts/ --write",
     "typecheck": "bun run --bun tsc --noEmit",
-    "test": "bun run typecheck && bun run lint && bun tests/integration/package-runtime.test.ts && bun tests/ontology/ontology.test.ts && bun tests/ontology/ontology-constraints.test.ts && bun tests/ontology/ontology-sparql.test.ts && bun tests/ontology/ontology-agent.test.ts && bun tests/ontology/ontology-preview.test.ts && bun tests/history/history-turns.test.ts && bun tests/history/compacted-history.test.ts && bun tests/integration/core.test.ts && bun tests/presentation/database-session-management.test.ts && bun tests/presentation/feedback.test.ts && bun tests/history/workspace-usage.test.ts && bun tests/history/model-pricing.test.ts && bun tests/history/fetch-turn-context.test.ts && bun tests/presentation/memory-output.test.ts && bun tests/presentation/tool-view-models.test.ts && bun tests/knowledge/memory-knowledge.test.ts && bun tests/knowledge/knowledge-index.test.ts && bun tests/knowledge/knowledge-storage.test.ts && bun tests/presentation/memory-context.test.ts && bun tests/history/memory-index-policy.test.ts && bun tests/history/memory-index-cleanup.test.ts && bun tests/setup/setup.test.ts && bun tests/setup/config-editor.test.ts && bun tests/relevance/jev-filter-semantics.test.ts && bun tests/knowledge/okf-publication-semantics.test.ts && bun tests/relevance/jev-filter.test.ts && bun tests/relevance/jev-runtime.test.ts && bun tests/recall/fts-ranking.test.ts && bun tests/recall/recall-workflow.test.ts && bun tests/integration/consultation.test.ts && bun tests/settings/tool-config-context.test.ts && bun tests/rsi/rsi.test.ts && bun tests/tasks/tasks.test.ts && bun tests/tasks/task-search.test.ts && bun tests/tasks/task-lifecycle.test.ts && bun tests/tasks/task-ui.test.ts && bun tests/subagents/subagent-worktree.test.ts && bun tests/subagents/subagent-manager.test.ts && bun tests/subagents/subagent-extension.test.ts && bun tests/site/download-chart.test.ts && bun tests/site/site.test.ts",
+    "test": "bun run typecheck && bun run lint && bun tests/integration/package-runtime.test.ts && bun tests/extension/tool-activation.test.ts && bun tests/history/history-turns.test.ts && bun tests/history/compacted-history.test.ts && bun tests/integration/core.test.ts && bun tests/presentation/database-session-management.test.ts && bun tests/presentation/feedback.test.ts && bun tests/history/workspace-usage.test.ts && bun tests/history/model-pricing.test.ts && bun tests/history/fetch-turn-context.test.ts && bun tests/presentation/tool-view-models.test.ts && bun tests/presentation/memory-context.test.ts && bun tests/history/memory-index-policy.test.ts && bun tests/history/memory-index-cleanup.test.ts && bun tests/setup/config-editor.test.ts && bun tests/relevance/jev-filter-semantics.test.ts && bun tests/relevance/jev-filter.test.ts && bun tests/relevance/jev-runtime.test.ts && bun tests/recall/fts-ranking.test.ts && bun tests/recall/recall-workflow.test.ts && bun tests/settings/tool-config-context.test.ts && bun tests/tasks/tasks.test.ts && bun tests/tasks/task-search.test.ts && bun tests/tasks/task-lifecycle.test.ts && bun tests/tasks/task-ui.test.ts && bun tests/subagents/subagent-worktree.test.ts && bun tests/subagents/subagent-manager.test.ts && bun tests/subagents/subagent-extension.test.ts && bun tests/site/download-chart.test.ts && bun tests/site/site.test.ts",
     "downloads:chart": "bun scripts/generate-download-chart.mjs"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@types/n3": "^1.26.6",
     "@types/node": "^22.19.19",
-    "@types/sparqljs": "^3.1.12",
     "@typescript-eslint/parser": "8.73.0",
     "bun": "1.4.5",
     "eslint": "9.39.4",
@@ -65,13 +61,6 @@
     "typebox": "*"
   },
   "dependencies": {
-    "@tpluscode/rdf-ns-builders": "^7.0.0",
-    "@typesafe-ai/sdk": "^0.6.0",
-    "cytoscape": "^3.35.0",
-    "n3": "^2.13.12",
-    "oxigraph": "0.5.13",
-    "rdf-validate-shacl": "0.7.0",
-    "sparqljs": "3.7.3",
-    "yaml": "^2.9.0"
+    "@typesafe-ai/sdk": "^0.6.0"
   }
 }

@@ -1,35 +1,27 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import type { ConsultationRuntime } from "../consultation/consultation-runtime.ts";
 import { writeTurn } from "../history/import/writer.ts";
-import { injectOkfContext } from "../knowledge/okf/okf-context.ts";
-import type { ConsultationPresentation } from "../presentation/consultation-presentation.ts";
 import type { MemoryContext } from "../presentation/memory-context.ts";
-import type { MemoryOutput } from "../presentation/memory-output.ts";
 import type { JevRuntime } from "../relevance/jev-runtime.ts";
 import { getSessionMemoryConfig } from "../settings/config.ts";
+import { reclaimMenuTools, syncDynamicTools } from "./tool-activation.ts";
 
 /** Bind Pi events to the state owned by one extension instance. */
 export function registerMemoryLifecycle(
   pi: ExtensionAPI,
-  output: MemoryOutput,
   memory: MemoryContext,
   jevRuntime: JevRuntime,
-  consultationRuntime: ConsultationRuntime,
-  consultationPresentation: ConsultationPresentation,
 ): void {
   // Inject evidence before model calls, then finalize the assistant's reply.
   pi.on("context", (event) => ({
-    messages: injectOkfContext(memory.inject(event.messages)),
+    messages: memory.inject(event.messages),
   }));
   pi.on("message_end", (event) => {
     if (event.message.role !== "assistant") return;
-    const cleaned = memory.finalize(event.message);
-    return { message: output.finalize(cleaned) };
+    return { message: memory.finalize(event.message) };
   });
   pi.on("session_start", async (_event, ctx) => {
-    output.reset();
     memory.reset();
-    consultationPresentation.restore(ctx.sessionManager.getBranch());
+    syncDynamicTools(pi, ctx);
     let config: ReturnType<typeof getSessionMemoryConfig>;
     try {
       config = getSessionMemoryConfig();
@@ -64,14 +56,9 @@ export function registerMemoryLifecycle(
     }
   });
 
-  // Close historical participants before indexing the completed active turn.
+  // Index the completed active turn after the agent settles.
   pi.on("agent_settled", async (_event, ctx) => {
-    try {
-      await consultationRuntime.close();
-    } finally {
-      output.reset();
-      memory.reset();
-    }
+    memory.reset();
     try {
       writeTurn(ctx);
     } catch (err) {
@@ -81,19 +68,16 @@ export function registerMemoryLifecycle(
   // A switch releases turn-local state; only shutdown stops the Jev service.
   pi.on("session_shutdown", async () => {
     jevRuntime.shutdown();
-    try {
-      await consultationRuntime.close();
-    } finally {
-      output.reset();
-      memory.reset();
-    }
+    memory.reset();
+  });
+  pi.on("session_compact", (_event, ctx) => {
+    syncDynamicTools(pi, ctx);
+  });
+  pi.on("session_tree", (_event, ctx) => {
+    syncDynamicTools(pi, ctx);
   });
   pi.on("session_before_switch", async () => {
-    try {
-      await consultationRuntime.close();
-    } finally {
-      output.reset();
-      memory.reset();
-    }
+    memory.reset();
+    reclaimMenuTools(pi);
   });
 }

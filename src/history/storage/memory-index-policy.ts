@@ -1,12 +1,31 @@
 import type { DatabaseSync } from "node:sqlite";
 import { TOOL_NAMES } from "../../../prompts/tool-names.ts";
-import { ONTOLOGY_BUILD_TOOLS, ONTOLOGY_SEARCH_TOOLS } from "../../ontology/ontology-names.ts";
 
 /** Exact current and retired tool names owned by pi-session-memory. No topic or text matching. */
 export const SESSION_MEMORY_TOOL_NAMES = [
-  ...Object.values(TOOL_NAMES), ...Object.values(ONTOLOGY_BUILD_TOOLS), ...Object.values(ONTOLOGY_SEARCH_TOOLS),
+  ...Object.values(TOOL_NAMES),
+  // Retired OKF, ontology, consultation, and migration tool names kept so legacy JSONL turns remain excluded.
+  "generate_okf_frontmatter",
+  "generate_okf_directory_index",
+  "validate_okf",
+  "inspect_memory_knowledge",
+  "read_memory_knowledge",
+  "finish_memory_recall",
+  "write_okf",
+  "follow_up_session",
+  "finish_session_consultation",
+  "cancel_session_consultation",
+  "validate_ontology",
+  "search_ontology_catalogue",
+  "search_ontology_find",
+  "search_ontology_describe",
+  "search_ontology_relations",
+  "search_ontology",
   "migrate_project_sessions",
-  "recall_project_memory", "export_recall_to_obsidian", "migrate_claude_project_sessions", "migrate_codex_project_sessions",
+  "recall_project_memory",
+  "export_recall_to_obsidian",
+  "migrate_claude_project_sessions",
+  "migrate_codex_project_sessions",
 ] as const;
 
 /** Exclude an entire indexed turn if its recorded calls include any package tool. Invalid metadata throws. */

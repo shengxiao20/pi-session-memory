@@ -1,13 +1,11 @@
 import { withFileMutationQueue, type ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { DISCUSSION_TURN_THRESHOLD_ENV, getDiscussionTurnThreshold, validateMemoryConfig } from "../settings/config.ts";
-import { resolveKnowledgePath } from "../knowledge/publication/knowledge-storage.ts";
-import { resolveOntologyPath } from "../ontology/ontology-path.ts";
+import { validateMemoryConfig } from "../settings/config.ts";
 import { configureMemory, readMemorySetup } from "./setup.ts";
 import { CONFIG_FIELDS, completeConfigDraft, createConfigDraft, formatConfigField, getConfigFieldValue, parseConfigFieldValue, setConfigFieldValue } from "./config-fields.ts";
 
 /** Enter submits and saves one validated field. Esc leaves that field unchanged or exits the menu. */
 export async function editMemoryConfiguration(ctx: ExtensionContext): Promise<void> {
-  if (!ctx.hasUI) throw new Error("Configuration editing requires Pi TUI mode; use setup_memory and configure_memory for Agent-assisted setup");
+  if (!ctx.hasUI) throw new Error("Configuration editing requires Pi TUI mode");
   let current = readMemorySetup();
   for (;;) {
     const snapshot = JSON.stringify(current.configuration);
@@ -28,10 +26,7 @@ export async function editMemoryConfiguration(ctx: ExtensionContext): Promise<vo
     if (answer === undefined) continue;
     setConfigFieldValue(draft, field, parseConfigFieldValue(field, answer));
     const proposal = completeConfigDraft(draft);
-    const config = validateMemoryConfig(proposal);
-    resolveKnowledgePath(config);
-    resolveOntologyPath(config);
-    if (process.env[DISCUSSION_TURN_THRESHOLD_ENV] !== undefined) getDiscussionTurnThreshold();
+    validateMemoryConfig(proposal);
     const saved = await withFileMutationQueue(current.config_path, async () => {
       if (JSON.stringify(readMemorySetup().configuration) !== snapshot) throw new Error("Configuration changed while the editor was open. Reopen it before saving; no settings were overwritten.");
       return configureMemory(proposal);

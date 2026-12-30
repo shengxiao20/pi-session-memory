@@ -17,55 +17,43 @@ export const SUBAGENT_TOOL_PROMPTS: Record<
 > = {
   subagent_spawn: {
     description:
-      "Spawn one or more asynchronous background subagents with the same " +
-      "configuration, model, and tools as the main Pi agent. Returns " +
-      "immediately without blocking; completed subagents automatically " +
-      "notify the main agent via an event-driven followUp message.",
+      "Spawn asynchronous background Pi subagents (non-blocking; " +
+      "delivers results via an automatic followUp callback).",
     promptSnippet:
       "Spawn async background subagents (with git worktree for code edits).",
     promptGuidelines: [
-      "Prefer codemode for deterministic multi-tool batching or output " +
-        "filtering; use subagent_spawn when work needs independent " +
-        "reasoning, multi-turn debugging, context isolation, or parallel " +
-        "code edits.",
-      "When appropriate, split independent work into tasks with task_create " +
-        "and dispatch them in parallel via subagent_spawn.",
-      "For any background subagent that modifies code, always set " +
-        "worktree: true so it edits in an isolated git worktree branch.",
-      "subagent_spawn is non-blocking; continue assisting the user and " +
-        "wait for the automatic followUp callback when each subagent " +
-        "finishes.",
-      "When a worktree subagent completes, review its diff and tests, " +
-        "merge or resolve conflicts into the main branch, clean up with " +
-        "subagent_cleanup, and update the linked task with task_update.",
+      "Prefer codemode for deterministic tool batching; use " +
+        "subagent_spawn for independent reasoning, debugging, context " +
+        "isolation, or parallel tasks (split with task_create when useful).",
+      "Always set worktree: true for code-modifying subagents. " +
+        "subagent_spawn is non-blocking; wait for the automatic followUp " +
+        "callback instead of polling.",
+      "When a worktree subagent finishes, review its diff/tests, merge " +
+        "into the main branch, call subagent_cleanup, and update the " +
+        "linked task via task_update.",
     ],
   },
   subagent_status: {
     description:
-      "Inspect status, elapsed time, activity, worktree info, and output " +
-      "of background subagent jobs.",
+      "Inspect status, activity, worktree info, and output of background " +
+      "subagent jobs.",
     promptSnippet: "Inspect background subagent job status and output.",
     promptGuidelines: [
-      "Use subagent_status only when checking progress or reading output " +
-        "before or after a callback; normal completion delivers a followUp " +
-        "automatically.",
+      "Call subagent_status only when checking progress or output; normal " +
+        "completion delivers a followUp automatically.",
     ],
   },
   subagent_cancel: {
     description:
-      "Cancel a queued or running background subagent job and terminate " +
-      "its subprocess.",
+      "Cancel a queued or running background subagent job (optionally " +
+      "removing its temporary worktree).",
     promptSnippet: "Cancel a running or queued background subagent.",
-    promptGuidelines: [
-      "Use subagent_cancel if a background subagent is no longer needed " +
-        "or stuck; optionally set cleanup_worktree: true to remove its " +
-        "temporary worktree.",
-    ],
+    promptGuidelines: [],
   },
   subagent_cleanup: {
     description:
-      "Remove the temporary git worktree directory and branch created for " +
-      "a finished, failed, or canceled subagent job after review/merge.",
+      "Remove a finished/failed/canceled subagent's temporary git " +
+      "worktree and branch after review or merge.",
     promptSnippet: "Clean up a subagent git worktree and temporary branch.",
     promptGuidelines: [
       "Call subagent_cleanup only after reviewing and merging (or " +

@@ -29,7 +29,7 @@ export async function showDatabaseSessionManagement(
   ctx: ExtensionContext,
   readEntries: () => readonly { turn_count: number; session_count: number }[],
 ): Promise<void> {
-  if (ctx.mode !== "tui") throw new Error("Database session management requires Pi TUI mode");
+  if (ctx.mode !== "tui") throw new Error("Sqlite index insight requires Pi TUI mode");
   const entries = readEntries().map(entry => ({ ...entry, shade: Math.floor(Math.random() * 256) }));
   const sessions = entries.reduce((sum, entry) => sum + entry.session_count, 0);
   const total = entries.reduce((sum, entry) => sum + entry.turn_count * entry.session_count, 0);
@@ -62,7 +62,7 @@ export async function showDatabaseSessionManagement(
       capturesViewportInput: true,
       render(width: number) {
         const header = new Text([
-          theme.fg("accent", "Database session management"),
+          theme.fg("accent", "Sqlite index insight"),
           `Total sessions: ${sessions} | Total turns: ${total} | Groups: ${entries.length} | Read-only snapshot`,
           `  ${theme.fg("muted", "Turns per session".padEnd(_turnColumnWidth(width - 4, maxTurns)))} ${theme.fg("accent", "Session count")}`,
         ].join("\n"), 0, 0).render(width);

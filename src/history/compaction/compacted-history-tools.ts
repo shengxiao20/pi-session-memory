@@ -37,6 +37,7 @@ export function createCompactedHistoryTools(
     defineTool({
       name: TOOL_NAMES.searchCompactedHistory,
       label: "Search compacted history",
+      defaultActive: false,
       ...prompts[TOOL_NAMES.searchCompactedHistory],
       executionMode: "sequential",
       parameters: Type.Object({
@@ -69,6 +70,7 @@ export function createCompactedHistoryTools(
     defineTool({
       name: TOOL_NAMES.readCompactedHistory,
       label: "Read compacted history",
+      defaultActive: false,
       ...prompts[TOOL_NAMES.readCompactedHistory],
       executionMode: "sequential",
       parameters: Type.Object({

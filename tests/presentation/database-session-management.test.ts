@@ -14,7 +14,7 @@ const { getSessionTurnDistribution } = await import("../../src/history/storage/d
 type Entry = { turn_count: number; session_count: number };
 
 function _ui(rows = 24) {
-  const state = { closed: 0, builds: 0, selection: "Database session management" as string | undefined };
+  const state = { closed: 0, builds: 0, selection: "Sqlite index insight" as string | undefined };
   let component: Component;
   const tui = { terminal: { rows }, requestRender() {} };
   const context = { mode: "tui", hasUI: true, ui: {
@@ -158,7 +158,7 @@ try {
   menu.state.selection = undefined;
   await memoryCommand.handler("", menu.context);
   assert.equal(menu.state.builds, 1, "cancelling the menu does not reopen the chart");
-  menu.state.selection = "Database session management";
+  menu.state.selection = "Sqlite index insight";
   await assert.rejects(memoryCommand.handler("", { ...menu.context, mode: "json" }));
   assert.equal(menu.state.builds, 1);
 
