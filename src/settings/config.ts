@@ -17,6 +17,8 @@ export interface JevConnectionConfig {
   manageOllama: boolean;
 }
 
+export const DEFAULT_RECALL_LIMIT = 20;
+
 export const DEFAULT_JEV_CONNECTION: Readonly<JevConnectionConfig> = Object.freeze({
   baseURL: "http://127.0.0.1:11434",
   manageOllama: true,
@@ -34,15 +36,46 @@ export interface SessionMemoryConfig {
   jevConnection: JevConnectionConfig;
 }
 
+export interface LoadedSessionMemoryConfig {
+  config: SessionMemoryConfig;
+  usingDefaults: boolean;
+  path: string;
+}
+
+/** Return a fresh copy of the safe in-memory default configuration. */
+export function getDefaultSessionMemoryConfig(): SessionMemoryConfig {
+  return {
+    recallLimit: DEFAULT_RECALL_LIMIT,
+    jevEnable: false,
+    subagentEnable: false,
+    model: "nimble",
+    jevConnection: { ...DEFAULT_JEV_CONNECTION },
+  };
+}
+
 type StoredConfig = Pick<SessionMemoryConfig, "recallLimit"> & Partial<Omit<SessionMemoryConfig, "recallLimit">>;
 
 /** Return the global configuration path without reading or creating the file. */
 export function getMemoryConfigPath(): string { return join(getUserHomeDirectory(), ".pi", "agent", "pi-session-memory", "config.json"); }
 
-/** Read and validate global configuration; only omitted legacy fields receive documented defaults. */
-export function getSessionMemoryConfig(): SessionMemoryConfig {
+/** Read and validate global configuration, falling back to in-memory defaults only when the file does not exist. */
+export function loadSessionMemoryConfig(): LoadedSessionMemoryConfig {
   const path = getMemoryConfigPath();
-  return validateMemoryConfig(JSON.parse(readFileSync(path, "utf8")), path);
+  let raw: string;
+  try {
+    raw = readFileSync(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return { config: getDefaultSessionMemoryConfig(), usingDefaults: true, path };
+    }
+    throw error;
+  }
+  return { config: validateMemoryConfig(JSON.parse(raw), path), usingDefaults: false, path };
+}
+
+/** Read and validate global configuration; returns in-memory defaults when config.json does not exist. */
+export function getSessionMemoryConfig(): SessionMemoryConfig {
+  return loadSessionMemoryConfig().config;
 }
 
 /** Validate proposed setup settings with the same rules used by every runtime reader. */

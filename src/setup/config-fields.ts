@@ -1,5 +1,5 @@
 import { CONFIG_FIELD_HELP, ENVIRONMENT_HELP } from "../../prompts/configuration.ts";
-import { DEFAULT_JEV_CONNECTION, SUBAGENT_ENABLE_ENV } from "../settings/config.ts";
+import { DEFAULT_JEV_CONNECTION, DEFAULT_RECALL_LIMIT, SUBAGENT_ENABLE_ENV } from "../settings/config.ts";
 
 export interface ConfigField {
   key: string;
@@ -16,7 +16,7 @@ export interface ConfigField {
 
 /** Shared, serializable field help for the direct editor and read-only Agent setup tool. */
 export const CONFIG_FIELDS: readonly ConfigField[] = [
-  { key: "recallLimit", kind: "integer", ...CONFIG_FIELD_HELP.recallLimit, defaultValue: 20, minimum: 1 },
+  { key: "recallLimit", kind: "integer", ...CONFIG_FIELD_HELP.recallLimit, defaultValue: DEFAULT_RECALL_LIMIT, minimum: 1 },
   { key: "jevEnable", kind: "boolean", ...CONFIG_FIELD_HELP.jevEnable, defaultValue: false },
   { key: "subagentEnable", kind: "boolean", ...CONFIG_FIELD_HELP.subagentEnable(SUBAGENT_ENABLE_ENV), defaultValue: false },
   { key: "model", kind: "string", ...CONFIG_FIELD_HELP.model, defaultValue: "nimble", requiredWhen: { key: "jevConnection.manageOllama", value: false } },

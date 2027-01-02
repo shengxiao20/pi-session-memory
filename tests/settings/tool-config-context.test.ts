@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
@@ -105,6 +105,23 @@ try {
     /Invalid pi-session-memory configuration/,
   );
   assert.equal(executions, 0, "invalid configuration blocks tool execution");
+
+  writeFileSync(configPath, "{broken");
+  await assert.rejects(
+    unrelated.execute("call", {}, undefined, undefined, context),
+  );
+  assert.equal(executions, 0, "corrupted JSON blocks tool execution");
+
+  rmSync(configPath);
+  const missingConfigOutput = await recallTool.execute(
+    "recall-default", {}, undefined, undefined, context,
+  );
+  assert.equal(
+    (missingConfigOutput.content.at(-1) as { text: string }).text,
+    "Runtime state · jev=disabled · resultLimit=20",
+    "missing config.json falls back to in-memory defaults",
+  );
+  assert.equal(existsSync(configPath), false, "default fallback does not create config.json");
   console.log("tool-config-context.test.ts: recall state, legacy config tolerance, validation, and errors passed");
 } finally {
   if (previousHome === undefined) delete process.env.HOME;

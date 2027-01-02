@@ -1,6 +1,6 @@
 {
   "name": "pi-session-memory",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "description": "Branch-local tasks and async Git worktree subagents for Pi, backed by local SQLite indexing and FTS5 keyword recall for untasked history.",
   "keywords": [
     "pi-package",

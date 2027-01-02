@@ -2,7 +2,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { writeTurn } from "../history/import/writer.ts";
 import type { MemoryContext } from "../presentation/memory-context.ts";
 import type { JevRuntime } from "../relevance/jev-runtime.ts";
-import { getSessionMemoryConfig } from "../settings/config.ts";
+import { getMemoryConfigPath, loadSessionMemoryConfig } from "../settings/config.ts";
 import { reclaimMenuTools, syncDynamicTools } from "./tool-activation.ts";
 
 /** Bind Pi events to the state owned by one extension instance. */
@@ -22,15 +22,22 @@ export function registerMemoryLifecycle(
   pi.on("session_start", async (_event, ctx) => {
     memory.reset();
     syncDynamicTools(pi, ctx);
-    let config: ReturnType<typeof getSessionMemoryConfig>;
+    let loaded: ReturnType<typeof loadSessionMemoryConfig>;
     try {
-      config = getSessionMemoryConfig();
+      loaded = loadSessionMemoryConfig();
     } catch (err) {
       ctx.ui.notify(
-        `[session-memory] configuration failed: ${String(err)}. Ask the agent to run setup_memory and create or repair the configuration after approval. No configuration was created and no default settings were enabled.`,
+        `[session-memory] configuration failed: ${String(err)}. Fix ${getMemoryConfigPath()} or remove it and run /pi-session-memory -> Edit configuration.`,
         "error",
       );
       return;
+    }
+    const { config, usingDefaults, path } = loaded;
+    if (usingDefaults) {
+      ctx.ui.notify(
+        `[session-memory] no config found at ${path}; using default settings. Run /pi-session-memory -> Edit configuration to customize.`,
+        "info",
+      );
     }
     try {
       const jev = await jevRuntime.ensureReady(
