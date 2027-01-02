@@ -1,8 +1,14 @@
 # Changelog
 
-## [5.0.0]
+## [5.0.1]
 
 > ⭐ Enjoying **pi-session-memory**? Please consider giving us a Star on GitHub — it really helps more Pi users discover the project: https://github.com/shengxiao20/pi-session-memory
+### Fixed
+
+- **Out-of-the-box default configuration on fresh installs:** When `~/.pi/agent/pi-session-memory/config.json` does not exist, the extension now falls back to safe in-memory defaults (`recallLimit: 20`, `jevEnable: false`, `subagentEnable: false`, `model: "nimble"`) without creating files on disk or blocking tool execution.
+- **Session startup notifications:** Replaced the obsolete `setup_memory` error prompt on `session_start`. Missing configuration now shows an `info` notice pointing to `/pi-session-memory -> Edit configuration`, while corrupted or invalid configuration files continue to report an `error` notice with actionable repair guidance.
+
+## [5.0.0]
 
 ### Removed
 

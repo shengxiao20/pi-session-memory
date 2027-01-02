@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -85,8 +85,10 @@ function createHarness() {
 }
 
 function makeCtx(entries: Array<{ type: string }>, selection?: string) {
+  const notifications: Array<{ text: string; level: string }> = [];
   return {
     hasUI: true,
+    notifications,
     sessionManager: {
       getBranch: () => entries,
       getSessionFile: () => undefined,
@@ -94,7 +96,9 @@ function makeCtx(entries: Array<{ type: string }>, selection?: string) {
     },
     ui: {
       select: async () => selection,
-      notify() {},
+      notify(text: string, level = "info") {
+        notifications.push({ text, level });
+      },
     },
   };
 }
@@ -202,6 +206,26 @@ try {
 
   await h.emit("session_before_switch", {}, makeCtx([]));
   assert.equal(h.active.has("get_memory_stats"), false);
+
+  // 6. Missing config.json falls back to in-memory defaults with an info hint; corrupted config reports an actionable error without setup_memory.
+  rmSync(configPath, { force: true });
+  const missingCtx = makeCtx([{ type: "message" }]);
+  await h.emit("session_start", {}, missingCtx);
+  assert.equal(existsSync(configPath), false, "session_start does not create config.json");
+  assert.equal(missingCtx.notifications.some(n => n.level === "error"), false);
+  const defaultHint = missingCtx.notifications.find(n => n.level === "info");
+  assert.ok(defaultHint, "missing config.json notifies user with an info hint");
+  assert.match(defaultHint.text, /\/pi-session-memory/);
+  assert.match(defaultHint.text, /Edit configuration/);
+
+  writeFileSync(configPath, "{broken");
+  const brokenCtx = makeCtx([{ type: "message" }]);
+  await h.emit("session_start", {}, brokenCtx);
+  const errorNotice = brokenCtx.notifications.find(n => n.level === "error");
+  assert.ok(errorNotice, "corrupted config.json reports an error notification");
+  assert.doesNotMatch(errorNotice.text, /setup_memory/);
+  assert.match(errorNotice.text, /\/pi-session-memory/);
+  assert.match(errorNotice.text, /Edit configuration/);
 
   console.log("tool-activation.test.ts: deferred namespace, compaction/jev sync, menu activation, reclaim & idempotency passed");
 } finally {
